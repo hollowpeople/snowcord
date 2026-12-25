@@ -33,9 +33,45 @@ pub fn lets_in(overwrites: &[Overwrite]) -> Vec<u64> {
     overwrites.iter().filter(|over| over.allow & VIEW_CHANNEL != 0).map(|over| over.id).collect()
 }
 
+/// Names follow discord-api-types PermissionFlagsBits. Preserve unknown future bits.
+pub fn permission_names(bits: u64) -> Vec<String> {
+    const NAMES: &[&str] = &[
+        "Create Invite", "Kick Members", "Ban Members", "Administrator", "Manage Channels",
+        "Manage Server", "Add Reactions", "View Audit Log", "Priority Speaker", "Stream",
+        "View Channel", "Send Messages", "Send TTS Messages", "Manage Messages", "Embed Links",
+        "Attach Files", "Read Message History", "Mention Everyone", "Use External Emojis",
+        "View Server Insights", "Connect", "Speak", "Mute Members", "Deafen Members", "Move Members",
+        "Use Voice Activity", "Change Nickname", "Manage Nicknames", "Manage Roles", "Manage Webhooks",
+        "Manage Server Expressions", "Use Application Commands", "Request to Speak", "Manage Events",
+        "Manage Threads", "Create Public Threads", "Create Private Threads", "Use External Stickers",
+        "Send Messages in Threads", "Use Activities", "Moderate Members", "View Monetization Analytics",
+        "Use Soundboard", "Create Server Expressions", "Create Events", "Use External Sounds", "Send Voice Messages",
+    ];
+    let mut names = Vec::new();
+    for bit in 0..64 {
+        if bits & (1u64 << bit) == 0 { continue }
+        let name = match bit {
+            49 => "Send Polls",
+            50 => "Use External Apps",
+            51 => "Pin Messages",
+            52 => "Bypass Slowmode",
+            _ => NAMES.get(bit).copied().unwrap_or(""),
+        };
+        names.push(if name.is_empty() { format!("Permission bit {bit}") } else { name.to_owned() });
+    }
+    if names.is_empty() { names.push("None".into()); }
+    names
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn permission_names_keep_high_bits() {
+        assert_eq!(permission_names(0), ["None"]);
+        assert_eq!(permission_names((1 << 10) | (1 << 51) | (1 << 63)), ["View Channel", "Pin Messages", "Permission bit 63"]);
+    }
 
     #[test]
     fn follows_discords_order() {

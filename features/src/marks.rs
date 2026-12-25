@@ -205,12 +205,14 @@ fn person(feature: F, user: u64, place: &str) -> Option<Rendered> {
         #[cfg(plugin = "ShowRolesInChat")]
         F::ShowRolesInChat => {
             let guild = guild?;
+            if !state::flag(feature, "showBots") && with(|state| state.bots.get(&user).copied()).unwrap_or(false) { return None }
+            let excluded = excluded_roles();
             let role = with(|state| {
                 let roles = &state.guilds.get(&guild)?.roles;
-                Some(state.member_roles.get(&(guild, user))?.iter().filter_map(|role| roles.get(role)).max_by_key(|role| role.place).cloned())
+                Some(state.member_roles.get(&(guild, user))?.iter().filter(|role| !excluded.contains(role)).filter_map(|role| roles.get(role)).max_by_key(|role| role.place).cloned())
             });
             match role {
-                Some(role) => role.and_then(|role| beside(role.name, if role.color == 0 { MUTED } else { 0xFF00_0000 | role.color })),
+                Some(role) => role.and_then(|role| beside(role.name, if !state::flag(feature, "useRoleColor") || role.color == 0 { MUTED } else { 0xFF00_0000 | role.color })),
                 None => {
                     ask(feature, guild ^ user.rotate_left(32), || Job::Member { guild, user });
                     None
@@ -409,7 +411,18 @@ pub async fn guild(guild: u64) {
     redraw(F::ShowRolesInChat, None);
 }
 
+pub fn excluded_roles() -> Vec<u64> {
+    text(F::ShowRolesInChat, "excludedRoles").split([',', '\n', ' ']).filter_map(|role| role.trim().parse().ok()).collect()
+}
+
 pub async fn member(server: u64, user: u64) {
+    if !with(|state| state.bots.contains_key(&user)) {
+        let query = format!("SELECT CAST(json_extract(CAST(v AS TEXT), '$.bot') AS TEXT) FROM users WHERE k IN ('{user:020}', '{user}')");
+        if let Ok(rows) = net::column(&query, &[]).await {
+            let bot = rows.first().is_some_and(|value| value == "1" || value == "true");
+            with(|state| state.bots.insert(user, bot));
+        }
+    }
     if with(|state| state.guilds.get(&server).is_none_or(|guild| guild.roles.is_empty())) {
         guild(server).await;
     }

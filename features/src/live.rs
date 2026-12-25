@@ -90,6 +90,38 @@ pub async fn event(payload: &Payload) {
             guild(&payload.json());
             keep_servers();
         }
+        #[cfg(any(hears = "GUILD_ROLE_CREATE", hears = "GUILD_ROLE_UPDATE"))]
+        "GUILD_ROLE_CREATE" | "GUILD_ROLE_UPDATE" => {
+            let json = payload.json();
+            if let (Some(guild), Some((id, role))) = (id(&json, "guild_id"), json.get("role").as_ref().and_then(role)) {
+                with(|state| state.guilds.entry(guild).or_default().roles.insert(id, role));
+                redraw(F::ShowRolesInChat, None);
+            }
+        }
+        #[cfg(hears = "GUILD_ROLE_DELETE")]
+        "GUILD_ROLE_DELETE" => {
+            let json = payload.json();
+            if let (Some(guild), Some(role)) = (id(&json, "guild_id"), id(&json, "role_id")) {
+                with(|state| {
+                    if let Some(guild) = state.guilds.get_mut(&guild) { guild.roles.remove(&role); }
+                });
+                redraw(F::ShowRolesInChat, None);
+            }
+        }
+        #[cfg(any(hears = "GUILD_MEMBER_UPDATE", hears = "GUILD_MEMBER_REMOVE"))]
+        "GUILD_MEMBER_UPDATE" | "GUILD_MEMBER_REMOVE" => {
+            let json = payload.json();
+            if let (Some(guild), Some(user)) = (id(&json, "guild_id"), json.get("user").and_then(|user| id(&user, "id"))) {
+                with(|state| {
+                    if name == "GUILD_MEMBER_REMOVE" {
+                        state.member_roles.remove(&(guild, user));
+                    } else if json.get("roles").is_some() {
+                        state.member_roles.insert((guild, user), list(&json, "roles").iter().filter_map(Value::unsigned).collect());
+                    }
+                });
+                redraw(F::ShowRolesInChat, Some(user));
+            }
+        }
         #[cfg(hears = "GUILD_DELETE")]
         "GUILD_DELETE" => {
             let json = payload.json();
@@ -221,6 +253,7 @@ async fn message(seen: Seen, json: &Value) {
             }
         }
         state.names.insert(seen.author, seen.name.clone());
+        state.bots.insert(seen.author, seen.bot);
         if let Some(flags) = json.get("author").and_then(|author| id(&author, "public_flags")) {
             state.flags.insert(seen.author, flags);
         }
@@ -413,8 +446,9 @@ pub fn role(json: &Value) -> Option<(u64, Role)> {
 
 fn ready(json: &Value) {
     for user in list(json, "users") {
+        let bot = user.get("bot").and_then(|value| value.boolean()).unwrap_or(false);
         if let (Some(user), Some(name)) = (id(&user, "id"), shown(&user)) {
-            with(|state| state.names.insert(user, name));
+            with(|state| { state.names.insert(user, name); state.bots.insert(user, bot); });
         }
     }
     with(|state| {
@@ -999,6 +1033,13 @@ fn cleaned(message: &Message) -> bool {
     true
 }
 
+#[cfg(plugin = "ShowResourceChannels")]
+pub fn rewrite(payload: &Payload) -> Verdict {
+    crate::servers::resources_event(&payload.event(), &payload.json());
+    Verdict::Keep
+}
+
+#[cfg(not(plugin = "ShowResourceChannels"))]
 pub fn rewrite(payload: &Payload) -> Verdict {
     let Some(message) = payload.message() else { return Verdict::Keep };
     if !cleaned(&message) {

@@ -12,6 +12,7 @@ pub(in super::super) fn of(name: &str) -> Option<&'static str> {
 
 #[rustfmt::skip]
 const LIST: &[(&str, &str)] = &[
+   ("advancedpermissions", "Choose a server channel to read its explicit role and member overrides.\nRight-click a channel and pick “Advanced Permission Overrides”."),
    ("alwaysexpandroles", "There is no button. It works by itself while it is on."),
    ("alwayssuper", "Press its button in the message box to turn it on or off. The button is for Nitro accounts only."),
    ("animalese", "There is no button. It works by itself while it is on."),
@@ -28,7 +29,7 @@ const LIST: &[(&str, &str)] = &[
    ("bettermutualservers", "Right-click a person and pick “Shared Servers”."),
    ("betterplusreacts", "Type +:emoji: as a message to react to the last one, ++:emoji: for the one before it."),
    ("betterpolldetails", "It shows under the message."),
-   ("betterrolecontext", "Pick a role. Color and icon buttons appear only when the role has them.\nRight-click a server's icon and pick “Role Details…”."),
+   ("betterrolecontext", "Pick a role. A person's menu offers their roles in the current server. Color and icon buttons appear only when available.\nRight-click a person and pick “Role Details…”.\nRight-click a server's icon and pick “Role Details…”."),
    ("bettertimemention", "Type @time 3pm, @time 24m or @time -2 hours in a message."),
    ("biggerstreampreview", "Right-click a person who streams and pick “View Stream Preview”."),
    ("blockkeywords", "Write the words in the options."),
@@ -228,7 +229,8 @@ const LIST: &[(&str, &str)] = &[
    ("showhiddenchannels", "Right-click a server's icon and pick “Hidden Channels”."),
    ("showmessageembeds", "Right-click a message and pick “Show Embeds”."),
    ("showmeyourname", "It shows beside names in the chat."),
-   ("showrolesinchat", "It shows beside names in the chat."),
+   ("showresourcechannels", "Reload Discord after turning this plugin on or off so cached server data is refreshed."),
+   ("showrolesinchat", "Use the server menu to hide or restore a role. Bot labels start off, and role colors start on.\nRight-click a server's icon and pick “Hide or Show a Chat Role…”.\nIt shows beside names in the chat."),
    ("showsongname", "It shows beside names in the member list and your DMs."),
    ("showtimeoutduration", "It shows beside names in the chat."),
    ("silenceusers", "Right-click a person and pick “Silence or Unsilence Pings”."),

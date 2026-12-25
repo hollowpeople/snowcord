@@ -25,6 +25,11 @@ pub const NEEDS: &[(&str, &[F])] = &[
     ("TYPING_START", &[F::TypingFriends]),
     ("READY", &[F::RelationshipNotifier, F::FriendshipRanks, F::TypingFriends, F::VoiceJoinMessages, F::CancelFriendRequest, F::Streaks, F::ForceOwnerCrown, F::ShowRolesInChat, F::KeepCurrentChannel, F::MessagePeek, F::Ghosted, F::CustomFolderIcons]),
     ("GUILD_CREATE", &[F::ForceOwnerCrown, F::ShowRolesInChat, F::RelationshipNotifier]),
+    ("GUILD_ROLE_CREATE", &[F::ShowRolesInChat]),
+    ("GUILD_ROLE_UPDATE", &[F::ShowRolesInChat]),
+    ("GUILD_ROLE_DELETE", &[F::ShowRolesInChat]),
+    ("GUILD_MEMBER_UPDATE", &[F::ShowRolesInChat]),
+    ("GUILD_MEMBER_REMOVE", &[F::ShowRolesInChat]),
     ("GUILD_DELETE", &[F::RelationshipNotifier]),
     ("CHANNEL_DELETE", &[F::RelationshipNotifier]),
     ("RELATIONSHIP_ADD", TIES),
@@ -45,6 +50,10 @@ pub const NEEDS: &[(&str, &[F])] = &[
 
 /// Which features change events before Discord sees them.
 pub const REWRITES: &[(&str, &[F])] = &[
+    ("READY", &[F::ShowResourceChannels]),
+    ("GUILD_CREATE", &[F::ShowResourceChannels]),
+    ("CHANNEL_CREATE", &[F::ShowResourceChannels]),
+    ("CHANNEL_UPDATE", &[F::ShowResourceChannels]),
     ("MESSAGE_CREATE", &[F::DiscordHardened, F::ClientSideBlock, F::WhitelistedEmojis, F::StickerBlocker, F::ContentWarning, F::ILoveSpam, F::ReplyPingControl, F::SilenceUsers, F::OnePingPerDM]),
     ("MESSAGE_UPDATE", &[F::DiscordHardened, F::ClientSideBlock, F::WhitelistedEmojis, F::StickerBlocker, F::ContentWarning, F::ILoveSpam]),
 ];
@@ -187,10 +196,12 @@ pub const USER: &[Row] = &[
     row(F::BadgeSelector, "Badges…", "Id"),
     with_rows(F::VoiceButtons, "Quick Actions", "Id", &["Message", "Server Mute", "Server Unmute", "Server Deafen", "Server Undeafen"]),
     danger(F::CancelFriendRequest, "Cancel Friend Request"),
+    row(F::BetterRoleContext, "Role Details…", "Id"),
     row(F::ClickableRoles, "Members With Their Role…", "MagnifyingGlass"),
 ];
 
 pub const CHANNEL: &[Row] = &[
+    row(F::AdvancedPermissions, "Advanced Permission Overrides", "Id"),
     row(F::ChannelTabs, "Pin or Unpin Tab", "Pin"),
     row(F::JumpTo, "Go to Start", "ScreenArrow"),
     row(F::LastActive, "Go to My Last Message", "ScreenArrow"),
@@ -205,6 +216,7 @@ pub const GUILD: &[Row] = &[
     row(F::ServerInfo, "Server Info", "Id"),
     row(F::BoostCounts, "Show Boosters", "MagnifyingGlass"),
     row(F::BetterRoleContext, "Role Details…", "Id"),
+    row(F::ShowRolesInChat, "Hide or Show a Chat Role…", "EyeSlash"),
     row(F::InRole, "Who Has a Role…", "MagnifyingGlass"),
     row(F::ShowHiddenChannels, "Hidden Channels", "EyeSlash"),
     row(F::ServerCloner, "Copy Server…", "Copy"),
@@ -215,8 +227,8 @@ pub const GUILD: &[Row] = &[
 
 /// Which plugins change or stop requests on their way to Discord.
 pub const REQUESTS: &[F] = &[F::MessageFetchTimer, F::StickerPaste, F::FixFileExtensions, F::Securecord, F::SilentGroupCall, F::InviteDefaults, F::CustomStreamPreview];
-/// Which plugins change profiles as they come.
-pub const WORN: &[F] = &[F::BadgeSelector];
+/// Which plugins rewrite API responses outside message history.
+pub const WORN: &[F] = &[F::BadgeSelector, F::ShowResourceChannels];
 /// Which plugins read Discord's answers.
 pub const ANSWERS: &[F] = &[F::MessageFetchTimer, F::RelationshipNotifier, F::UserMessagesPronouns];
 
@@ -233,7 +245,7 @@ pub const WEB: &[F] = &[
 /// Which plugins have shortcuts, buttons or pages with something to press.
 pub const PRESSED: &[F] = &[
     F::QuickReply, F::QuickThemeSwitcher, F::RecentDMSwitcher, F::ChannelTabs, F::ThemeLibrary, F::SilentEdit, F::ZipPreview, F::ReactionTimestamps, F::SecureBookmarks,
-    F::CustomUserColors, F::Timezones, F::ShowConnections, F::MutualGroupDMs, F::GitHubRepos, F::ServerInfo, F::BoostCounts, F::InRole, F::ScheduledMessages, F::SendTrail, F::IRememberYou,
+    F::ShowRolesInChat, F::AdvancedPermissions, F::CustomUserColors, F::Timezones, F::ShowConnections, F::MutualGroupDMs, F::GitHubRepos, F::ServerInfo, F::BoostCounts, F::InRole, F::ScheduledMessages, F::SendTrail, F::IRememberYou,
     F::VoiceChannelLog, F::WhoReacted, F::ShowHiddenChannels, F::BetterMutualServers, F::SortFriends, F::ImplicitRelationships, F::BetterBlockedUsers,
     F::ProfileSets, F::DiscordHardened, F::OSINTToolkit, F::MutualScanner, F::PresenceLab, F::ExitSounds, F::ServerSearch, F::CommandPalette, F::MusicControls, F::FriendTags,
     F::BadgeSelector, F::MoreStickers, F::SekaiStickers, F::BetterRoleContext, F::ClickableRoles, F::CleanChannelName,

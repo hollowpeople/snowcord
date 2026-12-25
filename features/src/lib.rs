@@ -23,6 +23,7 @@ mod needs;
 mod net;
 mod pages;
 mod send;
+mod servers;
 mod state;
 mod styles;
 #[cfg(tab)]
@@ -197,6 +198,11 @@ fn rewire() {
         for (method, prefix) in [(Method::Delete, "/users/@me/"), (Method::Put, "/users/@me/relationships/"), (Method::Delete, "/channels/")] {
             hooks.push(Box::new(discord::observe(LEAVING, &path(method, prefix, None))));
         }
+    }
+    #[cfg(plugin = "ShowResourceChannels")]
+    {
+        hooks.push(Box::new(intercept_responses(HISTORY, &path(Method::Get, "/guilds/", Some("/channels")))));
+        hooks.push(Box::new(intercept_responses(HISTORY, &path(Method::Get, "/channels/", None))));
     }
     if const { any(needs::HISTORY) } {
         hooks.push(Box::new(intercept_responses(HISTORY, &Route { method: Some(Method::Get), endpoint: Endpoint::Named(Api::Messages.name().to_owned()) })));

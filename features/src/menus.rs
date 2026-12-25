@@ -469,6 +469,20 @@ async fn choose_role(guild: u64, held: Option<&[u64]>) -> Result<Option<(u64, st
     Ok(pick("Which Role?", names).await.and_then(|at| roles.into_iter().nth(at)))
 }
 
+fn role_details(id: u64, role: state::Role, icon: Option<String>) {
+    let mut items = vec![Item::Row(id.to_string(), vec![("Copy Role ID", Act::Copy(id.to_string()))])];
+    if role.color != 0 {
+        let color = format!("#{:06x}", role.color);
+        items.push(Item::Row(color.clone(), vec![("Copy Role Color", Act::Copy(color))]));
+    }
+    if let Some(hash) = icon {
+        let format = text(F::BetterRoleContext, "roleIconFileFormat");
+        let url = format!("https://cdn.discordapp.com/role-icons/{id}/{hash}.{format}");
+        items.push(Item::Row("Icon".into(), vec![("View Role Icon", Act::Open(url.clone())), ("Copy Link", Act::Copy(url))]));
+    }
+    pages::open(&role.name, items);
+}
+
 async fn role_members(guild: u64, role: u64, name: &str, limit: usize) -> Done {
     let query = format!(
         "SELECT substr(k, 22) FROM members WHERE k LIKE '{guild:020}:%' AND EXISTS \
@@ -532,6 +546,15 @@ async fn user(feature: F, child: Option<u32>, user: u64) -> Done {
             if let Some(link) = with(|state| state.status_links.get(&user).cloned()) {
                 ui::copy(&link);
                 ui::toast("Copied");
+            }
+        }
+        #[cfg(plugin = "BetterRoleContext")]
+        F::BetterRoleContext => {
+            let guild = ui::current_place().guild.ok_or("Open a server first")?;
+            let member = net::read(&format!("/guilds/{guild}/members/{user}")).await?;
+            let held: Vec<_> = list(&member, "roles").iter().filter_map(Value::unsigned).collect();
+            if let Some((id, role, icon)) = choose_role(guild, Some(&held)).await? {
+                role_details(id, role, icon);
             }
         }
         #[cfg(plugin = "ClickableRoles")]
@@ -690,6 +713,8 @@ async fn channel(feature: F, child: Option<u32>, channel: u64) -> Done {
     let guild = json.as_ref().and_then(|json| id(json, "guild_id")).or_else(|| with(|state| state.voices.values().find(|voice| voice.channel == channel)?.guild));
     let kind = json.as_ref().and_then(|json| id(json, "type")).unwrap_or(0);
     match feature {
+        #[cfg(plugin = "AdvancedPermissions")]
+        F::AdvancedPermissions => crate::servers::overrides(channel).await?,
         #[cfg(plugin = "ChannelTabs")]
         F::ChannelTabs => {
             live::choose(feature, channel, "Pinned over the chat", "Unpinned");
@@ -852,17 +877,18 @@ async fn server(feature: F, child: Option<u32>, guild: u64) -> Done {
         #[cfg(plugin = "BetterRoleContext")]
         F::BetterRoleContext => {
             let Some((id, role, icon)) = choose_role(guild, None).await? else { return Ok(()) };
-            let mut items = vec![Item::Row(id.to_string(), vec![("Copy Role ID", Act::Copy(id.to_string()))])];
-            if role.color != 0 {
-                let color = format!("#{:06x}", role.color);
-                items.push(Item::Row(color.clone(), vec![("Copy Role Color", Act::Copy(color))]));
+            role_details(id, role, icon);
+        }
+        #[cfg(plugin = "ShowRolesInChat")]
+        F::ShowRolesInChat => {
+            if let Some((id, _, _)) = choose_role(guild, None).await? {
+                let mut excluded = marks::excluded_roles();
+                let hidden = !excluded.contains(&id);
+                if hidden { excluded.push(id); } else { excluded.retain(|role| *role != id); }
+                state::choose_text(feature, "excludedRoles", &excluded.iter().map(u64::to_string).collect::<Vec<_>>().join(", "));
+                state::redraw(feature, None);
+                ui::toast(if hidden { "Role hidden in chat" } else { "Role shown in chat" });
             }
-            if let Some(hash) = icon {
-                let format = text(F::BetterRoleContext, "roleIconFileFormat");
-                let url = format!("https://cdn.discordapp.com/role-icons/{id}/{hash}.{format}");
-                items.push(Item::Row("Icon".into(), vec![("View Role Icon", Act::Open(url.clone())), ("Copy Link", Act::Copy(url))]));
-            }
-            pages::open(&role.name, items);
         }
         #[cfg(plugin = "InRole")]
         F::InRole => {

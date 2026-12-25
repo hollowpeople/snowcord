@@ -136,7 +136,7 @@ features! {
         UrlHighlighter "Tints messages with links that match" [lines("patterns", "Regular expressions, one per line", ""), color("tint", "Tint", "#faa61a")]
         PinIcon "Marks pinned messages" []
         ShowBadgesInChat "Names an author's badges beside their name" []
-        ShowRolesInChat "Shows an author's highest role beside their name" []
+        ShowRolesInChat "Shows an author's highest visible role beside their name. Hide roles from the server menu" [switch("showBots", "Show roles on bots", false), switch("useRoleColor", "Use the role's color", true), text("excludedRoles", "Role IDs to hide, separated by commas", "")]
         UserMessagesPronouns "Shows pronouns beside names after Discord has loaded the person's profile" [pick("pronounsFormat", "Pronoun format", &[("LOWERCASE", "Lowercase"), ("CAPITALIZED", "Capitalized")]), switch("showSelf", "Show your own pronouns", true)]
         IrcColors "Puts a dot in each person's own color beside their name" []
         Timezones "Shows people's local time beside their name. Set it from their menu" []
@@ -328,7 +328,7 @@ features! {
         NoRPC "Keeps every game and app off your status. Your custom status and Spotify stay" []
         GpuBinder "Has Windows run Discord on the graphics card you choose, from the next start. Needs Legalcord" [pick("card", "Graphics card", &[("default", "Let Windows decide"), ("high", "The fast one"), ("saving", "The power-saving one")])]
         ClientIcon "Gives Discord's window your own icon. Needs Legalcord" [text("file", "Path to an .ico file on this computer", "")]
-        BetterRoleContext "Copy role IDs and colors or view icons from the server menu. No role editing" [pick("roleIconFileFormat", "Role icon format", &[("png", "png"), ("webp", "webp"), ("jpg", "jpg")])]
+        BetterRoleContext "Copy role IDs and colors or view icons from server and person menus. No role editing" [pick("roleIconFileFormat", "Role icon format", &[("png", "png"), ("webp", "webp"), ("jpg", "jpg")])]
         SekaiStickers "/sekai finds sticker templates by character and copies image links. No caption editor" [switch("AutoCloseModal", "Close the picker after copying a link", true)]
         ImageLink "Shows image-only message links below the message, even when Discord hides them" []
         BetterGifAltText "Shows GIF tags or filenames below messages. Does not replace native alt text" []
@@ -340,6 +340,8 @@ features! {
         DontRoundMyTimestamps "Shows relative timestamps rounded down below messages. Does not change Discord's own text" []
         CleanChannelName "Open a server menu to browse channels without decorative symbols. Also cleans sidebar labels on supported Legalcord builds" [text("ignoredChannels", "Channel IDs to leave untouched, separated by commas", "")]
         MessageFetchTimer "Shows the time spent fetching a channel’s newest messages in the channel list and with /fetch-time" [switch("showIcon", "Show the time in the channel list", true), switch("showMs", "Show milliseconds", true), text("iconColor", "Timing color", "#00d166")]
+        ShowResourceChannels "Shows resource channels in the sidebar as new server data loads. Reload Discord after toggling" []
+        AdvancedPermissions "Lists channel permission overrides from the channel menu. The native permissions editor stays unchanged" []
         FixImagesQuality "Open full-resolution Discord attachments from the message menu. Inline image quality stays unchanged" []
     }
 }

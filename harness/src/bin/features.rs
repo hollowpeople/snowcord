@@ -237,6 +237,14 @@ fn discord(path: &str) -> (u16, Json) {
     let message = |id: u64, author: Json, text: &str| json!({"id": id.to_string(), "channel_id": CHANNEL.to_string(), "author": author, "content": text, "timestamp": "2027-01-15T08:00:00+00:00", "attachments": []});
     let channel = |id: u64, name: &str, kind: u8, parent: Option<u64>| json!({"id": id.to_string(), "name": name, "type": kind, "parent_id": parent.map(|id| id.to_string()), "topic": null, "permission_overwrites": [{"id": "1", "type": 0, "allow": "0", "deny": "1024"}]});
     match path {
+        _ if path == format!("/channels/{CHANNEL}") => (200, json!({
+            "id": CHANNEL.to_string(), "guild_id": GUILD.to_string(), "name": "general",
+            "permission_overwrites": [
+                {"id": GUILD.to_string(), "type": 0, "allow": "1024", "deny": "2048"},
+                {"id": ANN.to_string(), "type": 1, "allow": (1u64 << 51).to_string(), "deny": "0"}
+            ]
+        })),
+        _ if path == format!("/channels/{DM}") => (200, json!({"id": DM.to_string(), "type": 1})),
         _ if path == format!("/users/{CAT}/profile") => (200, json!({"user": person(CAT, "Cat"), "mutual_friends": [person(ANN, "Ann")]})),
         _ if path == "/users/@me/relationships" && query.is_empty() => (200, json!([{"id": ANN.to_string(), "type": 1, "user": person(ANN, "Ann")}])),
         _ if path == format!("/users/{ANN}") => (200, person(ANN, "Ann")),
@@ -368,6 +376,7 @@ fn sql(host: &Host, query: &str) -> Vec<Vec<Val>> {
         _ if query.starts_with("SELECT k FROM members") => [ME, ANN, CAT].iter().map(|id| vec![word(format!("{GUILD:020}:{id:020}"))]).collect(),
         _ if query.contains("FROM members") && query.contains("avatar") => vec![],
         _ if query.contains("FROM members") => one(json!({"roles": if query.contains(&ME.to_string()) { json!(["9002"]) } else { json!(["9002", "9001"]) }, "joined_at": "2026-01-15T00:00:00+00:00"}).to_string()),
+        _ if query.contains("FROM users") && query.contains("$.bot") => one("0".to_owned()),
         _ if query.contains("FROM users") && query.contains("avatar") => one("hash".to_owned()),
         _ if query.contains("FROM users") && query.contains(&ANN.to_string()) => one("Ann".to_owned()),
         _ if query.contains("FROM users") => one("Bob".to_owned()),

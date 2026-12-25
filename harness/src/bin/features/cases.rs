@@ -1,7 +1,7 @@
 /// Every plugin started by itself: no warnings, and something to do.
 async fn each(run: &mut Run) -> Result<()> {
     let names = run.names.clone();
-    run.check("197 plugins", names.len() == 197, names.len());
+    run.check("199 plugins", names.len() == 199, names.len());
     for name in names {
         run.only(&[&name]).await?;
         let hooks = run.host().live.len();
@@ -1395,6 +1395,95 @@ fn yes(on: bool) -> Val {
 async fn apps(run: &mut Run) -> Result<()> {
     let gif = "https://example.org/happy-cat-123.gif";
     let media = |content: &str| message(born(NOW - 90_000), ANN, content, json!({"embeds": [{"type": "gifv", "url": gif}]}));
+    run.only(&["ShowResourceChannels"]).await?;
+    let resource = json!({"id": CHANNEL.to_string(), "flags": 144, "name": "rules", "permission_overwrites": [{"deny": "1024"}]});
+    for event in ["CHANNEL_CREATE", "CHANNEL_UPDATE"] {
+        let changed = run.rewritten(event, resource.clone()).await?;
+        run.check(&if event == "CHANNEL_CREATE" { "ShowResourceChannels".to_owned() } else { format!("ShowResourceChannels {event}") }, changed.as_ref().is_some_and(|value| value["flags"] == 16 && value["permission_overwrites"] == resource["permission_overwrites"]), changed);
+    }
+    let unchanged = run.rewritten("CHANNEL_UPDATE", json!({"id": CHANNEL.to_string(), "flags": 16})).await?;
+    run.check("ShowResourceChannels ordinary", unchanged.is_some_and(|value| value["flags"] == 16), ());
+    let ready = run.rewritten("READY", json!({"guilds": [{"id": GUILD.to_string(), "channels": [resource.clone()]}]})).await?;
+    run.check("ShowResourceChannels READY", ready.is_some_and(|value| value["guilds"][0]["channels"][0]["flags"] == 16), ());
+    let created = run.rewritten("GUILD_CREATE", json!({"id": GUILD.to_string(), "channels": [resource.clone()]})).await?;
+    run.check("ShowResourceChannels GUILD_CREATE", created.is_some_and(|value| value["channels"][0]["flags"] == 16), ());
+    for (path, status, value, expected) in [
+        (format!("/guilds/{GUILD}/channels"), 200, json!([resource.clone()]), true),
+        (format!("/channels/{CHANNEL}"), 200, resource.clone(), true),
+        (format!("/channels/{CHANNEL}/messages"), 200, json!([resource.clone()]), false),
+        (format!("/channels/{CHANNEL}"), 403, resource.clone(), false),
+    ] {
+        let (body, _) = run.json("body", value)?;
+        let result = run.call("discord-write-handler", "on-response", &[Val::U32(6), request("get", &path), Val::U16(status), body], true).await?;
+        let modified = if let Val::Option(Some(response)) = result {
+            let changed: Json = serde_json::from_str(&string(field(&response, "body")))?;
+            changed.get("flags").or_else(|| changed.get(0)?.get("flags")) == Some(&json!(16))
+        } else { false };
+        run.check(&format!("ShowResourceChannels HTTP {status} {path}"), modified == expected, modified);
+    }
+
+    run.only(&["AdvancedPermissions"]).await?;
+    run.menu("AdvancedPermissions", "channel", None, CHANNEL).await?;
+    let page = run.page();
+    run.check("AdvancedPermissions", ["@everyone", "View Channel", "Send Messages", "Pin Messages", "Explicit overrides only"].iter().all(|text| page.contains(text)), &page);
+    run.menu("AdvancedPermissions", "channel", None, DM).await?;
+    let refused = run.shown("This channel isn't in a server");
+    run.check("AdvancedPermissions DM", refused, ());
+
+    run.only(&["ShowRolesInChat"]).await?;
+    let first = run.drawn("ShowRolesInChat", BOB).await?;
+    run.emit("GUILD_ROLE_UPDATE", json!({"guild_id": GUILD.to_string(), "role": {"id": "9001", "name": "Moderator", "color": 0x112233, "position": 5}})).await?;
+    let renamed = run.drawn("ShowRolesInChat", BOB).await?;
+    run.set("ShowRolesInChat_excludedRoles", typed("9001")).await?;
+    let excluded = run.drawn("ShowRolesInChat", BOB).await?;
+    run.set("ShowRolesInChat_excludedRoles", typed("")).await?;
+    run.emit("GUILD_MEMBER_UPDATE", json!({"guild_id": GUILD.to_string(), "user": person(BOB, "Bob"), "roles": ["9002"]})).await?;
+    let changed = run.drawn("ShowRolesInChat", BOB).await?;
+    run.emit("GUILD_ROLE_DELETE", json!({"guild_id": GUILD.to_string(), "role_id": "9002"})).await?;
+    let deleted = run.drawn("ShowRolesInChat", BOB).await?;
+    run.emit("GUILD_ROLE_CREATE", json!({"guild_id": GUILD.to_string(), "role": {"id": "9004", "name": "New role", "color": 0, "position": 10}})).await?;
+    run.emit("GUILD_MEMBER_UPDATE", json!({"guild_id": GUILD.to_string(), "user": person(BOB, "Bob"), "roles": ["9004"]})).await?;
+    let added = run.drawn("ShowRolesInChat", BOB).await?;
+    run.emit("GUILD_MEMBER_REMOVE", json!({"guild_id": GUILD.to_string(), "user": person(BOB, "Bob")})).await?;
+    let removed = run.drawn("ShowRolesInChat", BOB).await?;
+    run.check("ShowRolesInChat new role and member removal", added.as_deref() == Some(" New role") && removed.is_none(), (added, removed));
+    run.check("ShowRolesInChat live changes", first.as_deref() == Some(" Admin") && renamed.as_deref() == Some(" Moderator") && excluded.as_deref() == Some(" Guest") && changed.as_deref() == Some(" Guest") && deleted.is_none(), (first, renamed, excluded, changed, deleted));
+    run.only(&["ShowRolesInChat"]).await?;
+    let bot = message(born(NOW), CAT, "hello", json!({"author": {"id": CAT.to_string(), "username": "Helper", "bot": true}, "member": {"roles": ["9001"]}}));
+    run.emit("MESSAGE_CREATE", bot).await?;
+    let hidden = run.drawn("ShowRolesInChat", CAT).await?;
+    run.set("ShowRolesInChat_showBots", yes(true)).await?;
+    let shown = run.drawn("ShowRolesInChat", CAT).await?;
+    run.check("ShowRolesInChat bot option", hidden.is_none() && shown.as_deref() == Some(" Admin"), (hidden, shown));
+    run.set("ShowRolesInChat_useRoleColor", yes(false)).await?;
+    let index = run.index("ShowRolesInChat");
+    let tag = run.host().decorators.values().find(|(tag, _)| tag % 1000 == index).unwrap().0;
+    let color = run.call("ui-handler", "render", &[Val::U32(tag), Val::U64(CAT)], true).await?;
+    let muted = match &color {
+        Val::Option(Some(rendered)) => {
+            let Val::List(pieces) = field(rendered, "pieces") else { bail!("pieces") };
+            field(&pieces[0], "color") == &Val::Option(Some(Box::new(Val::U32(0xFF94_9BA4))))
+        }
+        _ => false,
+    };
+    run.check("ShowRolesInChat color option", muted, color);
+    run.host().choice = Some(1);
+    run.menu("ShowRolesInChat", "guild", None, GUILD).await?;
+    let hidden_role = run.drawn("ShowRolesInChat", CAT).await?;
+    run.check("ShowRolesInChat hide role menu", hidden_role.as_deref() == Some(" Guest"), hidden_role);
+
+    run.only(&["BetterRoleContext"]).await?;
+    run.host().choice = Some(0);
+    run.menu("BetterRoleContext", "user", None, CAT).await?;
+    run.click("Copy Role ID").await?;
+    let copied = run.host().copied.clone();
+    run.check("BetterRoleContext member roles", copied == ["9002"], copied);
+    run.host().channel = DM;
+    run.menu("BetterRoleContext", "user", None, CAT).await?;
+    let refused = run.shown("Open a server first");
+    run.check("BetterRoleContext outside server", refused, ());
+    run.host().channel = CHANNEL;
+
     run.only(&["ImageLink"]).await?;
     let link = run.under("ImageLink", media(gif)).await?;
     let ordinary = run.under("ImageLink", media("already visible")).await?;

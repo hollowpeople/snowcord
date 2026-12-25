@@ -153,10 +153,10 @@ NOT = {
     "It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't": """AccountPanelServerProfile AddAttachments AlwaysAnimate BetterGifPicker BetterRoleDot
         BetterSearch BetterSettings BetterUploadButton ColorSighted Decor FixCodeblockGap FullSearchContext LoadingQuotes
         MutedServersActivityBadge NoMaskedUrlPaste NoMosaic NoOnboardingDelay NoServerEmojis NoTypingAnimation NoUnblockToJump OverrideForumDefaults PermissionFreeWill
-        PictureInPicture ShikiCodeblocks ShowHiddenThings StreamerModeOn TypingTweaks UnlockedAvatarZoom USRBG AdvancedPermissions AlwaysExpandProfiles
+        PictureInPicture ShikiCodeblocks ShowHiddenThings StreamerModeOn TypingTweaks UnlockedAvatarZoom USRBG AlwaysExpandProfiles
         BannersEverywhere BetterActivities BetterAudioPlayer BetterBackreading BetterBanReasons BetterImageEditor CleanerChannelGroups
         DraftNavigator DragFavoriteEmotes Dragify EquiTweaks Equissant FrequentQuickSwitcher FullVCPFP
-        HideServers UserPFP MediaPlaybackSpeed NoRoleHeaders PartyMode RemixRevived ShowResourceChannels SidebarChat SongSpotlight StopAutoUnread TidalEmbeds UnlimitedAccounts VCPanelSettings
+        HideServers UserPFP MediaPlaybackSpeed NoRoleHeaders PartyMode RemixRevived SidebarChat SongSpotlight StopAutoUnread TidalEmbeds UnlimitedAccounts VCPanelSettings
         VoiceMessagesInBackground WigglyText 1FA DiscordLock FastGifPicker IllegalcordDynamicIsland ServerBadges         ExpandedWidgets AlwaysTrust BetterYouTubeEmbeds FixSpotifyEmbeds""",
     "It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach": """VoiceMessages VolumeBooster AltKrispSwitch BlockKrisp ClipsEnhancements DisableCameras
         LimitlessScreenshare MicLoopbackTester NeverPausePreviews NoPushToTalk ToggleVideoBind SoundPad BetterMicrophone

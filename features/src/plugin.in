@@ -122,10 +122,12 @@ impl Plugin for Port {
     }
 
     //@ history
-    async fn discord_rewrite_response(_tag: u32, _request: Request, status: u16, body: &Body) -> Option<Response> {
+    async fn discord_rewrite_response(_tag: u32, request: Request, status: u16, body: &Body) -> Option<Response> {
         #[cfg(plugin = "BadgeSelector")]
         return apps::wear(status, body);
-        #[cfg(not(plugin = "BadgeSelector"))]
+        #[cfg(plugin = "ShowResourceChannels")]
+        return servers::resources_response(&request.path, status, body);
+        #[cfg(not(any(plugin = "BadgeSelector", plugin = "ShowResourceChannels")))]
         live::history(status, &body.messages())
     }
 
