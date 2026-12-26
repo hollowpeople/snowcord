@@ -113,7 +113,6 @@ PARTLY = {
     "GifCollections": "Sunbird's `gif-names`: named GIFs, not collections",
     "GifMaker": "`/petpet` and `/imgtogif`: no captions",
     "JumpToTop": "`JumpTo`: a menu row, not a button",
-    "DirectFileDownload": "`DownloadAllAttachments`: a menu row",
     "VoiceDownload": "`DownloadAllAttachments`: a menu row",
     "HomeTyping": "`TypingFriends`: beside the person, not on the home button",
     "NotificationTitle": "`ToastNotifications`: its own popups, not Discord's",

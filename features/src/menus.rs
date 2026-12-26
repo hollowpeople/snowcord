@@ -42,6 +42,8 @@ pub fn shows(feature: F, message: &Message) -> bool {
         F::DecodeBase64 => !reading::decoded(&content).is_empty(),
         #[cfg(plugin = "DownloadAllAttachments")]
         F::DownloadAllAttachments => !message.attachments().is_empty(),
+        #[cfg(plugin = "DirectFileDownload")]
+        F::DirectFileDownload => message.attachments().iter().any(|file| file.url().is_some_and(|url| command_core::files::discord_download(&url))),
         #[cfg(plugin = "CopyFileContents")]
         F::CopyFileContents => readable(message).is_some(),
         #[cfg(plugin = "ZipPreview")]
@@ -84,14 +86,23 @@ pub fn menu_shows(feature: F, target: MenuTarget, id: u64) -> bool {
     }
 }
 
+fn text_files(message: &Message) -> Vec<Value> {
+    list(&message.json(), "attachments").into_iter().filter(|file| {
+        word(file, "url").is_some() && command_core::files::text_file(&word(file, "filename").unwrap_or_default(), &word(file, "content_type").unwrap_or_default())
+    }).collect()
+}
+
 fn readable(message: &Message) -> Option<(String, String)> {
-    const TEXT: &[&str] = &["json", "xml", "javascript", "toml", "yaml", "x-sh", "sql"];
-    message.attachments().into_iter().find_map(|file| {
-        let kind = file.content_type().unwrap_or_default();
-        let name = file.filename().unwrap_or_default();
-        let plain = kind.starts_with("text/") || TEXT.iter().any(|part| kind.contains(part)) || [".log", ".md", ".rs", ".ini", ".cfg", ".csv"].iter().any(|end| name.ends_with(end));
-        if plain { Some((name, file.url()?)) } else { None }
-    })
+    let file = text_files(message).into_iter().next()?;
+    Some((word(&file, "filename").unwrap_or_else(|| "attachment".into()), word(&file, "url")?))
+}
+
+async fn choose_attachment(title: &str, files: Vec<Value>) -> Result<Option<Value>, String> {
+    if files.is_empty() { return Err("There are no matching attachments".into()) }
+    let selected = if files.len() == 1 { Some(0) } else {
+        pick(title, files.iter().map(|file| word(file, "filename").unwrap_or_else(|| "attachment".into())).collect()).await
+    };
+    Ok(selected.and_then(|index| files.into_iter().nth(index)))
 }
 
 fn zipped(message: &Message) -> Option<(String, String)> {
@@ -231,28 +242,62 @@ pub async fn message(feature: F, child: Option<u32>, message: &Message) -> Done 
         F::ExportMessages => export(channel, at, child == Some(1), message).await?,
         #[cfg(plugin = "ExpressionManager")]
         F::ExpressionManager => clone_emoji(&content).await?,
+        #[cfg(plugin = "DirectFileDownload")]
+        F::DirectFileDownload => {
+            let files = list(&message.json(), "attachments").into_iter().filter(|file| word(file, "url").is_some_and(|url| command_core::files::discord_download(&url))).collect();
+            let Some(file) = choose_attachment("Save Attachment", files).await? else { return Ok(()) };
+            let url = word(&file, "url").ok_or("There is no attachment URL")?;
+            let name = command_core::files::safe_name(&word(&file, "filename").unwrap_or_else(|| "attachment".into()));
+            save(&name, &net::download(&url).await?).await?;
+        }
         #[cfg(plugin = "DownloadAllAttachments")]
         F::DownloadAllAttachments => {
+            const LIMIT: u64 = 1 << 30;
+            let all_types = state::flag(feature, "downloadAllFileTypes");
+            let files: Vec<_> = list(&message.json(), "attachments").into_iter().filter(|file| {
+                if all_types { return true }
+                let media = command_core::files::media_file(&word(file, "filename").unwrap_or_default(), &word(file, "content_type").unwrap_or_default());
+                media && word(file, "proxy_url").is_some()
+            }).collect();
+            if files.is_empty() { return Err("No media attachments with preview URLs. Enable non-media downloads to save other files".into()) }
+            if files.iter().map(|file| id(file, "size").unwrap_or(0)).try_fold(0u64, |sum, size| sum.checked_add(size)).is_none_or(|sum| sum > LIMIT) {
+                return Err("These attachments exceed 1 GiB. Save them one by one".into());
+            }
+            let names = command_core::files::unique_names(&files.iter().map(|file| word(file, "filename").unwrap_or_else(|| "attachment".into())).collect::<Vec<_>>());
             let folder = new_folder().map_err(failed)?;
             let mut count = 0;
-            for (nth, file) in message.attachments().into_iter().enumerate() {
-                let (Some(name), Some(url)) = (file.filename(), file.url()) else { continue };
-                let bytes = net::download(&url).await.map_err(|why| format!("{name}: {why}"))?;
-                let made = match folder.create(&name) {
-                    Err(FileError::AlreadyExists | FileError::InvalidName) => folder.create(&format!("{}-file", nth + 1)),
-                    made => made,
-                };
-                made.map_err(failed)?.write(bytes).await.map_err(failed)?;
-                count += 1;
+            let mut size = 0u64;
+            for (file, name) in files.iter().zip(names) {
+                let mut sources = Vec::new();
+                if let Some(url) = word(file, "proxy_url") { sources.push(url); }
+                if all_types && let Some(url) = word(file, "url") && !sources.contains(&url) { sources.push(url); }
+                let mut bytes = None;
+                for url in sources {
+                    if let Ok(data) = net::download(&url).await { bytes = Some(data); break }
+                }
+                let Some(bytes) = bytes else { continue };
+                let next_size = size.saturating_add(bytes.len() as u64);
+                if next_size > LIMIT { continue }
+                size = next_size;
+                let Ok(made) = folder.create(&name) else { continue };
+                let mut okay = true;
+                for chunk in bytes.chunks(1 << 20) {
+                    if made.write(chunk.to_vec()).await.is_err() { okay = false; break }
+                }
+                if okay { count += 1; }
             }
-            ui::toast(&format!("Saved {count} files"));
+            if count == 0 { return Err("Could not download any attachments".into()) }
+            let failed = files.len() - count;
+            ui::toast(&if failed == 0 { format!("Saved {count} files") } else { format!("Saved {count} of {} files. {failed} failed", files.len()) });
             let _ = folder.show().await;
         }
         #[cfg(plugin = "CopyFileContents")]
         F::CopyFileContents => {
-            let (_, url) = readable(message).ok_or("There is no text file")?;
+            let Some(file) = choose_attachment("Copy File Contents", text_files(message)).await? else { return Ok(()) };
+            if id(&file, "size").unwrap_or(0) > command_core::files::MAX_TEXT as u64 { return Err("File too large to copy (maximum 1 MiB)".into()) }
+            let url = word(&file, "url").ok_or("There is no attachment URL")?;
             let bytes = net::download(&url).await?;
-            ui::copy(&String::from_utf8(bytes).map_err(|_| "That file isn't text")?);
+            ui::copy(command_core::files::copy_text(&bytes)?);
             ui::toast("Copied");
         }
         #[cfg(plugin = "ZipPreview")]

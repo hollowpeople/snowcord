@@ -2,6 +2,7 @@
 
 pub mod allowed;
 pub mod css;
+pub mod files;
 pub mod picture;
 pub mod proto;
 pub mod quote;

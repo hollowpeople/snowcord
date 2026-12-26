@@ -4,10 +4,10 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 
 | Status | Plugins | Meaning |
 | --- | --- | --- |
-| Plugin | 202 | Rebuilt here, as a plugin of its own |
+| Plugin | 203 | Rebuilt here, as a plugin of its own |
 | Commands | 9 | Rebuilt here, as slash commands in the plugin MoreCommands |
 | Sunbird | 70 | One of Sunbird's own plugins does this already |
-| Partly | 37 | Something here or in Sunbird does part of it |
+| Partly | 36 | Something here or in Sunbird does part of it |
 | Not ported | 132 | Phoenix or Sunbird gives a plugin no way to do it that I found |
 | Declined | 6 | Left out on purpose |
 
@@ -27,7 +27,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | BetterInvites | Shows a server's size and when its invite ends |
 | BetterMutualServers | Lists the servers you share with a person, with their nickname, roles and join date |
 | BetterPlusReacts | +:emoji: reacts to the last message, ++:emoji: to the one before it, and so on |
-| BetterPollDetails | Shows a poll's votes and shares before you vote |
+| BetterPollDetails | Shows loaded poll counts and percentages below messages. Does not change voting controls |
 | BetterRoleContext | Copy role IDs and colors or view icons from server and person menus. No role editing |
 | BetterSearch | /better-search uses extra search filters in the current channel. Native search autocomplete stays unchanged |
 | BetterTimeMention | @time 24m, @time -2 hours, @time 3pm and @time UTC 02:45 become timestamps |
@@ -46,7 +46,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | CommandPalette | Ctrl+Shift+P or /palette finds servers, channels and people, and mutes, deafens or leaves the call |
 | ContentWarning | Puts messages with words you choose behind a spoiler |
 | CopyEmojiMarkdown | Copies a message's custom emoji as text, from the message menu |
-| CopyFileContents | Copies what an attached text file says |
+| CopyFileContents | Choose a text attachment to copy, up to 1 MiB. Uses the message menu instead of preview buttons |
 | CopyProfileColors | Copies the two colors of a person's profile from their menu |
 | CopyStatusUrls | Copies the link in a person's status from their menu |
 | CopyUserMention | Copies a person's mention from their menu |
@@ -58,10 +58,11 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | CustomUserColors | Set a color from a person's menu. Shows a dot beside their name in chat and in the DM list |
 | DecodeBase64 | Decode Base64 in the message menu shows the text under the message |
 | DetectBlock | Tells you when someone in your call seems to have blocked you, or checks from a person's menu. It asks Discord for each person's profile |
+| DirectFileDownload | Save one Discord CDN attachment from its message menu. Native download buttons stay unchanged |
 | DiscordCleaner | /clean-logs deletes Discord's log files older than a day. Needs Legalcord |
 | DiscordHardened | Hides embeds you don't trust, warns about risky files and logs what it stopped, in a settings tab of its own |
 | DontRoundMyTimestamps | Shows relative timestamps rounded down below messages. Does not change Discord's own text |
-| DownloadAllAttachments | Saves all files of a message at once, voice messages too |
+| DownloadAllAttachments | Saves media attachments to a folder, with unique filenames. Folder output replaces upstream ZIP output |
 | DuplicateCategory | Copies a category with its channels and permissions |
 | EmbeddedURLs | Sends TikTok, X and Instagram links as ones that show their video or post |
 | ExitSounds | Ctrl+Shift+E plays a soundboard sound in the call, then leaves it |
@@ -93,7 +94,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | IdleAutoRestart | Restarts Discord after you've been away, outside calls |
 | IgnoreActivities | Keeps chosen games and apps off your status |
 | ILoveSpam | Never hides messages from likely spammers |
-| ImageFilename | Shows the file names of pictures and videos |
+| ImageFilename | Shows image filenames or URLs below messages, including GIF embeds. No hover tooltip |
 | ImageLink | Shows image-only message links below the message, even when Discord hides them |
 | ImplicitRelationships | /implicit-friends lists people Discord counts as close to you |
 | Ingtoninator | Ends a random word of your message in ington |
@@ -316,7 +317,6 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | ClientDiagnostics | The Client diagnostics tab: no JavaScript heap, as Phoenix has none |
 | CollapsibleUI | Sunbird's `collapse-channels`: the channel list only |
 | Declutter | Sunbird's `no-ads`, `no-profile-themes` and `hide-composer-buttons` |
-| DirectFileDownload | `DownloadAllAttachments`: a menu row |
 | EditUsers | Sunbird's `edit-users`: names, not pictures |
 | EquicordToolbox | Quick Actions in the Legalcord tab |
 | Experiments | The developer options in the Legalcord tab |

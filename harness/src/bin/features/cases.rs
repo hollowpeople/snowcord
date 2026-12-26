@@ -1,7 +1,7 @@
 /// Every plugin started by itself: no warnings, and something to do.
 async fn each(run: &mut Run) -> Result<()> {
     let names = run.names.clone();
-    run.check("202 plugins", names.len() == 202, names.len());
+    run.check("203 plugins", names.len() == 203, names.len());
     for name in names {
         run.only(&[&name]).await?;
         let hooks = run.host().live.len();
@@ -515,9 +515,10 @@ async fn menus(run: &mut Run) -> Result<()> {
         {"filename": "../bad.png", "content_type": "image/png", "url": "https://files.example/bad.png"},
     ]});
     run.only(&["DownloadAllAttachments"]).await?;
+    run.set("DownloadAllAttachments_downloadAllFileTypes", yes(true)).await?;
     run.press("DownloadAllAttachments", None, of(ANN, "", files.clone())).await?;
     let saved: Vec<(String, usize)> = run.host().files.iter().map(|file| (file.0.clone(), file.1.len())).collect();
-    run.check("DownloadAllAttachments", saved.len() == 3 && saved[0] == ("notes.txt".to_owned(), 9) && saved[2].0 == "3-file" && saved[2].1 > 0, saved);
+    run.check("DownloadAllAttachments", saved.len() == 3 && saved[0] == ("notes.txt".to_owned(), 9) && saved[2].0 == "_bad.png" && saved[2].1 > 0, saved);
     run.only(&["CopyFileContents"]).await?;
     run.press("CopyFileContents", None, of(ANN, "", files.clone())).await?;
     let copied = run.host().copied.clone();
@@ -950,7 +951,7 @@ async fn more(run: &mut Run) -> Result<()> {
     let drawn = run.under("BetterPollDetails", of(json!({"poll": {"answers": answers, "results": {"answer_counts": [{"id": 1, "count": 2}, {"id": 2, "count": 1}]}}}))).await?;
     run.check("BetterPollDetails", drawn.as_deref() == Some("Red: 2 (67%), Blue: 1 (33%) · 3 votes"), drawn);
     let drawn = run.under("BetterPollDetails", of(json!({"id": "77", "poll": {"answers": answers}}))).await?;
-    run.check("BetterPollDetails: no votes", drawn.as_deref() == Some("Red: 0 (0%), Blue: 0 (0%) · 0 votes"), drawn);
+    run.check("BetterPollDetails: results not loaded", drawn.as_deref() == Some("Poll results are not loaded yet"), drawn);
 
     run.only(&["FastDeleteChannels"]).await?;
     run.host().choice = Some(1);
@@ -1393,6 +1394,81 @@ fn yes(on: bool) -> Val {
 
 /// What works with other apps and services.
 async fn apps(run: &mut Run) -> Result<()> {
+    let attachments = |files: Json| message(930, ANN, "", json!({"attachments": files}));
+    run.only(&["DirectFileDownload"]).await?;
+    run.host().choice = Some(1);
+    let files = json!([
+        {"filename": "one.txt", "url": "https://cdn.discordapp.com/attachments/test/one.txt"},
+        {"filename": "../two.txt", "url": "https://media.discordapp.net/attachments/test/two.txt"}
+    ]);
+    run.press("DirectFileDownload", None, attachments(files.clone())).await?;
+    let saved = run.host().files.clone();
+    let saved_directly = saved == [("_two.txt".to_owned(), b"saved attachment".to_vec())] && run.host().opened.is_empty();
+    run.check("DirectFileDownload", saved_directly, &saved);
+    run.wipe();
+    run.host().choice = None;
+    run.press("DirectFileDownload", None, attachments(files)).await?;
+    let cancelled = run.host().files.is_empty() && run.host().fetched.is_empty();
+    run.check("DirectFileDownload cancellation", cancelled, ());
+    for url in ["https://example.com/a.txt", "http://cdn.discordapp.com/a.txt", "https://cdn.discordapp.com.evil.test/a.txt"] {
+        let visible = run.press("DirectFileDownload", None, attachments(json!([{"filename": "a.txt", "url": url}]))).await?;
+        let clean = run.host().files.is_empty() && run.host().fetched.is_empty();
+        run.check("DirectFileDownload disallowed URL", !visible && clean, url);
+    }
+
+    run.only(&["DownloadAllAttachments"]).await?;
+    run.set("DownloadAllAttachments_downloadAllFileTypes", yes(false)).await?;
+    let files = json!([
+        {"filename": "Cat.png", "content_type": "image/png", "proxy_url": "https://files.example/notes.txt"},
+        {"filename": "cat.PNG", "content_type": "image/png", "proxy_url": "https://files.example/missing", "url": "https://files.example/notes.txt"},
+        {"filename": "new.png", "proxy_url": "https://files.example/notes.txt"},
+        {"filename": "report.doc", "content_type": "application/msword", "url": "https://files.example/notes.txt"}
+    ]);
+    run.press("DownloadAllAttachments", None, attachments(files.clone())).await?;
+    let names = run.host().files.iter().map(|(name, _)| name.clone()).collect::<Vec<_>>();
+    let partial = run.shown("Saved 2 of 3 files. 1 failed");
+    run.check("DownloadAllAttachments media default and partial failure", names == ["Cat.png", "new.png"] && partial, names);
+    run.wipe();
+    run.set("DownloadAllAttachments_downloadAllFileTypes", yes(true)).await?;
+    run.press("DownloadAllAttachments", None, attachments(files)).await?;
+    let names = run.host().files.iter().map(|(name, _)| name.clone()).collect::<Vec<_>>();
+    run.check("DownloadAllAttachments original fallback and unique names", names == ["Cat.png", "cat_1.PNG", "new.png", "report.doc"], names);
+    run.wipe();
+    run.press("DownloadAllAttachments", None, attachments(json!([{"filename": "large.zip", "size": (1u64 << 30) + 1, "url": "https://files.example/pack.zip"}]))).await?;
+    let capped = run.shown("exceed 1 GiB") && run.host().fetched.is_empty() && run.host().files.is_empty();
+    run.check("DownloadAllAttachments size cap", capped, ());
+
+    run.only(&["CopyFileContents"]).await?;
+    run.host().choice = Some(1);
+    run.press("CopyFileContents", None, attachments(json!([
+        {"filename": "NOTES.TXT", "url": "https://files.example/notes.txt"},
+        {"filename": "BOM.TXT", "url": "https://files.example/bom.txt"}
+    ]))).await?;
+    let copied = run.host().copied.clone();
+    run.check("CopyFileContents selection and BOM", copied == ["bom notes"], copied);
+    for (url, size, expected) in [("binary.txt", 0, "binary data"), ("invalid.txt", 0, "UTF-8"), ("oversize.txt", 0, "too large"), ("notes.txt", (1 << 20) + 1, "too large")] {
+        run.wipe();
+        run.press("CopyFileContents", None, attachments(json!([{"filename": "file.txt", "url": format!("https://files.example/{url}"), "size": size}]))).await?;
+        let refused = run.host().copied.is_empty() && run.shown(expected);
+        let preflight = size == 0 || run.host().fetched.is_empty();
+        run.check("CopyFileContents refuses incomplete or binary text", refused && preflight, (url, size));
+    }
+    run.host().choice = None;
+
+    run.only(&["ImageFilename"]).await?;
+    run.set("ImageFilename_showFullUrl", yes(false)).await?;
+    let image = message(931, ANN, "", json!({"attachments": [{"filename": "cat.PNG", "url": "https://images.example/cat.PNG?size=1", "content_type": "image/png"}], "embeds": [{"type": "gifv", "url": "https://tenor.com/view/cat-123"}]}));
+    let names = run.under("ImageFilename", image.clone()).await?;
+    run.set("ImageFilename_showFullUrl", yes(true)).await?;
+    let urls = run.under("ImageFilename", image).await?;
+    run.check("ImageFilename full URLs and GIF hosts", names.as_deref() == Some("cat.PNG, https://tenor.com/view/cat-123") && urls.as_deref() == Some("https://images.example/cat.PNG?size=1, https://tenor.com/view/cat-123"), (names, urls));
+
+    run.only(&["BetterPollDetails"]).await?;
+    let answers = json!([{"answer_id": 1, "poll_media": {"emoji": {"name": "😺"}}}, {"answer_id": 2, "poll_media": {"text": "Blue"}}]);
+    let zero = run.under("BetterPollDetails", message(932, ANN, "", json!({"poll": {"answers": answers, "results": {"answer_counts": []}}}))).await?;
+    let unknown = run.under("BetterPollDetails", message(933, ANN, "", json!({"poll": {"answers": answers}}))).await?;
+    let large = run.under("BetterPollDetails", message(934, ANN, "", json!({"poll": {"answers": answers, "results": {"answer_counts": [{"id": 1, "count": u64::MAX.to_string()}, {"id": 2, "count": u64::MAX.to_string()}]}}}))).await?;
+    run.check("BetterPollDetails emoji, unavailable and large counts", zero.as_deref() == Some("😺: 0 (0%), Blue: 0 (0%) · 0 votes") && unknown.as_deref() == Some("Poll results are not loaded yet") && large.as_ref().is_some_and(|text| text.matches("(50%)").count() == 2), (zero, unknown, large));
     run.only(&["MoreUserTags"]).await?;
     let tag_message = |user, more| message(920, user, "hi", more);
     let admin = run.under("MoreUserTags", tag_message(BOB, json!({}))).await?;

@@ -158,6 +158,7 @@ pub const MESSAGE: &[Row] = &[
     with_rows(F::ExportMessages, "Export to File", "Download", &["This Message", "The 100 Messages Up to Here"]),
     row(F::ExpressionManager, "Clone Emoji To…", "Copy"),
     row(F::DownloadAllAttachments, "Save Attachments", "Download"),
+    row(F::DirectFileDownload, "Save Attachment…", "Download"),
     row(F::CopyFileContents, "Copy File Contents", "Copy"),
     row(F::ZipPreview, "Show ZIP Contents", "MagnifyingGlass"),
     row(F::BypassPinPrompt, "Pin or Unpin Now", "Pin"),
@@ -240,7 +241,7 @@ pub const ANSWERS: &[F] = &[F::MessageFetchTimer, F::RelationshipNotifier, F::Us
 /// Which plugins ask for the web. The first ones fetch from it, the next open or show its links, and
 /// the last send on text that may hold a link, which Sunbird stops without the permission.
 pub const WEB: &[F] = &[
-    F::CopyFileContents, F::CustomStreamPreview, F::DownloadAllAttachments, F::ExpressionManager, F::GitHubRepos, F::GuildPickerDumper, F::Quoter, F::ScamLinkDetector, F::ServerCloner,
+    F::DirectFileDownload, F::ImageFilename, F::CopyFileContents, F::CustomStreamPreview, F::DownloadAllAttachments, F::ExpressionManager, F::GitHubRepos, F::GuildPickerDumper, F::Quoter, F::ScamLinkDetector, F::ServerCloner,
     F::ThemeLibrary, F::ZipPreview, F::OSINTToolkit, F::MusicRichPresence, F::RichPresence, F::TriviaAI, F::MoreStickers, F::XSOverlay, F::FileUpload, F::VoiceMessageTranscriber,
     F::SekaiStickers, F::ImageLink, F::CustomFolderIcons, F::CustomRPC, F::HopOn, F::ReplaceGoogleSearch, F::ShowConnections, F::SongLink,
     F::ContentWarning, F::DuplicateCategory, F::EmbeddedURLs, F::MessageBurst, F::ProfileSets, F::RepeatMessages, F::RevealAllSpoilers, F::ScheduledMessages, F::Securecord, F::SedEnhanced,

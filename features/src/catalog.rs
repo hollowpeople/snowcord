@@ -104,8 +104,8 @@ features! {
         Quoter "Turns a message into a picture of the quote, to save or send" [switch("gray", "Black and white", true)]
         ExportMessages "Saves a message, or the last ones of the channel, to a file" []
         ExpressionManager "Clone Emoji To in the message menu adds an emoji to one of your servers" []
-        DownloadAllAttachments "Saves all files of a message at once, voice messages too" []
-        CopyFileContents "Copies what an attached text file says" []
+        DownloadAllAttachments "Saves media attachments to a folder, with unique filenames. Folder output replaces upstream ZIP output" [switch("downloadAllFileTypes", "Also download non-media attachments", false)]
+        CopyFileContents "Choose a text attachment to copy, up to 1 MiB. Uses the message menu instead of preview buttons" []
         ZipPreview "Lists what is in an attached ZIP file without saving it" []
         BypassPinPrompt "Pins and unpins messages without asking you first" []
         GreetStickerPicker "Greets a new member with any of Discord's wave stickers" []
@@ -126,8 +126,8 @@ features! {
         BetterInvites "Shows a server's size and when its invite ends" []
         ToneIndicators "Explains tags like /srs and /j" []
         UnitConverter "Shows metric for imperial units and the other way around" []
-        ImageFilename "Shows the file names of pictures and videos" []
-        BetterPollDetails "Shows a poll's votes and shares before you vote" []
+        ImageFilename "Shows image filenames or URLs below messages, including GIF embeds. No hover tooltip" [switch("showFullUrl", "Show the full image URL (always on for GIF hosts)", false)]
+        BetterPollDetails "Shows loaded poll counts and percentages below messages. Does not change voting controls" []
         MessageColors "A swatch for colors like #FF0042" []
         MarkdownTables "Lines up Markdown tables" []
         RichMagnetLinks "Names magnet links" []
@@ -346,6 +346,7 @@ features! {
         ShowHiddenThings "Member timeouts and invite pause status from person/server menus. Native icons, tooltips and mod view are unavailable" [switch("showTimeouts", "Show timeout details from person menus", true), switch("showInvitesPaused", "Show invite pause status from server menus", true)]
         BetterSearch "/better-search uses extra search filters in the current channel. Native search autocomplete stays unchanged" []
         MoreUserTags "Webhook and moderation labels in message headers and member lists. Native APP tags and profile badges stay unchanged" [switch("dontShowForBots", "Hide extra tags on bots, including webhook bots", false), switch("showWebhookTagFully", "Show webhook tags on followed announcements", false), lines("tagSettings", "Tag settings as JSON: keys WEBHOOK, OWNER, ADMINISTRATOR, MODERATOR_STAFF, MODERATOR, VOICE_MODERATOR, CHAT_MODERATOR; fields text, showInChat, showInNotChat", "{}")]
+        DirectFileDownload "Save one Discord CDN attachment from its message menu. Native download buttons stay unchanged" []
     }
 }
 

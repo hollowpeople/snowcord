@@ -546,6 +546,11 @@ pub fn line_pack(page: &str) -> Option<(String, Vec<u64>)> {
     (!name.is_empty() && !stickers.is_empty()).then_some((name, stickers))
 }
 
+/// Rounded poll share, using a wide intermediate for large vote counts.
+pub fn vote_share(count: u64, total: u128) -> u128 {
+    if total == 0 { 0 } else { (u128::from(count) * 100 + total / 2) / total }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -598,6 +603,13 @@ mod tests {
             assert!(message_links(input).is_empty(), "{input}");
         }
         assert_eq!(message_links("http://ptb.discordapp.com/channels/1/2/3"), [(1, 2, 3)]);
+    }
+
+    #[test]
+    fn poll_percentages() {
+        assert_eq!(vote_share(2, 3), 67);
+        assert_eq!(vote_share(0, 0), 0);
+        assert_eq!(vote_share(u64::MAX, u128::from(u64::MAX) * 2), 50);
     }
 
     #[test]

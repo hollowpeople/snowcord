@@ -70,21 +70,40 @@ pub async fn reacted(channel: u64, at: u64, message: &Message) -> Done {
 
 /// ImageFilename: the names of a message's pictures.
 pub fn file_names(message: &Message) -> Option<String> {
-    let names: Vec<String> = message.attachments().iter().filter(|file| file.content_type().is_some_and(|kind| kind.starts_with("image/") || kind.starts_with("video/"))).filter_map(|file| file.filename()).collect();
+    let full = state::flag(F::ImageFilename, "showFullUrl");
+    let mut names = Vec::new();
+    let mut add = |title: Option<String>| { if let Some(title) = title && !names.contains(&title) { names.push(title); } };
+    for file in list(&message.json(), "attachments") {
+        let title = word(&file, "url").and_then(|url| command_core::files::image_title(&url, full));
+        let title = title.or_else(|| {
+            if word(&file, "content_type").is_some_and(|kind| kind.starts_with("image/")) { word(&file, "filename") } else { None }
+        });
+        add(title);
+    }
+    for embed in list(&message.json(), "embeds") {
+        if word(&embed, "type").is_some_and(|kind| kind == "image" || kind == "gifv") {
+            add(word(&embed, "url").and_then(|url| command_core::files::image_title(&url, full)));
+        }
+        for field in ["image", "thumbnail"] {
+            add(embed.get(field).and_then(|image| word(&image, "url")).and_then(|url| command_core::files::image_title(&url, full)));
+        }
+    }
     if names.is_empty() { None } else { Some(names.join(", ")) }
 }
 
-/// BetterPollDetails: each answer's votes and share.
+/// BetterPollDetails: each answer's loaded votes and share. An absent tally is unknown, not zero.
 pub fn poll(message: &Message) -> Option<String> {
     let poll = message.json().get("poll")?;
-    let counts = poll.get("results").map(|results| list(&results, "answer_counts")).unwrap_or_default();
-    let votes = |answer: u64| counts.iter().find(|count| id(count, "id") == Some(answer)).and_then(|count| id(count, "count")).unwrap_or(0);
     let answers = list(&poll, "answers");
-    let all: u64 = answers.iter().filter_map(|answer| id(answer, "answer_id")).map(votes).sum();
+    if answers.is_empty() { return None }
+    let Some(results) = poll.get("results") else { return Some("Poll results are not loaded yet".into()) };
+    let counts = list(&results, "answer_counts");
+    let votes = |answer: u64| counts.iter().find(|count| id(count, "id") == Some(answer)).and_then(|count| id(count, "count")).unwrap_or(0);
+    let all: u128 = answers.iter().filter_map(|answer| id(answer, "answer_id")).map(|answer| u128::from(votes(answer))).sum();
     let lines: Vec<String> = answers.iter().filter_map(|answer| {
         let count = votes(id(answer, "answer_id")?);
-        let name = answer.get("poll_media").and_then(|media| word(&media, "text")).unwrap_or_else(|| "?".to_owned());
-        Some(format!("{name}: {count} ({}%)", if all == 0 { 0 } else { (count * 100 + all / 2) / all }))
+        let name = answer.get("poll_media").and_then(|media| word(&media, "text").or_else(|| media.get("emoji").and_then(|emoji| word(&emoji, "name")))).unwrap_or_else(|| "?".to_owned());
+        Some(format!("{name}: {count} ({}%)", reading::vote_share(count, all)))
     }).collect();
     if lines.is_empty() { None } else { Some(format!("{} · {all} votes", lines.join(", "))) }
 }

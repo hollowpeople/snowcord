@@ -34,6 +34,11 @@ for name, command, about in re.findall(r'\(F::(\w+), \d+, "([^"]+)", "([^"]+)"',
     use[name].append(f"Type /{command} in the message box: {about[0].lower() + about[1:]}.")
 
 SPECIAL = {
+    "DirectFileDownload": "Choose one attachment to save through the file picker. Only HTTPS attachments on cdn.discordapp.com or media.discordapp.net are accepted. Native download buttons stay unchanged.",
+    "DownloadAllAttachments": "Saves to a folder, with distinct filenames. Media-only downloads use preview URLs by default; enable downloadAllFileTypes for original URLs and non-media files. Upstream ZIP output is unavailable. The limit is 1 GiB per batch; individual failures do not stop other files.",
+    "CopyFileContents": "Choose among attached text files. Copies complete UTF-8 text up to 1 MiB and removes a UTF-8 byte-order mark. Binary and oversized files are refused. Native preview buttons stay unchanged.",
+    "ImageFilename": "Labels appear under the message. Enable showFullUrl for full image links; Tenor, Giphy and Imgur always show their URL. Hover tooltips are unavailable.",
+    "BetterPollDetails": "Counts and percentages appear below polls when Discord supplies results. Missing results are shown as unavailable. Voting controls stay unchanged.",
     "MoreUserTags": 'Labels use channel permissions and loaded member roles. Customize tagSettings with JSON such as {"ADMINISTRATOR":{"text":"Admin","showInChat":true,"showInNotChat":false}}. Missing fields use upstream defaults. Invalid JSON hides labels. Native APP tag replacement and profile badges are unavailable.',
     "ShowBadgesInChat": "Show Discord profile and Nitro badge names separately, and change their order with the position options. Donor/contributor badges and icon layouts are unavailable.",
     "ShowSongName": "Shows Spotify activity already supplied by Discord, including initial server presences. Discord's own activity text stays unchanged.",
