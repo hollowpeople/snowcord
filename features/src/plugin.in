@@ -117,6 +117,9 @@ impl Plugin for Port {
             let guild = request.guild.or_else(|| request.query.iter().find_map(|(name, value)| {
                 if name == "guild_id" { value.parse().ok() } else { None }
             }));
+            #[cfg(plugin = "ShowBadgesInChat")]
+            marks::badge_profile(&json);
+            #[cfg(not(plugin = "ShowBadgesInChat"))]
             marks::profile(&json, guild);
         }
     }

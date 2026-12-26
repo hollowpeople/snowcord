@@ -207,7 +207,7 @@ fn rewire() {
     if const { any(needs::HISTORY) } {
         hooks.push(Box::new(intercept_responses(HISTORY, &Route { method: Some(Method::Get), endpoint: Endpoint::Named(Api::Messages.name().to_owned()) })));
     }
-    #[cfg(plugin = "UserMessagesPronouns")]
+    #[cfg(any(plugin = "UserMessagesPronouns", plugin = "ShowBadgesInChat"))]
     {
         hooks.push(Box::new(discord::observe(PROFILES, &Route { method: Some(Method::Get), endpoint: Endpoint::Named(Api::Profile.name().to_owned()) })));
     }
@@ -417,11 +417,13 @@ async fn run(job: Job) {
         }
         #[cfg(plugin = "MessageLinkEmbeds")]
         Job::Linked(id) => marks::linked(id).await,
+        #[cfg(plugin = "MoreUserTags")]
+        Job::TagChannel(channel) => marks::tag_channel(channel).await,
         #[cfg(plugin = "BetterInvites")]
         Job::Invites(id) => marks::invites(id).await,
-        #[cfg(any(plugin = "ShowRolesInChat", plugin = "ForceOwnerCrown"))]
+        #[cfg(any(plugin = "ShowRolesInChat", plugin = "ForceOwnerCrown", plugin = "MoreUserTags"))]
         Job::Guild(id) => marks::guild(id).await,
-        #[cfg(any(plugin = "ShowRolesInChat", plugin = "ShowBadgesInChat"))]
+        #[cfg(any(plugin = "ShowRolesInChat", plugin = "ShowBadgesInChat", plugin = "MoreUserTags"))]
         Job::Member { guild, user } => marks::member(guild, user).await,
         #[cfg(plugin = "GuildPickerDumper")]
         Job::Dump(guild) => said(menus::dump(guild).await),

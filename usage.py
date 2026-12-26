@@ -34,6 +34,10 @@ for name, command, about in re.findall(r'\(F::(\w+), \d+, "([^"]+)", "([^"]+)"',
     use[name].append(f"Type /{command} in the message box: {about[0].lower() + about[1:]}.")
 
 SPECIAL = {
+    "MoreUserTags": 'Labels use channel permissions and loaded member roles. Customize tagSettings with JSON such as {"ADMINISTRATOR":{"text":"Admin","showInChat":true,"showInNotChat":false}}. Missing fields use upstream defaults. Invalid JSON hides labels. Native APP tag replacement and profile badges are unavailable.',
+    "ShowBadgesInChat": "Show Discord profile and Nitro badge names separately, and change their order with the position options. Donor/contributor badges and icon layouts are unavailable.",
+    "ShowSongName": "Shows Spotify activity already supplied by Discord, including initial server presences. Discord's own activity text stays unchanged.",
+    "UserMessagesPronouns": "Uses the loaded server profile, falling back to global pronouns. Bot, system and automod messages stay unlabelled. Lowercase is the default; Capitalized preserves the profile's spelling.",
     "ShowHiddenThings": "Right-click a person in the open server for their timeout expiry, or a server for its invite pause status. Only data Discord returns is shown. Native timeout icons, server tooltips and the moderation dashboard are unavailable.",
     "MessageLinkEmbeds": "The ID list matches the linked server/channel or the linking author. Blacklist is the default. Angle-bracketed links stay suppressed. Up to five distinct accessible messages get text previews. Use /clear-message-cache to refresh previews. Rich/automod layouts and background colors are unavailable.",
     "BetterSearch": "Use includeNsfw, repliedToMessageId, repliedToUserId, mentionsRoleId, mentionEveryone, embedType, embedProvider, commandId, commandName or slop (0–100), followed by a colon and value. Other words are literal message text. Shows the first result page in this channel; native search autocomplete is unchanged.",
@@ -74,6 +78,7 @@ for name in names("TABS"):
     use[name].append("Its own tab is in Discord's settings, in the Legalcord group, while it is on.")
 
 SHOWN = {
+    "message-header": "in the message header",
     "message-content": "under the message",
     "message-content-markup": "in the message itself",
     "message-row": "behind the message",

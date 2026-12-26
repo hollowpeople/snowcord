@@ -135,7 +135,7 @@ features! {
         ScamLinkDetector "Warns about links on the Discord AntiScam list" [switch("toast", "Also show a popup", true)]
         UrlHighlighter "Tints messages with links that match" [lines("patterns", "Regular expressions, one per line", ""), color("tint", "Tint", "#faa61a")]
         PinIcon "Marks pinned messages" []
-        ShowBadgesInChat "Names an author's badges beside their name" []
+        ShowBadgesInChat "Names Discord profile and Nitro badges in message headers. Donor/contributor badges and icon layouts are unavailable" [switch("showDiscordProfile", "Show Discord profile badges", true), switch("showDiscordNitro", "Show Nitro badges", true), number("DiscordProfilePosition", "Profile badge order", 6.0), number("DiscordNitroPosition", "Nitro badge order", 7.0)]
         ShowRolesInChat "Shows an author's highest visible role beside their name. Hide roles from the server menu" [switch("showBots", "Show roles on bots", false), switch("useRoleColor", "Use the role's color", true), text("excludedRoles", "Role IDs to hide, separated by commas", "")]
         UserMessagesPronouns "Shows pronouns beside names after Discord has loaded the person's profile" [pick("pronounsFormat", "Pronoun format", &[("LOWERCASE", "Lowercase"), ("CAPITALIZED", "Capitalized")]), switch("showSelf", "Show your own pronouns", true)]
         IrcColors "Puts a dot in each person's own color beside their name" []
@@ -336,7 +336,7 @@ features! {
         DiscordCleaner "/clean-logs deletes Discord's log files older than a day. Needs Legalcord" [switch("start", "Also each time Discord starts", false)]
         ClickableRoles "Pick a role from a person's menu in the current server to see up to 20 locally loaded members" []
         ValidReply "Check and open the original message from a reply's menu. No hover preview" []
-        ShowSongName "Shows the current Spotify title beside a member's name after an activity update" []
+        ShowSongName "Shows loaded Spotify titles beside member names. Discord's native activity text stays unchanged" []
         DontRoundMyTimestamps "Shows relative timestamps rounded down below messages. Does not change Discord's own text" []
         CleanChannelName "Open a server menu to browse channels without decorative symbols. Also cleans sidebar labels on supported Legalcord builds" [text("ignoredChannels", "Channel IDs to leave untouched, separated by commas", "")]
         MessageFetchTimer "Shows the time spent fetching a channel’s newest messages in the channel list and with /fetch-time" [switch("showIcon", "Show the time in the channel list", true), switch("showMs", "Show milliseconds", true), text("iconColor", "Timing color", "#00d166")]
@@ -345,6 +345,7 @@ features! {
         FixImagesQuality "Open full-resolution Discord attachments from the message menu. Inline image quality stays unchanged" []
         ShowHiddenThings "Member timeouts and invite pause status from person/server menus. Native icons, tooltips and mod view are unavailable" [switch("showTimeouts", "Show timeout details from person menus", true), switch("showInvitesPaused", "Show invite pause status from server menus", true)]
         BetterSearch "/better-search uses extra search filters in the current channel. Native search autocomplete stays unchanged" []
+        MoreUserTags "Webhook and moderation labels in message headers and member lists. Native APP tags and profile badges stay unchanged" [switch("dontShowForBots", "Hide extra tags on bots, including webhook bots", false), switch("showWebhookTagFully", "Show webhook tags on followed announcements", false), lines("tagSettings", "Tag settings as JSON: keys WEBHOOK, OWNER, ADMINISTRATOR, MODERATOR_STAFF, MODERATOR, VOICE_MODERATOR, CHAT_MODERATOR; fields text, showInChat, showInNotChat", "{}")]
     }
 }
 

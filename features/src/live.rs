@@ -40,8 +40,16 @@ pub async fn event(payload: &Payload) {
                     state.channels.remove(&channel);
                     state.notes.remove(&(F::CleanChannelName, channel));
                     state.asked.remove(&(F::CleanChannelName, channel));
+                    state.tag_channels.remove(&channel);
+                    state.asked.remove(&(F::MoreUserTags, channel));
                 });
+                #[cfg(plugin = "MoreUserTags")]
+                if json.get("permission_overwrites").is_some() {
+                    let data = crate::marks::tag_data(&json);
+                    with(|state| state.tag_channels.insert(channel, data));
+                }
                 redraw(F::CleanChannelName, Some(channel));
+                redraw(F::MoreUserTags, None);
             }
         }
         #[cfg(hears = "MESSAGE_CREATE")]
@@ -85,8 +93,8 @@ pub async fn event(payload: &Payload) {
         "TYPING_START" => typing(payload).await,
         #[cfg(hears = "READY")]
         "READY" => ready(&payload.json()),
-        #[cfg(hears = "GUILD_CREATE")]
-        "GUILD_CREATE" => {
+        #[cfg(any(hears = "GUILD_CREATE", hears = "GUILD_UPDATE"))]
+        "GUILD_CREATE" | "GUILD_UPDATE" => {
             guild(&payload.json());
             keep_servers();
         }
@@ -96,6 +104,7 @@ pub async fn event(payload: &Payload) {
             if let (Some(guild), Some((id, role))) = (id(&json, "guild_id"), json.get("role").as_ref().and_then(role)) {
                 with(|state| state.guilds.entry(guild).or_default().roles.insert(id, role));
                 redraw(F::ShowRolesInChat, None);
+                redraw(F::MoreUserTags, None);
             }
         }
         #[cfg(hears = "GUILD_ROLE_DELETE")]
@@ -106,6 +115,7 @@ pub async fn event(payload: &Payload) {
                     if let Some(guild) = state.guilds.get_mut(&guild) { guild.roles.remove(&role); }
                 });
                 redraw(F::ShowRolesInChat, None);
+                redraw(F::MoreUserTags, None);
             }
         }
         #[cfg(any(hears = "GUILD_MEMBER_UPDATE", hears = "GUILD_MEMBER_REMOVE"))]
@@ -114,12 +124,13 @@ pub async fn event(payload: &Payload) {
             if let (Some(guild), Some(user)) = (id(&json, "guild_id"), json.get("user").and_then(|user| id(&user, "id"))) {
                 with(|state| {
                     if name == "GUILD_MEMBER_REMOVE" {
-                        state.member_roles.remove(&(guild, user));
+                        state.member_roles.insert((guild, user), Vec::new());
                     } else if json.get("roles").is_some() {
                         state.member_roles.insert((guild, user), list(&json, "roles").iter().filter_map(Value::unsigned).collect());
                     }
                 });
                 redraw(F::ShowRolesInChat, Some(user));
+                redraw(F::MoreUserTags, None);
             }
         }
         #[cfg(hears = "GUILD_DELETE")]
@@ -185,19 +196,9 @@ pub async fn event(payload: &Payload) {
         #[cfg(hears = "PRESENCE_UPDATE")]
         "PRESENCE_UPDATE" => {
             let json = payload.json();
-            if let Some(user) = json.get("user").and_then(|user| id(&user, "id")) {
+            if let Some(user) = json.get("user").and_then(|user| id(&user, "id")).or_else(|| id(&json, "user_id")) {
                 #[cfg(plugin = "ShowSongName")]
-                {
-                    let song = list(&json, "activities").iter().find_map(|activity| {
-                        if id(activity, "type") != Some(2) || word(activity, "name")? != "Spotify" { return None }
-                        word(activity, "details").filter(|title| !title.trim().is_empty()).map(|title| short(&title, 80))
-                    });
-                    with(|state| match song {
-                        Some(song) => state.songs.insert(user, song),
-                        None => state.songs.remove(&user),
-                    });
-                    redraw(F::ShowSongName, Some(user));
-                }
+                song(&json);
                 #[cfg(plugin = "CopyStatusUrls")]
                 let link = list(&json, "activities").iter().filter_map(|activity| word(activity, "state")).find_map(|said| Some((*reading::urls(&said).first()?).to_owned()));
                 #[cfg(plugin = "CopyStatusUrls")]
@@ -224,6 +225,17 @@ pub async fn event(payload: &Payload) {
         "STREAM_CREATE" | "STREAM_UPDATE" => watched(&payload.json()).await,
         _ => {}
     }
+}
+
+#[cfg(plugin = "ShowSongName")]
+fn song(json: &Value) {
+    let Some(user) = json.get("user").and_then(|user| id(&user, "id")).or_else(|| id(json, "user_id")) else { return };
+    let song = list(json, "activities").iter().find_map(|activity| {
+        if id(activity, "type") != Some(2) || word(activity, "name")? != "Spotify" { return None }
+        word(activity, "details").or_else(|| word(activity, "state")).filter(|title| !title.trim().is_empty()).map(|title| short(&title, 80))
+    });
+    with(|state| match song { Some(song) => state.songs.insert(user, song), None => state.songs.remove(&user) });
+    redraw(F::ShowSongName, Some(user));
 }
 
 fn read_up(channel: u64) {
@@ -427,24 +439,34 @@ pub fn guild(json: &Value) {
     let Some(guild) = id(json, "id") else { return };
     let properties = json.get("properties");
     let from = |key: &str| properties.as_ref().and_then(|properties| properties.get(key)).or_else(|| json.get(key));
-    let roles = list(json, "roles").iter().filter_map(role).collect();
-    let owner = from("owner_id").and_then(|owner| owner.unsigned()).unwrap_or(0);
+    let roles = json.get("roles").map(|roles| roles.items().iter().filter_map(role).collect());
+    let owner = from("owner_id").and_then(|owner| owner.unsigned());
     let name = from("name").and_then(|name| name.text());
     with(|state| {
-        state.guilds.insert(guild, Guild { owner, roles });
+        let known = state.guilds.entry(guild).or_default();
+        if let Some(owner) = owner { known.owner = owner; }
+        if let Some(roles) = roles { known.roles = roles; }
         if let Some(name) = name {
             state.guild_names.insert(guild, name);
         }
     });
+    redraw(F::ForceOwnerCrown, None);
+    redraw(F::ShowRolesInChat, None);
+    redraw(F::MoreUserTags, None);
+    #[cfg(plugin = "ShowSongName")]
+    for presence in list(json, "presences") { song(&presence); }
 }
 
 pub fn role(json: &Value) -> Option<(u64, Role)> {
     let number = |key: &str| json.get(key).and_then(|value| value.integer()).unwrap_or(0);
     let color = u32::try_from(number("color")).unwrap_or(0);
-    Some((id(json, "id")?, Role { name: word(json, "name")?, color, place: number("position") }))
+    Some((id(json, "id")?, Role { name: word(json, "name")?, color, place: number("position"), permissions: id(json, "permissions").unwrap_or(0) }))
 }
 
 fn ready(json: &Value) {
+    with(|state| { state.guilds.clear(); state.member_roles.clear(); state.tag_channels.clear(); state.songs.clear(); });
+    #[cfg(plugin = "ShowSongName")]
+    for presence in list(json, "presences") { song(&presence); }
     for user in list(json, "users") {
         let bot = user.get("bot").and_then(|value| value.boolean()).unwrap_or(false);
         if let (Some(user), Some(name)) = (id(&user, "id"), shown(&user)) {

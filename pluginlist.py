@@ -107,7 +107,6 @@ PARTLY = {
     "EditUsers": "Sunbird's `edit-users`: names, not pictures",
     "SuperReactionTweaks": "Sunbird's `always-super`: the default, not the limit",
     "Declutter": "Sunbird's `no-ads`, `no-profile-themes` and `hide-composer-buttons`",
-    "MoreUserTags": "`ShowRolesInChat` and `ForceOwnerCrown`: no tag for webhooks",
     "MessageLoggerEnhanced": "Sunbird's `message-logger`: no ghost ping alerts",
     "IllegalMessageLogger": "Sunbird's `message-logger`",
     "CollapsibleUI": "Sunbird's `collapse-channels`: the channel list only",

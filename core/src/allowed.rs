@@ -4,6 +4,7 @@ const ADMINISTRATOR: u64 = 1 << 3;
 const VIEW_CHANNEL: u64 = 1 << 10;
 
 /// What a channel changes for a role or a person.
+#[derive(Clone)]
 pub struct Overwrite {
     pub id: u64,
     pub allow: u64,
@@ -13,11 +14,15 @@ pub struct Overwrite {
 /// Whether a member with `mine` of the server's `roles` (each an id and its permissions) sees a
 /// channel with `overwrites`.
 pub fn sees(guild: u64, me: u64, mine: &[u64], roles: &[(u64, u64)], overwrites: &[Overwrite]) -> bool {
+    permissions(guild, me, mine, roles, overwrites) & VIEW_CHANNEL != 0
+}
+
+pub fn permissions(guild: u64, me: u64, mine: &[u64], roles: &[(u64, u64)], overwrites: &[Overwrite]) -> u64 {
     // Everyone has the role with the server's own id.
     let has = |role: u64| role == guild || mine.contains(&role);
     let base = roles.iter().filter(|(role, _)| has(*role)).fold(0, |all, (_, bits)| all | bits);
     if base & ADMINISTRATOR != 0 {
-        return true;
+        return u64::MAX;
     }
     let change = |bits: u64, of: &dyn Fn(u64) -> bool| {
         let (allow, deny) = overwrites.iter().filter(|over| of(over.id)).fold((0, 0), |(allow, deny), over| (allow | over.allow, deny | over.deny));
@@ -25,7 +30,7 @@ pub fn sees(guild: u64, me: u64, mine: &[u64], roles: &[(u64, u64)], overwrites:
     };
     let bits = change(base, &|id| id == guild);
     let bits = change(bits, &|id| id != guild && mine.contains(&id));
-    change(bits, &|id| id == me) & VIEW_CHANNEL != 0
+    change(bits, &|id| id == me)
 }
 
 /// The roles, by id, and people a channel with `overwrites` lets in by name.
@@ -71,6 +76,14 @@ mod tests {
     fn permission_names_keep_high_bits() {
         assert_eq!(permission_names(0), ["None"]);
         assert_eq!(permission_names((1 << 10) | (1 << 51) | (1 << 63)), ["View Channel", "Pin Messages", "Permission bit 63"]);
+    }
+
+    #[test]
+    fn moderator_permissions_follow_overwrites() {
+        let roles = [(1, 1 << 10), (2, 1 << 13), (3, 1 << 3)];
+        let overrides = [Overwrite { id: 2, allow: 1 << 24, deny: 1 << 13 }, Overwrite { id: 9, allow: 1 << 40, deny: 1 << 24 }];
+        assert_eq!(permissions(1, 9, &[2], &roles, &overrides), (1 << 10) | (1 << 40));
+        assert_eq!(permissions(1, 9, &[3], &roles, &overrides), u64::MAX);
     }
 
     #[test]

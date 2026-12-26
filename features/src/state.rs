@@ -66,6 +66,7 @@ pub struct Role {
     pub name: String,
     pub color: u32,
     pub place: i64,
+    pub permissions: u64,
 }
 
 #[derive(Default)]
@@ -84,6 +85,7 @@ pub enum Job {
     Prepare,
     Open(u64),
     Linked(u64),
+    TagChannel(u64),
     ChannelLabel(u64),
     Invites(u64),
     Guild(u64),
@@ -137,6 +139,8 @@ pub struct State {
     pub vault: Option<Key>,
     pub member_roles: HashMap<(u64, u64), Vec<u64>>,
     pub flags: HashMap<u64, u64>,
+    pub premiums: HashMap<u64, u64>,
+    pub tag_channels: HashMap<u64, Option<(u64, Vec<command_core::allowed::Overwrite>)>>,
     pub guild_pronouns: HashMap<(u64, u64), String>,
     pub pronouns: HashMap<u64, String>,
     pub ties: HashMap<u64, Tie>,

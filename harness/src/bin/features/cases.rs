@@ -1,7 +1,7 @@
 /// Every plugin started by itself: no warnings, and something to do.
 async fn each(run: &mut Run) -> Result<()> {
     let names = run.names.clone();
-    run.check("201 plugins", names.len() == 201, names.len());
+    run.check("202 plugins", names.len() == 202, names.len());
     for name in names {
         run.only(&[&name]).await?;
         let hooks = run.host().live.len();
@@ -350,7 +350,7 @@ async fn marks(run: &mut Run) -> Result<()> {
     let mut json = said(202, "hi");
     json["author"]["public_flags"] = json!(1 << 22);
     run.emit("MESSAGE_CREATE", json).await?;
-    let drawn = run.drawn("ShowBadgesInChat", ANN).await?;
+    let drawn = run.under("ShowBadgesInChat", message(900, ANN, "hi", json!({"author": {"id": ANN.to_string(), "public_flags": 1 << 22}}))).await?;
     run.check("ShowBadgesInChat", drawn.as_deref() == Some(" Active Developer"), drawn);
     run.only(&["ShowRolesInChat"]).await?;
     let drawn = run.drawn("ShowRolesInChat", BOB).await?;
@@ -368,16 +368,16 @@ async fn marks(run: &mut Run) -> Result<()> {
     run.only(&["UserMessagesPronouns"]).await?;
     let (body, _) = run.json("body", discord("/users/1/profile").1)?;
     run.call("discord-handler", "on-response", &[Val::U32(7), request("get", "/users/1/profile"), Val::U16(200), body], false).await?;
-    let drawn = run.drawn("UserMessagesPronouns", ANN).await?;
+    let drawn = run.under("UserMessagesPronouns", message(901, ANN, "hi", json!({}))).await?;
     run.check("UserMessagesPronouns", drawn.as_deref() == Some(" she/they"), drawn);
     let sample = json!({"user": person(ME, "Me"), "user_profile": {"pronouns": "She/They"}});
     let (body, _) = run.json("body", sample)?;
     run.call("discord-handler", "on-response", &[Val::U32(7), request("get", "/users/1/profile"), Val::U16(200), body], false).await?;
-    let lower = run.drawn("UserMessagesPronouns", ME).await?;
+    let lower = run.under("UserMessagesPronouns", message(901, ME, "hi", json!({}))).await?;
     run.set("UserMessagesPronouns_pronounsFormat", typed("CAPITALIZED")).await?;
-    let capitalized = run.drawn("UserMessagesPronouns", ME).await?;
+    let capitalized = run.under("UserMessagesPronouns", message(901, ME, "hi", json!({}))).await?;
     run.set("UserMessagesPronouns_showSelf", variant("switch", Some(Val::Bool(false)))).await?;
-    let hidden = run.drawn("UserMessagesPronouns", ME).await?;
+    let hidden = run.under("UserMessagesPronouns", message(901, ME, "hi", json!({}))).await?;
     run.check("UserMessagesPronouns settings", lower.as_deref() == Some(" she/they") && capitalized.as_deref() == Some(" She/They") && hidden.is_none(), (lower, capitalized, hidden));
     run.only(&["Timezones"]).await?;
     run.menu("Timezones", "user", None, ANN).await?;
@@ -1393,6 +1393,113 @@ fn yes(on: bool) -> Val {
 
 /// What works with other apps and services.
 async fn apps(run: &mut Run) -> Result<()> {
+    run.only(&["MoreUserTags"]).await?;
+    let tag_message = |user, more| message(920, user, "hi", more);
+    let admin = run.under("MoreUserTags", tag_message(BOB, json!({}))).await?;
+    run.check("MoreUserTags", admin.as_deref() == Some(" Admin"), &admin);
+    let owner = run.under("MoreUserTags", tag_message(ANN, json!({}))).await?;
+    run.check("MoreUserTags owner priority", owner.as_deref() == Some(" Owner"), &owner);
+    let webhook = json!({"type": 0, "webhook_id": "123", "author": {"id": BOB.to_string(), "bot": true}});
+    let label = run.under("MoreUserTags", tag_message(BOB, webhook.clone())).await?;
+    run.check("MoreUserTags webhook", label.as_deref() == Some(" Webhook"), &label);
+    let mut followed = webhook.clone();
+    followed["message_reference"] = json!({"message_id": "1"});
+    let hidden = run.under("MoreUserTags", tag_message(BOB, followed.clone())).await?;
+    run.set("MoreUserTags_showWebhookTagFully", yes(true)).await?;
+    let full = run.under("MoreUserTags", tag_message(BOB, followed)).await?;
+    run.check("MoreUserTags followed announcements", hidden.as_deref() != Some(" Webhook") && full.as_deref() == Some(" Webhook"), (hidden, full));
+    run.set("MoreUserTags_dontShowForBots", yes(true)).await?;
+    let hidden = run.under("MoreUserTags", tag_message(BOB, webhook)).await?;
+    run.check("MoreUserTags bot setting", hidden.is_none(), hidden);
+    run.set("MoreUserTags_dontShowForBots", yes(false)).await?;
+    run.set("MoreUserTags_tagSettings", typed(r#"{"ADMINISTRATOR":{"text":"Boss","showInChat":true,"showInNotChat":false},"OWNER":{"showInChat":false}}"#)).await?;
+    let custom = run.under("MoreUserTags", tag_message(BOB, json!({}))).await?;
+    let owner_hidden = run.under("MoreUserTags", tag_message(ANN, json!({}))).await?;
+    let member = run.drawn_in("MoreUserTags", BOB, Some("member-name")).await?;
+    run.check("MoreUserTags custom labels and per-place visibility", custom.as_deref() == Some(" Boss") && owner_hidden.is_none() && member.as_deref() == Some(" Staff"), (custom, owner_hidden, member));
+    run.set("MoreUserTags_tagSettings", typed("invalid JSON")).await?;
+    let invalid = run.under("MoreUserTags", tag_message(BOB, json!({}))).await?;
+    run.check("MoreUserTags invalid settings", invalid.is_none(), invalid);
+    run.set("MoreUserTags_tagSettings", typed("{}")).await?;
+    run.emit("GUILD_UPDATE", json!({"id": GUILD.to_string(), "name": "Renamed"})).await?;
+    let preserved = run.under("MoreUserTags", tag_message(BOB, json!({}))).await?;
+    run.check("MoreUserTags partial guild update", preserved.as_deref() == Some(" Admin"), preserved);
+    run.emit("GUILD_ROLE_UPDATE", json!({"guild_id": GUILD.to_string(), "role": {"id": "9001", "name": "Moderator", "permissions": "8192"}})).await?;
+    let moderator = run.under("MoreUserTags", tag_message(BOB, json!({}))).await?;
+    run.check("MoreUserTags role changes", moderator.as_deref() == Some(" Mod"), moderator);
+    run.emit("CHANNEL_UPDATE", json!({"id": CHANNEL.to_string(), "guild_id": GUILD.to_string(), "permission_overwrites": [
+        {"id": "9001", "type": 0, "allow": "0", "deny": "8192"},
+        {"id": BOB.to_string(), "type": 1, "allow": (1u64 << 40).to_string(), "deny": "0"}
+    ]})).await?;
+    let overridden = run.under("MoreUserTags", tag_message(BOB, json!({}))).await?;
+    run.check("MoreUserTags channel permissions", overridden.as_deref() == Some(" Chat Mod"), overridden);
+    run.emit("GUILD_MEMBER_UPDATE", json!({"guild_id": GUILD.to_string(), "user": person(BOB, "Bob"), "roles": []})).await?;
+    run.emit("CHANNEL_UPDATE", json!({"id": CHANNEL.to_string(), "guild_id": GUILD.to_string(), "permission_overwrites": []})).await?;
+    let ordinary = run.under("MoreUserTags", tag_message(BOB, json!({}))).await?;
+    let dm = run.under("MoreUserTags", tag_message(BOB, json!({"guild_id": null, "channel_id": DM.to_string()}))).await?;
+    run.check("MoreUserTags ordinary members and DMs", ordinary.is_none() && dm.is_none(), (ordinary, dm));
+
+    run.only(&["ForceOwnerCrown"]).await?;
+    let before = run.drawn("ForceOwnerCrown", ANN).await?;
+    run.emit("GUILD_UPDATE", json!({"id": GUILD.to_string(), "name": "Only a name change"})).await?;
+    let partial = run.drawn("ForceOwnerCrown", ANN).await?;
+    run.emit("GUILD_UPDATE", json!({"id": GUILD.to_string(), "owner_id": BOB.to_string()})).await?;
+    let old = run.drawn("ForceOwnerCrown", ANN).await?;
+    let new = run.drawn("ForceOwnerCrown", BOB).await?;
+    run.check("ForceOwnerCrown ownership changes", before.as_deref() == Some(" 👑") && partial == before && old.is_none() && new == before, (before, partial, old, new));
+
+    run.only(&["ShowBadgesInChat"]).await?;
+    let badge_message = |flags, premium| message(921, ANN, "hi", json!({"author": {"id": ANN.to_string(), "public_flags": flags, "premium_type": premium}}));
+    let default = run.under("ShowBadgesInChat", badge_message(1 << 22, 3)).await?;
+    run.set("ShowBadgesInChat_DiscordNitroPosition", variant("number", Some(Val::Float64(0.0)))).await?;
+    let reordered = run.under("ShowBadgesInChat", badge_message(1 << 22, 3)).await?;
+    run.set("ShowBadgesInChat_showDiscordProfile", yes(false)).await?;
+    let nitro = run.under("ShowBadgesInChat", badge_message(1 << 22, 1)).await?;
+    run.set("ShowBadgesInChat_showDiscordNitro", yes(false)).await?;
+    let hidden = run.under("ShowBadgesInChat", badge_message(1 << 22, 2)).await?;
+    run.check("ShowBadgesInChat settings and order", default.as_deref() == Some(" Active Developer · Discord Nitro Basic") && reordered.as_deref() == Some(" Discord Nitro Basic · Active Developer") && nitro.as_deref() == Some(" Discord Nitro Classic") && hidden.is_none(), (default, reordered, nitro, hidden));
+    run.set("ShowBadgesInChat_showDiscordProfile", yes(true)).await?;
+    let clear = run.under("ShowBadgesInChat", badge_message(0, 0)).await?;
+    run.check("ShowBadgesInChat removed badges", clear.is_none(), clear);
+    run.set("ShowBadgesInChat_showDiscordNitro", yes(true)).await?;
+    let cached_message = message(921, ANN, "old message", json!({"author": {"id": ANN.to_string()}}));
+    let (body, _) = run.json("body", json!({"user": {"id": ANN.to_string(), "public_flags": 1 << 22}, "premium_type": 2}))?;
+    run.call("discord-handler", "on-response", &[Val::U32(7), request("get", &format!("/users/{ANN}/profile")), Val::U16(200), body], false).await?;
+    let cached = run.under("ShowBadgesInChat", cached_message.clone()).await?;
+    let (body, _) = run.json("body", json!({"user": {"id": ANN.to_string(), "public_flags": 0}, "premium_type": 0}))?;
+    run.call("discord-handler", "on-response", &[Val::U32(7), request("get", &format!("/users/{ANN}/profile")), Val::U16(200), body], false).await?;
+    let cleared = run.under("ShowBadgesInChat", cached_message).await?;
+    run.check("ShowBadgesInChat loaded profiles and badge removal", cached.as_deref() == Some(" Discord Nitro · Active Developer") && cleared.is_none(), (cached, cleared));
+
+
+    run.only(&["ShowSongName"]).await?;
+    run.emit("READY", json!({"guilds": [{"id": GUILD.to_string(), "presences": [{"user": {"id": ANN.to_string()}, "activities": [{"name": "Spotify", "type": 2, "details": "Initial title"}]}]}]})).await?;
+    let initial = run.drawn("ShowSongName", ANN).await?;
+    run.emit("PRESENCE_UPDATE", json!({"user_id": ANN.to_string(), "activities": [{"name": "Spotify", "type": 2, "state": "Artist fallback"}]})).await?;
+    let fallback = run.drawn("ShowSongName", ANN).await?;
+    run.emit("READY", json!({"guilds": []})).await?;
+    let gone = run.drawn("ShowSongName", ANN).await?;
+    run.check("ShowSongName initial presence and reconnect", initial.as_deref() == Some(" ♫ Initial title") && fallback.as_deref() == Some(" ♫ Artist fallback") && gone.is_none(), (initial, fallback, gone));
+
+    run.only(&["UserMessagesPronouns"]).await?;
+    run.set("UserMessagesPronouns_pronounsFormat", typed("LOWERCASE")).await?;
+    run.set("UserMessagesPronouns_showSelf", yes(true)).await?;
+    let (body, _) = run.json("body", json!({"user": person(ANN, "Ann"), "user_profile": {"pronouns": "  SHE/\nTHEY  "}, "guild_member_profile": {"pronouns": "He/Him"}}))?;
+    let mut profile_request = request("get", &format!("/users/{ANN}/profile"));
+    if let Val::Record(fields) = &mut profile_request {
+        fields.iter_mut().find(|(key, _)| key == "query").unwrap().1 = Val::List(vec![Val::Tuple(vec![text("guild_id"), text(GUILD.to_string())])]);
+    }
+    run.call("discord-handler", "on-response", &[Val::U32(7), profile_request.clone(), Val::U16(200), body], false).await?;
+    let guild_pronouns = run.under("UserMessagesPronouns", message(922, ANN, "hi", json!({}))).await?;
+    run.check("UserMessagesPronouns guild profile", guild_pronouns.as_deref() == Some(" he/him"), &guild_pronouns);
+    let (body, _) = run.json("body", json!({"user": person(ANN, "Ann"), "guild_member_profile": null}))?;
+    run.call("discord-handler", "on-response", &[Val::U32(7), profile_request, Val::U16(200), body], false).await?;
+    let global = run.under("UserMessagesPronouns", message(922, ANN, "hi", json!({}))).await?;
+    run.check("UserMessagesPronouns global fallback and newline removal", global.as_deref() == Some(" she/they"), global);
+    for extra in [json!({"author": {"id": ANN.to_string(), "bot": true}}), json!({"author": {"id": ANN.to_string(), "system": true}}), json!({"type": 24})] {
+        let hidden = run.under("UserMessagesPronouns", message(922, ANN, "hi", extra.clone())).await?;
+        run.check("UserMessagesPronouns bots, system and automod", hidden.is_none(), (extra, hidden));
+    }
     run.only(&["ShowHiddenThings"]).await?;
     run.menu("ShowHiddenThings", "user", None, BOB).await?;
     let page = run.page();
@@ -1496,6 +1603,9 @@ async fn apps(run: &mut Run) -> Result<()> {
 
     run.only(&["ShowRolesInChat"]).await?;
     let first = run.drawn("ShowRolesInChat", BOB).await?;
+    run.emit("GUILD_UPDATE", json!({"id": GUILD.to_string(), "name": "Renamed only"})).await?;
+    let partial = run.drawn("ShowRolesInChat", BOB).await?;
+    run.check("ShowRolesInChat preserves roles on partial server updates", partial == first, partial);
     run.emit("GUILD_ROLE_UPDATE", json!({"guild_id": GUILD.to_string(), "role": {"id": "9001", "name": "Moderator", "color": 0x112233, "position": 5}})).await?;
     let renamed = run.drawn("ShowRolesInChat", BOB).await?;
     run.set("ShowRolesInChat_excludedRoles", typed("9001")).await?;

@@ -4,10 +4,10 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 
 | Status | Plugins | Meaning |
 | --- | --- | --- |
-| Plugin | 201 | Rebuilt here, as a plugin of its own |
+| Plugin | 202 | Rebuilt here, as a plugin of its own |
 | Commands | 9 | Rebuilt here, as slash commands in the plugin MoreCommands |
 | Sunbird | 70 | One of Sunbird's own plugins does this already |
-| Partly | 38 | Something here or in Sunbird does part of it |
+| Partly | 37 | Something here or in Sunbird does part of it |
 | Not ported | 132 | Phoenix or Sunbird gives a plugin no way to do it that I found |
 | Declined | 6 | Left out on purpose |
 
@@ -114,6 +114,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | MessageNotifier | Popup when chosen people write anywhere. Toggle it in a person's menu |
 | MessagePeek | Shows the last message beside each person in your DM list |
 | MoreStickers | Sticker packs from LINE's store, sent as pictures. /sticker-add adds one, /stickers shows them |
+| MoreUserTags | Webhook and moderation labels in message headers and member lists. Native APP tags and profile badges stay unchanged |
 | Moyai | Plays a boom when someone sends 🗿. Needs Legalcord |
 | MusicControls | Previous, play and next buttons above your name for the music on this computer. Needs Legalcord |
 | MusicRichPresence | Shows the music you scrobble to Last.fm or ListenBrainz as your activity. Needs Legalcord |
@@ -159,14 +160,14 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | ServerCloner | Copy Server in a server's menu makes a new server with the same roles and channels |
 | ServerInfo | Shows a server's owner, members, boosts, dates and pictures, from its menu |
 | ServerSearch | Ctrl+Shift+S or /servers finds a server by name |
-| ShowBadgesInChat | Names an author's badges beside their name |
+| ShowBadgesInChat | Names Discord profile and Nitro badges in message headers. Donor/contributor badges and icon layouts are unavailable |
 | ShowConnections | Lists a person's linked accounts, with links to open them |
 | ShowHiddenChannels | Lists the names and topics of channels closed to you, in a server's menu |
 | ShowHiddenThings | Member timeouts and invite pause status from person/server menus. Native icons, tooltips and mod view are unavailable |
 | ShowMessageEmbeds | Shows previews for a message's links when it has none |
 | ShowResourceChannels | Shows resource channels in the sidebar as new server data loads. Reload Discord after toggling |
 | ShowRolesInChat | Shows an author's highest visible role beside their name. Hide roles from the server menu |
-| ShowSongName | Shows the current Spotify title beside a member's name after an activity update |
+| ShowSongName | Shows loaded Spotify titles beside member names. Discord's native activity text stays unchanged |
 | SilenceUsers | Chosen people can't ping you |
 | SilentDelete | Replaces your message before deleting it, so message loggers keep nothing |
 | SilentEdit | Sends your message anew instead of editing it, so it has no edited mark |
@@ -335,7 +336,6 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | MessageLinkTooltip | `MessageLinkEmbeds`: under the message, not on hover |
 | MessageLoggerEnhanced | Sunbird's `message-logger`: no ghost ping alerts |
 | MiddleClickTweaks | Sunbird's `middle-click-autoscroll` |
-| MoreUserTags | `ShowRolesInChat` and `ForceOwnerCrown`: no tag for webhooks |
 | NewPluginsManager | The Changelog tab marks the new plugins |
 | NoNitroUpsell | Sunbird's `no-ads` hides the Nitro row and Gift button. Other promotions can still appear |
 | NotificationTitle | `ToastNotifications`: its own popups, not Discord's |

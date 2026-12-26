@@ -283,7 +283,7 @@ fn discord(path: &str) -> (u16, Json) {
         _ if path.contains("/reactions/") => (200, json!([person(ANN, "Ann"), person(BOB, "Bob")])),
         _ if path.starts_with("/sticker-packs/") => (200, json!({"stickers": [{"id": "11", "name": "Wave"}, {"id": "12", "name": "Hug"}]})),
         _ if path.ends_with("/premium/subscriptions") => (200, json!([{"user": person(ANN, "Ann")}, {"user": person(BOB, "Bob")}, {"user": person(ANN, "Ann")}])),
-        _ if path.ends_with("/roles") => (200, json!([{"id": GUILD.to_string(), "name": "@everyone", "color": 0, "position": 0, "permissions": "1024"}, {"id": "9003", "name": "A bot", "managed": true, "position": 9, "permissions": "8"}, {"id": "9001", "name": "Admin", "icon": "abc123", "color": 0xFF0000, "position": 5}, {"id": "9002", "name": "Guest", "color": 0, "position": 1}])),
+        _ if path.ends_with("/roles") => (200, json!([{"id": GUILD.to_string(), "name": "@everyone", "color": 0, "position": 0, "permissions": "1024"}, {"id": "9003", "name": "A bot", "managed": true, "position": 9, "permissions": "8"}, {"id": "9001", "name": "Admin", "icon": "abc123", "color": 0xFF0000, "position": 5, "permissions": "8"}, {"id": "9002", "name": "Guest", "color": 0, "position": 1}])),
         _ if path.ends_with("/emojis") => (200, json!([{"id": "31", "name": "cat", "animated": false}, {"id": "32", "name": "dance", "animated": true}])),
         _ if path.ends_with("/stickers") => (200, json!([{"id": "41", "name": "Hi / there", "format_type": 1}])),
         _ if path.ends_with("/channels") => (200, json!([channel(50, "Talk", 4, None), channel(51, "general", 0, Some(50)), channel(52, "voice", 2, Some(50)), channel(53, "other", 0, None), json!({"id": "54", "name": "secret", "type": 5, "topic": "plans", "position": 9, "last_message_id": born(NOW - 7_200_000).to_string(), "permission_overwrites": [{"id": GUILD.to_string(), "type": 0, "allow": "0", "deny": "1024"}, {"id": "9001", "type": 0, "allow": "1024", "deny": "0"}, {"id": BOB.to_string(), "type": 1, "allow": "1024", "deny": "0"}]})])),
@@ -1076,8 +1076,12 @@ impl Run {
 
     /// The words `feature` draws for `id`, drawing twice so that work done in between counts.
     async fn drawn(&mut self, feature: &str, id: u64) -> Result<Option<String>> {
+        self.drawn_in(feature, id, None).await
+    }
+
+    async fn drawn_in(&mut self, feature: &str, id: u64, place: Option<&str>) -> Result<Option<String>> {
         let index = self.index(feature);
-        let tag = self.host().decorators.values().find(|(tag, _)| tag % 1000 == index).map(|(tag, _)| *tag);
+        let tag = self.host().decorators.values().find(|(tag, at)| tag % 1000 == index && place.is_none_or(|place| at == place)).map(|(tag, _)| *tag);
         let Some(tag) = tag else { bail!("{feature} draws nowhere") };
         self.call("ui-handler", "render", &[Val::U32(tag), Val::U64(id)], true).await?;
         self.settle(2).await?;

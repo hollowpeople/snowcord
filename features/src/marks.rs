@@ -70,6 +70,42 @@ pub fn render(tag: u32, id: u64) -> Option<Rendered> {
 fn message(feature: F, id: u64, message: &Message) -> Option<Rendered> {
     let content = message.content().unwrap_or_default();
     match feature {
+        #[cfg(plugin = "MoreUserTags")]
+        F::MoreUserTags => {
+            let json = message.json();
+            let author = json.get("author")?;
+            let user = state::id(&author, "id")?;
+            if user == 1 { return None }
+            let bot = author.get("bot").and_then(|v| v.boolean()).unwrap_or(false);
+            with(|state| state.bots.insert(user, bot));
+            let webhook = state::id(&json, "webhook_id").is_some() && bot
+                && (state::flag(feature, "showWebhookTagFully") || state::id(&json, "type") != Some(0) || json.get("message_reference").is_none());
+            user_tag(user, message.guild(), message.channel(), true, webhook)
+        }
+        #[cfg(plugin = "ShowBadgesInChat")]
+        F::ShowBadgesInChat => {
+            let author = message.json().get("author")?;
+            let user = state::id(&author, "id")?;
+            let mut badges = Vec::new();
+            if state::flag(feature, "showDiscordProfile") {
+                let flags = state::id(&author, "public_flags").or_else(|| state::id(&author, "flags")).or_else(|| with(|state| state.flags.get(&user).copied())).unwrap_or(0);
+                let names = reading::badges(flags);
+                if !names.is_empty() { badges.push((state::number(feature, "DiscordProfilePosition"), names.join(" · "))); }
+            }
+            if state::flag(feature, "showDiscordNitro") {
+                let name = match state::id(&author, "premium_type").or_else(|| with(|state| state.premiums.get(&user).copied())).unwrap_or(0) { 1 => Some("Discord Nitro Classic"), 2 => Some("Discord Nitro"), 3 => Some("Discord Nitro Basic"), _ => None };
+                if let Some(name) = name { badges.push((state::number(feature, "DiscordNitroPosition"), name.to_owned())); }
+            }
+            badges.sort_by(|a, b| a.0.total_cmp(&b.0));
+            if badges.is_empty() { None } else { beside(badges.into_iter().map(|(_, label)| label).collect::<Vec<_>>().join(" · "), GOLD) }
+        }
+        #[cfg(plugin = "UserMessagesPronouns")]
+        F::UserMessagesPronouns => {
+            let json = message.json();
+            let author = json.get("author")?;
+            if state::id(&json, "type") == Some(24) || ["bot", "system"].iter().any(|key| author.get(key).and_then(|v| v.boolean()) == Some(true)) { return None }
+            person(feature, state::id(&author, "id")?, "message-header")
+        }
         #[cfg(plugin = "ToneIndicators")]
         F::ToneIndicators => {
             let tones: Vec<String> = reading::tones(&content).into_iter().map(|(tag, what)| format!("{tag}: {what}")).collect();
@@ -200,16 +236,62 @@ fn message(feature: F, id: u64, message: &Message) -> Option<Rendered> {
     }
 }
 
+#[cfg(plugin = "MoreUserTags")]
+fn user_tag(user: u64, guild: Option<u64>, channel: Option<u64>, chat: bool, webhook: bool) -> Option<Rendered> {
+    let feature = F::MoreUserTags;
+    if state::flag(feature, "dontShowForBots") && with(|state| state.bots.get(&user).copied()).unwrap_or(false) { return None }
+    let settings = Value::parse(&text(feature, "tagSettings"))?;
+    let visible = |index: usize| settings.get(command_core::tags::TAGS[index].0)
+        .and_then(|v| v.get(if chat { "showInChat" } else { "showInNotChat" })).and_then(|v| v.boolean()).unwrap_or(true);
+    let label = |index: usize| {
+        let (key, default, _) = command_core::tags::TAGS[index];
+        let label = settings.get(key).and_then(|v| word(&v, "text")).unwrap_or_else(|| default.to_owned());
+        beside(short(&label, 40), MUTED)
+    };
+    if webhook && visible(0) { return label(0) }
+    let (guild, channel) = (guild?, channel?);
+    let owner = with(|state| state.guilds.get(&guild).map(|g| g.owner));
+    if owner == Some(user) { return visible(1).then(|| label(1)).flatten() }
+    let missing_member = owner.is_none() || !with(|state| state.member_roles.contains_key(&(guild, user)));
+    let missing_channel = !with(|state| state.tag_channels.contains_key(&channel));
+    if missing_member { ask(feature, guild ^ user.rotate_left(32), || Job::Member { guild, user }); }
+    if missing_channel { ask(feature, channel, || Job::TagChannel(channel)); }
+    if missing_member || missing_channel { return None }
+    let permissions = with(|state| {
+        let (server, overwrites) = state.tag_channels.get(&channel)?.as_ref()?;
+        if *server != guild { return None }
+        let roles = state.guilds.get(&guild)?.roles.iter().map(|(id, role)| (*id, role.permissions)).collect::<Vec<_>>();
+        Some(command_core::allowed::permissions(guild, user, state.member_roles.get(&(guild, user))?, &roles, overwrites))
+    })?;
+    command_core::tags::choose(false, false, permissions, visible).and_then(label)
+}
+
+#[cfg(plugin = "MoreUserTags")]
+pub async fn tag_channel(channel: u64) {
+    let data = net::read(&format!("/channels/{channel}")).await.ok().as_ref().and_then(tag_data);
+    with(|state| {
+        if state.tag_channels.len() > 2000 { state.tag_channels.clear(); }
+        state.tag_channels.insert(channel, data);
+    });
+    redraw(F::MoreUserTags, None);
+}
+
+#[cfg(plugin = "MoreUserTags")]
+pub fn tag_data(json: &Value) -> Option<(u64, Vec<command_core::allowed::Overwrite>)> {
+    let guild = state::id(json, "guild_id")?;
+    let overwrites = list(json, "permission_overwrites").iter().filter_map(|over| Some(command_core::allowed::Overwrite {
+        id: state::id(over, "id")?, allow: state::id(over, "allow").unwrap_or(0), deny: state::id(over, "deny").unwrap_or(0),
+    })).collect();
+    Some((guild, overwrites))
+}
+
 fn person(feature: F, user: u64, place: &str) -> Option<Rendered> {
     let guild = ui::current_place().guild;
     match feature {
+        #[cfg(plugin = "MoreUserTags")]
+        F::MoreUserTags => user_tag(user, guild, ui::current_place().channel, false, false),
         #[cfg(plugin = "ShowSongName")]
         F::ShowSongName => beside(format!("♫ {}", with(|state| state.songs.get(&user).cloned())?), MUTED),
-        #[cfg(plugin = "ShowBadgesInChat")]
-        F::ShowBadgesInChat => {
-            let badges = reading::badges(with(|state| state.flags.get(&user).copied())?);
-            if badges.is_empty() { None } else { beside(badges.join(" · "), GOLD) }
-        }
         #[cfg(plugin = "ShowRolesInChat")]
         F::ShowRolesInChat => {
             let guild = guild?;
@@ -434,6 +516,9 @@ pub async fn guild(guild: u64) {
         json.set("id", &format!("\"{guild}\""));
         crate::live::guild(&json);
     }
+    if with(|state| state.guilds.get(&guild).is_none_or(|guild| guild.owner == 0))
+        && let Ok(json) = net::read(&format!("/guilds/{guild}")).await
+    { crate::live::guild(&json); }
     if with(|state| state.guilds.get(&guild).is_none_or(|guild| guild.roles.is_empty()))
         && let Ok(roles) = net::read(&format!("/guilds/{guild}/roles")).await
     {
@@ -464,6 +549,7 @@ pub async fn member(server: u64, user: u64) {
     let roles = list(&json, "roles").iter().filter_map(Value::unsigned).collect();
     with(|state| state.member_roles.insert((server, user), roles));
     redraw(F::ShowRolesInChat, Some(user));
+    redraw(F::MoreUserTags, None);
 }
 
 /// What kind each channel is.
@@ -483,6 +569,18 @@ pub async fn kinds() {
     redraw(F::ChannelBadges, None);
 }
 
+/// Keeps only badge metadata from profiles Discord already requested.
+#[cfg(plugin = "ShowBadgesInChat")]
+pub fn badge_profile(json: &Value) {
+    let Some(who) = json.get("user") else { return };
+    let Some(user) = id(&who, "id") else { return };
+    with(|state| {
+        if let Some(flags) = id(&who, "public_flags").or_else(|| id(&who, "flags")) { state.flags.insert(user, flags); }
+        if let Some(premium) = id(json, "premium_type").or_else(|| id(&who, "premium_type")) { state.premiums.insert(user, premium); }
+    });
+    redraw(F::ShowBadgesInChat, None);
+}
+
 /// Keeps the pronouns of a profile Discord just loaded.
 pub fn profile(json: &Value, guild: Option<u64>) {
     let Some(who) = json.get("user") else { return };
@@ -493,7 +591,7 @@ pub fn profile(json: &Value, guild: Option<u64>) {
     let pronouns = |profile: &Value| word(profile, "pronouns").map(|value| value.trim().replace(['\r', '\n'], ""))
         .filter(|value| !value.is_empty()).map(|value| command_core::text::clip(&value, 40));
     let mut global_changed = false;
-    if let Some(profile) = json.get("user_profile") {
+    if let Some((_, profile)) = json.entries().into_iter().find(|(key, _)| key == "user_profile") {
         let next = pronouns(&profile);
         let old = with(|state| match &next {
             Some(value) => state.pronouns.insert(user, value.clone()),
@@ -502,7 +600,7 @@ pub fn profile(json: &Value, guild: Option<u64>) {
         global_changed = old != next;
     }
     let guild_changed = guild.is_some_and(|guild| {
-        let Some(profile) = json.get("guild_member_profile") else { return false };
+        let Some((_, profile)) = json.entries().into_iter().find(|(key, _)| key == "guild_member_profile") else { return false };
         let next = pronouns(&profile);
         let old = with(|state| match &next {
             Some(value) => state.guild_pronouns.insert((guild, user), value.clone()),
@@ -514,7 +612,7 @@ pub fn profile(json: &Value, guild: Option<u64>) {
         keep_words("global-pronouns", &with(|state| state.pronouns.clone()));
     }
     if global_changed || guild_changed {
-        redraw(F::UserMessagesPronouns, Some(user));
+        redraw(F::UserMessagesPronouns, None);
     }
 }
 

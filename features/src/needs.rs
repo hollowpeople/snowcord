@@ -5,7 +5,7 @@ use crate::catalog::F;
 
 const RECENT: &[F] = &[
     F::BetterPlusReacts, F::SedEnhanced, F::AtSomeone, F::MessageBurst, F::SendTrail, F::MessageNotifier, F::ToastNotifications, F::AutoJumpToMessage, F::HopOn,
-    F::MessagePeek, F::Ghosted, F::UnreadCountBadge, F::Streaks, F::QuickReply, F::ShowRolesInChat, F::ShowBadgesInChat, F::IRememberYou, F::BypassStatus, F::LastActive, F::Moyai, F::Animalese, F::XSOverlay,
+    F::MessagePeek, F::Ghosted, F::UnreadCountBadge, F::Streaks, F::QuickReply, F::MoreUserTags, F::ShowRolesInChat, F::ShowBadgesInChat, F::IRememberYou, F::BypassStatus, F::LastActive, F::Moyai, F::Animalese, F::XSOverlay,
 ];
 const VOICE: &[F] = &[
     F::VoiceJoinMessages, F::VcNarrator, F::ScreenShareAlert, F::VoiceChannelLog, F::VoiceStats, F::WaitForSlot, F::InstantScreenshare, F::StatusWhileActive,
@@ -16,20 +16,21 @@ const TIES: &[F] = &[F::FriendshipRanks, F::TypingFriends, F::VoiceJoinMessages,
 
 /// Which events which features listen to.
 pub const NEEDS: &[(&str, &[F])] = &[
-    ("CHANNEL_UPDATE", &[F::CleanChannelName]),
+    ("CHANNEL_UPDATE", &[F::CleanChannelName, F::MoreUserTags]),
     ("MESSAGE_CREATE", RECENT),
     ("MESSAGE_UPDATE", &[F::MessageBurst, F::SedEnhanced, F::SendTrail]),
     ("MESSAGE_DELETE", &[F::MessageBurst, F::SedEnhanced, F::SendTrail, F::BetterPlusReacts, F::QuickReply]),
     ("MESSAGE_ACK", &[F::UnreadCountBadge, F::OnePingPerDM]),
     ("MESSAGE_REACTION_ADD", &[F::ReactionTimestamps]),
     ("TYPING_START", &[F::TypingFriends]),
-    ("READY", &[F::RelationshipNotifier, F::FriendshipRanks, F::TypingFriends, F::VoiceJoinMessages, F::CancelFriendRequest, F::Streaks, F::ForceOwnerCrown, F::ShowRolesInChat, F::KeepCurrentChannel, F::MessagePeek, F::Ghosted, F::CustomFolderIcons]),
-    ("GUILD_CREATE", &[F::ForceOwnerCrown, F::ShowRolesInChat, F::RelationshipNotifier]),
-    ("GUILD_ROLE_CREATE", &[F::ShowRolesInChat]),
-    ("GUILD_ROLE_UPDATE", &[F::ShowRolesInChat]),
-    ("GUILD_ROLE_DELETE", &[F::ShowRolesInChat]),
-    ("GUILD_MEMBER_UPDATE", &[F::ShowRolesInChat]),
-    ("GUILD_MEMBER_REMOVE", &[F::ShowRolesInChat]),
+    ("READY", &[F::RelationshipNotifier, F::FriendshipRanks, F::TypingFriends, F::VoiceJoinMessages, F::CancelFriendRequest, F::Streaks, F::ForceOwnerCrown, F::ShowRolesInChat, F::MoreUserTags, F::ShowSongName, F::KeepCurrentChannel, F::MessagePeek, F::Ghosted, F::CustomFolderIcons]),
+    ("GUILD_CREATE", &[F::ForceOwnerCrown, F::ShowRolesInChat, F::MoreUserTags, F::ShowSongName, F::RelationshipNotifier]),
+    ("GUILD_UPDATE", &[F::ForceOwnerCrown, F::ShowRolesInChat, F::MoreUserTags]),
+    ("GUILD_ROLE_CREATE", &[F::ShowRolesInChat, F::MoreUserTags]),
+    ("GUILD_ROLE_UPDATE", &[F::ShowRolesInChat, F::MoreUserTags]),
+    ("GUILD_ROLE_DELETE", &[F::ShowRolesInChat, F::MoreUserTags]),
+    ("GUILD_MEMBER_UPDATE", &[F::ShowRolesInChat, F::MoreUserTags]),
+    ("GUILD_MEMBER_REMOVE", &[F::ShowRolesInChat, F::MoreUserTags]),
     ("GUILD_DELETE", &[F::RelationshipNotifier]),
     ("CHANNEL_DELETE", &[F::RelationshipNotifier]),
     ("RELATIONSHIP_ADD", TIES),
@@ -79,6 +80,8 @@ pub const HOOKED: &[F] = &[
 
 /// Where each feature draws, as the SDK's `Decoration` names it.
 pub const PLACES: &[(F, &str)] = &[
+    (F::MoreUserTags, "message-header"),
+    (F::MoreUserTags, "member-name"),
     (F::MessageLinkEmbeds, "message-content"),
     (F::BetterInvites, "message-content"),
     (F::ToneIndicators, "message-content"),
@@ -102,9 +105,9 @@ pub const PLACES: &[(F, &str)] = &[
     (F::MarkdownTables, "message-content-markup"),
     (F::UrlHighlighter, "message-row"),
     (F::PinIcon, "message-mark"),
-    (F::ShowBadgesInChat, "author-name"),
+    (F::ShowBadgesInChat, "message-header"),
     (F::ShowRolesInChat, "author-name"),
-    (F::UserMessagesPronouns, "author-name"),
+    (F::UserMessagesPronouns, "message-header"),
     (F::IrcColors, "author-name"),
     (F::Timezones, "author-name"),
     (F::FriendshipRanks, "author-name"),
@@ -232,7 +235,7 @@ pub const REQUESTS: &[F] = &[F::MessageFetchTimer, F::StickerPaste, F::FixFileEx
 /// Which plugins rewrite API responses outside message history.
 pub const WORN: &[F] = &[F::BadgeSelector, F::ShowResourceChannels];
 /// Which plugins read Discord's answers.
-pub const ANSWERS: &[F] = &[F::MessageFetchTimer, F::RelationshipNotifier, F::UserMessagesPronouns];
+pub const ANSWERS: &[F] = &[F::MessageFetchTimer, F::RelationshipNotifier, F::UserMessagesPronouns, F::ShowBadgesInChat];
 
 /// Which plugins ask for the web. The first ones fetch from it, the next open or show its links, and
 /// the last send on text that may hold a link, which Sunbird stops without the permission.
@@ -241,7 +244,7 @@ pub const WEB: &[F] = &[
     F::ThemeLibrary, F::ZipPreview, F::OSINTToolkit, F::MusicRichPresence, F::RichPresence, F::TriviaAI, F::MoreStickers, F::XSOverlay, F::FileUpload, F::VoiceMessageTranscriber,
     F::SekaiStickers, F::ImageLink, F::CustomFolderIcons, F::CustomRPC, F::HopOn, F::ReplaceGoogleSearch, F::ShowConnections, F::SongLink,
     F::ContentWarning, F::DuplicateCategory, F::EmbeddedURLs, F::MessageBurst, F::ProfileSets, F::RepeatMessages, F::RevealAllSpoilers, F::ScheduledMessages, F::Securecord, F::SedEnhanced,
-    F::BetterSearch, F::MessageLinkEmbeds, F::ShowMessageEmbeds, F::SilentDelete, F::SilentEdit, F::SplitLargeMessages,
+    F::MoreUserTags, F::UserMessagesPronouns, F::BetterSearch, F::MessageLinkEmbeds, F::ShowMessageEmbeds, F::SilentDelete, F::SilentEdit, F::SplitLargeMessages,
 ];
 
 /// Which plugins have shortcuts, buttons or pages with something to press.
