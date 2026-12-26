@@ -34,6 +34,11 @@ for name, command, about in re.findall(r'\(F::(\w+), \d+, "([^"]+)", "([^"]+)"',
     use[name].append(f"Type /{command} in the message box: {about[0].lower() + about[1:]}.")
 
 SPECIAL = {
+    "SortFriends": "Use /friend-requests for incoming and outgoing requests, newest first. Show dates is off by default. Missing or invalid dates stay hidden. Discord's native friend rows are unchanged.",
+    "BetterBlockedUsers": "Use /blocked, then type in Search users... to filter by username, display name or exact ID. Copy Name and Copy ID preserve selectable information. Unblock still asks for confirmation. Native blocked-profile prompts and blocked/ignored message groups are unchanged.",
+    "BetterMutualServers": "The user-menu list includes role names in hierarchy order and join dates. Missing cached member details are fetched when opening the list. Native profile rows, colored role pills and hover tooltips are unavailable.",
+    "MutualGroupDMs": "The user-menu list includes member counts and an Open action for locally loaded shared group chats. Native profile tabs and avatars are unavailable.",
+    "ShowConnections": "The user-menu list includes verified labels, account links and optional public GitHub organizations. Organization lookups contact GitHub only when opening this list with the option enabled. Native profile icons, spacing, modal placement and OpenInApp integration are unavailable.",
     "BetterSessions": "Use /sessions for your device list, reported activity timestamps and local names. Rename opens a name box; submit an empty name to reset it. Names are stored separately per account. Discord's own Devices page and background checks stay unchanged; session-notifier provides alerts.",
     "FlattenCopyServerInfo": "Right-click a server for separate Copy Name, Copy Icon Link, Copy Banner Link, Copy Owner’s ID and Copy Member Count actions. Animated icons and banners keep their GIF format.",
     "ServerInfo": "The server menu shows metadata and locally loaded friends, blocked and ignored users. Choose display-name, username or original ordering. Unloaded people can be missing. Native mutual-user tabs and profile popouts are unavailable.",

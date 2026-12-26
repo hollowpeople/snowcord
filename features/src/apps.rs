@@ -1111,3 +1111,19 @@ pub fn card() -> Done {
 pub fn clean() -> Done {
     once("clean-logs", "Discord's log folder wasn't found")
 }
+
+/// ShowConnections: public organization names; failed lookups leave account links usable.
+#[cfg(plugin = "ShowConnections")]
+pub async fn github_orgs(name: &str) -> Vec<Item> {
+    match get(format!("https://api.github.com/users/{}/orgs", words::encode(name)), &[]).await {
+        Ok(data) => {
+            let mut seen = std::collections::HashSet::new();
+            data.items().iter().filter_map(|org| {
+                let login = word(org, "login")?;
+                if login.is_empty() || !seen.insert(login.clone()) { return None }
+                Some(Item::Row(format!("GitHub organization: {login}"), vec![("Open Organization", Act::Open(format!("https://github.com/{}", words::encode(&login))))]))
+            }).collect()
+        }
+        Err(_) => vec![Item::Line("Public GitHub organizations are unavailable".into())],
+    }
+}

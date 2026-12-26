@@ -42,6 +42,10 @@ enum Object {
 #[derive(Default)]
 struct Host {
     device_failure: bool,
+    org_failure: bool,
+    member_missing: bool,
+    ties: Option<Vec<Json>>,
+    groups: Option<Vec<Json>>,
     roots: Vec<Json>,
     objects: Vec<Object>,
     /// Hooks, rows and marks that are registered now, by handle.
@@ -263,6 +267,7 @@ fn discord(path: &str) -> (u16, Json) {
         _ if path == "/users/@me/relationships" && query.is_empty() => (200, json!([{"id": ANN.to_string(), "type": 1, "user": person(ANN, "Ann")}])),
         _ if path == format!("/users/{ANN}") => (200, person(ANN, "Ann")),
         _ if path == format!("/users/{BOB}/profile") => (200, json!({"user": person(BOB, "Bob"), "user_profile": null})),
+        _ if path == format!("/guilds/{GUILD}/members/{ANN}") => (200, json!({"roles": ["9001"], "joined_at": "2026-03-01T00:00:00+00:00"})),
         _ if path == format!("/guilds/{GUILD}/members/{BOB}") => (200, json!({"roles": ["9003"], "communication_disabled_until": "2027-01-16T08:00:00+00:00"})),
         _ if path == format!("/guilds/{GUILD}/members/{CAT}") => (200, json!({"roles": ["9002"]})),
         _ if path.ends_with("/widget.json") => (200, json!({"id": GUILD.to_string(), "name": "Rustaceans", "presence_count": 12, "channels": [{"id": "1", "name": "Lounge"}], "instant_invite": "https://discord.gg/crab"})),
@@ -301,6 +306,7 @@ fn discord(path: &str) -> (u16, Json) {
 
 fn site(host: &Host, url: &str) -> (u16, Vec<u8>) {
     match url {
+        "https://api.github.com/users/ann-codes/orgs" => if host.org_failure { (403, b"{}".to_vec()) } else { (200, json!([{"login": "crab-org"}, {"login": "crab-org"}, {}]).to_string().into_bytes()) },
         _ if url.contains("litterbox.catbox.moe") => (200, b"https://files.example/x.txt\n".to_vec()),
         "https://zip.example/api/upload" => (200, json!({"files": [{"url": "https://zip.example/u/x.txt"}]}).to_string().into_bytes()),
         "http://127.0.0.1:8080/inference" => (200, json!({"text": " hello there"}).to_string().into_bytes()),
@@ -382,6 +388,13 @@ fn sql(host: &Host, query: &str) -> Vec<Vec<Val>> {
     let whole = |value: i64| variant("integer", Some(Val::S64(value)));
     let one = |value: String| vec![vec![word(value)]];
     let channel = |id: u64, name: &str, kind: u8| json!({"id": id.to_string(), "name": name, "type": kind, "guild_id": GUILD.to_string(), "user_limit": 2, "recipient_ids": [ANN.to_string()]}).to_string();
+    if query.contains("FROM relationships") && !query.contains("AS relationship") {
+        if let Some(ties) = &host.ties { return ties.iter().map(|tie| vec![word(tie.to_string())]).collect() }
+    }
+    if query.contains("json_each") && query.contains("recipient_ids") {
+        if let Some(groups) = &host.groups { return groups.iter().map(|group| vec![word(group.to_string())]).collect() }
+    }
+    if query.contains("FROM members") && host.member_missing { return vec![] }
     match query {
         _ if query.contains("AS role_member_id") => {
             let ids = if query.contains("= '9003'") { vec![] } else if query.contains("= '9001'") { vec![ANN] } else { vec![ANN, ANN, BOB, CAT] };

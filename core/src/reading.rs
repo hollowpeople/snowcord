@@ -699,3 +699,18 @@ mod tests {
         assert_eq!(line_pack("<html>Not sold here</html>"), None);
     }
 }
+
+/// BetterBlockedUsers searches both public names, or an exact user ID.
+pub fn blocked_match(query: &str, user: u64, username: &str, display: &str) -> bool {
+    let query = query.trim().to_lowercase();
+    user.to_string() == query || username.to_lowercase().contains(&query) || display.to_lowercase().contains(&query)
+}
+
+#[test]
+fn blocked_names() {
+    assert!(blocked_match("  ALPHA  ", 42, "alpha-code", "Bob"));
+    assert!(blocked_match("bOB", 42, "alpha-code", "Bob"));
+    assert!(blocked_match("42", 42, "", ""));
+    assert!(!blocked_match("4", 42, "", ""));
+    assert!(!blocked_match("missing", 42, "alpha-code", "Bob"));
+}

@@ -670,7 +670,7 @@ async fn user(feature: F, child: Option<u32>, user: u64) -> Done {
         #[cfg(plugin = "ShowConnections")]
         F::ShowConnections => {
             let accounts = list(&profile(user).await?, "connected_accounts");
-            let items: Vec<Item> = accounts.iter().filter_map(|account| {
+            let mut items: Vec<Item> = accounts.iter().filter_map(|account| {
                 let (kind, name) = (word(account, "type")?, word(account, "name")?);
                 let checked = account.get("verified").and_then(|checked| checked.boolean()) == Some(true);
                 let mut buttons = vec![("Copy", Act::Copy(name.clone()))];
@@ -680,32 +680,48 @@ async fn user(feature: F, child: Option<u32>, user: u64) -> Done {
             if items.is_empty() {
                 return Err("They show no linked accounts".to_owned());
             }
+            #[cfg(plugin = "ShowConnections")]
+            if state::flag(F::ShowConnections, "showGithubOrgs") {
+                for account in accounts.iter().filter(|account| word(account, "type").as_deref() == Some("github")) {
+                    if let Some(name) = word(account, "name") { items.extend(crate::apps::github_orgs(&name).await); }
+                }
+            }
             pages::open("Connections", items);
         }
         #[cfg(plugin = "BetterMutualServers")]
         F::BetterMutualServers => more::shared(user).await?,
         #[cfg(plugin = "MutualGroupDMs")]
         F::MutualGroupDMs => {
+            if user == me() { return Err("Choose another person to see shared group chats".into()) }
             let query = format!(
                 "SELECT CAST(v AS TEXT) FROM channels WHERE json_extract(CAST(v AS TEXT), '$.type') = 3 AND EXISTS \
-                 (SELECT 1 FROM json_each(CAST(v AS TEXT), '$.recipient_ids') AS person WHERE CAST(person.value AS TEXT) = '{user}')"
+                 (SELECT 1 FROM json_each(CAST(v AS TEXT), '$.recipient_ids') AS person WHERE CAST(person.value AS TEXT) = '{user}') ORDER BY json_extract(CAST(v AS TEXT), '$.last_message_id') DESC"
             );
             let groups = net::column(&query, &[]).await?;
             let mut items = Vec::new();
+            let mut seen = std::collections::HashSet::new();
             for group in groups.iter().filter_map(|group| Value::parse(group)) {
+                let Some(channel) = id(&group, "id").filter(|id| *id != 0 && seen.insert(*id)) else { continue };
+                let mut recipients = std::collections::BTreeSet::new();
+                for person in list(&group, "recipient_ids") {
+                    if let Some(id) = person.unsigned().or_else(|| person.text()?.parse().ok()).filter(|id| *id != 0 && *id != me()) { recipients.insert(id); }
+                }
                 let mut name = word(&group, "name").unwrap_or_default();
                 if name.is_empty() {
                     let mut names = Vec::new();
-                    for person in list(&group, "recipient_ids").iter().filter_map(Value::unsigned) {
-                        names.push(state::user_name(person).await);
+                    for person in &recipients {
+                        names.push(state::user_name(*person).await);
                     }
                     name = names.join(", ");
                 }
-                items.push(Item::Row(name, vec![("Open", Act::Go(None, id(&group, "id").unwrap_or(0), None))]));
+                if name.is_empty() { name = "Unnamed Group".into(); }
+                items.push(Item::Row(name, vec![("Open", Act::Go(None, channel, None)), ("Copy ID", Act::Copy(channel.to_string()))]));
+                items.push(Item::Line(format!("{} Members", recipients.len() + 1)));
             }
             if items.is_empty() {
                 return Err("You share no group chats".to_owned());
             }
+            items.insert(0, Item::Line(format!("{} Mutual Groups · locally loaded chats only", seen.len())));
             pages::open("Shared Group Chats", items);
         }
         #[cfg(plugin = "GitHubRepos")]
@@ -739,15 +755,16 @@ fn site(kind: &str, name: &str, id: &str) -> Option<String> {
     Some(match kind {
         "github" => format!("https://github.com/{name}"),
         "twitch" => format!("https://twitch.tv/{name}"),
-        "twitter" => format!("https://x.com/{name}"),
+        "xbox" => format!("https://www.xbox.com/en-US/play/user/{name}"),
+        "twitter" | "twitter_legacy" => format!("https://x.com/{name}"),
         "reddit" => format!("https://reddit.com/u/{name}"),
         "tiktok" => format!("https://tiktok.com/@{name}"),
         "instagram" => format!("https://instagram.com/{name}"),
-        "steam" => format!("https://steamcommunity.com/profiles/{id}"),
-        "youtube" => format!("https://youtube.com/channel/{id}"),
+        "steam" => format!("https://steamcommunity.com/profiles/{}", words::encode(id)),
+        "youtube" => format!("https://youtube.com/channel/{}", words::encode(id)),
         "spotify" => format!("https://open.spotify.com/user/{}", words::encode(id)),
         "domain" => format!("https://{id}"),
-        "bluesky" => format!("https://bsky.app/profile/{id}"),
+        "bluesky" => format!("https://bsky.app/profile/{}", words::encode(id)),
         _ => return None,
     })
 }
@@ -1133,6 +1150,8 @@ pub async fn act(act: Act, typed: Option<String>) -> Done {
             send::say(channel, &new).await?;
             net::write(WriteMethod::Delete, format!("/channels/{channel}/messages/{id}"), None).await?;
         }
+        #[cfg(plugin = "BetterBlockedUsers")]
+        (Act::BlockedSearch, Some(search)) => more::blocked(&search).await,
         #[cfg(plugin = "BetterBlockedUsers")]
         (Act::Unblock(user), _) => {
             more::unblock(user).await?;

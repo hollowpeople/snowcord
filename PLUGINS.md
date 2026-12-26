@@ -22,10 +22,10 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | AutoJumpToMessage | Opens the channel of a message from chosen people |
 | AutoModBypass | Sends your messages in another text style |
 | BadgeSelector | Gives anyone's profile any of Discord's badges, from their menu. Only you see them |
-| BetterBlockedUsers | /blocked lists and searches the people you blocked |
+| BetterBlockedUsers | /blocked searches blocked users by username, display name or exact ID. Native settings, profile prompts and message grouping stay unchanged |
 | BetterGifAltText | Shows GIF tags or filenames below messages. Does not replace native alt text |
 | BetterInvites | Shows invite counts, inviter and expiration below messages. No profile buttons or server preview |
-| BetterMutualServers | Lists the servers you share with a person, with their nickname, roles and join date |
+| BetterMutualServers | Shared servers with role names and join dates from the user menu. Native profile rows and role colors are unavailable |
 | BetterPlusReacts | +:emoji: reacts to the last message, ++:emoji: to the one before it, and so on |
 | BetterPollDetails | Shows loaded poll counts and percentages below messages. Does not change voting controls |
 | BetterRoleContext | Copy role IDs and colors or view icons from server and person menus. No role editing |
@@ -120,7 +120,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | Moyai | Plays a boom when someone sends 🗿. Needs Legalcord |
 | MusicControls | Previous, play and next buttons above your name for the music on this computer. Needs Legalcord |
 | MusicRichPresence | Shows the music you scrobble to Last.fm or ListenBrainz as your activity. Needs Legalcord |
-| MutualGroupDMs | Lists the group chats you share with a person |
+| MutualGroupDMs | Shared group chats, member counts and open actions from the user menu. Native profile tabs and avatars are unavailable |
 | MutualScanner | Finds members of your servers who share a friend with you, in a settings tab of its own. Scanning can put your account at risk |
 | NormalizeMessageLinks | Sends Canary and PTB message links as normal ones |
 | NoRPC | Keeps every game and app off your status. Your custom status and Spotify stay |
@@ -163,7 +163,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | ServerInfo | Server details and locally loaded friends, blocked and ignored users. Native mutual-user tabs and profile popouts are unavailable |
 | ServerSearch | Ctrl+Shift+S or /servers finds a server by name |
 | ShowBadgesInChat | Names Discord profile and Nitro badges in message headers. Donor/contributor badges and icon layouts are unavailable |
-| ShowConnections | Lists a person's linked accounts, with links to open them |
+| ShowConnections | Linked accounts and public GitHub organizations from the user menu. Native profile icons, spacing and modal placement are unavailable |
 | ShowHiddenChannels | Lists the names and topics of channels closed to you, in a server's menu |
 | ShowHiddenThings | Member timeouts and invite pause status from person/server menus. Native icons, tooltips and mod view are unavailable |
 | ShowMessageEmbeds | Shows previews for a message's links when it has none |
@@ -176,7 +176,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | SilentGroupCall | Calls start without ringing anyone |
 | Snowfall | Snow falls over Discord. Needs Legalcord |
 | SongLink | Opens a music link on song.link, for every other music service |
-| SortFriends | /friend-requests lists requests by date |
+| SortFriends | /friend-requests lists incoming and outgoing requests newest first. Native friend rows stay unchanged |
 | SplitLargeMessages | Sends a message over the limit in parts |
 | StaffDetector | Tells you when someone who can moderate the server is in your call |
 | StatusCycler | Goes through custom statuses you write |

@@ -31,6 +31,7 @@ pub enum Act {
     DeviceName(String),
     Zone(u64),
     Unblock(u64),
+    BlockedSearch,
     Edit { channel: u64, id: u64 },
     ClearLog,
     /// Something in the plugin's settings tab, with what it is about.

@@ -636,7 +636,7 @@ async fn menus(run: &mut Run) -> Result<()> {
     let page = run.page();
     run.click("Open").await?;
     let opened = run.host().opened.clone();
-    run.check("ShowConnections", page.contains("github: ann-codes ✓") && page.contains("xbox: annbox") && opened == ["https://github.com/ann-codes"], (page, opened));
+    run.check("ShowConnections", page.contains("github: ann-codes ✓") && page.contains("xbox: annbox") && opened == ["https://www.xbox.com/en-US/play/user/annbox"], (page, opened));
     run.only(&["MutualGroupDMs"]).await?;
     run.menu("MutualGroupDMs", "user", None, ANN).await?;
     let page = run.page();
@@ -1024,7 +1024,7 @@ async fn more(run: &mut Run) -> Result<()> {
     run.only(&["SortFriends"]).await?;
     run.command("friend-requests", &[]).await?;
     let page = run.page();
-    run.check("SortFriends", page.contains("From Bob, ") && !page.contains("Ann"), page);
+    run.check("SortFriends", page.contains("From Bob") && !page.contains("added") && !page.contains("Ann"), page);
     run.only(&["ImplicitRelationships"]).await?;
     run.command("implicit-friends", &[]).await?;
     let page = run.page();
@@ -1395,6 +1395,91 @@ fn yes(on: bool) -> Val {
 
 /// What works with other apps and services.
 async fn apps(run: &mut Run) -> Result<()> {
+    run.only(&["SortFriends"]).await?;
+    run.host().ties = Some(vec![
+        json!({"id": ANN.to_string(), "type": 4, "since": "2024-01-01T00:00:00Z"}),
+        json!({"id": BOB.to_string(), "type": 3, "since": "2026-01-01T00:00:00Z"}),
+        json!({"id": CAT.to_string(), "type": 3, "since": "invalid"}),
+    ]);
+    run.command("friend-requests", &[]).await?;
+    let page = run.page();
+    run.check("SortFriends ordering and default", page.find("From Bob") < page.find("To Ann") && !page.contains("added"), &page);
+    run.set("SortFriends_showDates", yes(true)).await?;
+    run.command("friend-requests", &[]).await?;
+    let page = run.page();
+    run.check("SortFriends optional dates", page.contains("2026-01-01") && page.contains("2024-01-01") && !page.contains("1970"), &page);
+    run.host().ties = Some(vec![]);
+    run.command("friend-requests", &[]).await?;
+    let page = run.page();
+    run.check("SortFriends empty", page.contains("There are no friend requests"), &page);
+    run.host().ties = None;
+
+    run.only(&["BetterBlockedUsers"]).await?;
+    run.command("blocked", &[("search", typed("  ALPHA  "))]).await?;
+    let page = run.page();
+    run.check("BetterBlockedUsers username search", page.contains("1 blocked") && page.contains("Bob"), &page);
+    run.click("Copy Name").await?;
+    let copied = run.host().copied.clone();
+    run.check("BetterBlockedUsers copy name", copied == ["Bob"], &copied);
+    run.submit("nobody").await?;
+    let page = run.page();
+    run.check("BetterBlockedUsers search input", page.contains("0 blocked") && !page.contains("Unblock"), &page);
+    run.submit(&BOB.to_string()).await?;
+    let page = run.page();
+    run.check("BetterBlockedUsers exact ID", page.contains("1 blocked"), &page);
+
+    run.only(&["BetterMutualServers"]).await?;
+    run.menu("BetterMutualServers", "user", None, ANN).await?;
+    let page = run.page();
+    run.check("BetterMutualServers role names", page.contains("Roles: Admin, Guest") && page.contains("joined"), &page);
+    run.host().member_missing = true;
+    run.menu("BetterMutualServers", "user", None, ANN).await?;
+    let page = run.page();
+    let fetched = run.host().fetched.iter().any(|path| path.contains(&format!("/guilds/{GUILD}/members/{ANN}")));
+    run.check("BetterMutualServers missing cache", fetched && page.contains("Roles: Admin"), &page);
+    run.host().member_missing = false;
+    run.menu("BetterMutualServers", "user", None, BOB).await?;
+    let absent = run.host().shown.iter().any(|text| text.contains("You share no servers"));
+    run.check("BetterMutualServers none", absent, ());
+
+    run.only(&["MutualGroupDMs"]).await?;
+    let group = json!({"id": "600", "name": "", "recipient_ids": [ANN.to_string(), BOB.to_string(), BOB.to_string(), ME.to_string()]});
+    run.host().groups = Some(vec![group.clone(), group, json!({"name": "Missing ID"})]);
+    run.menu("MutualGroupDMs", "user", None, ANN).await?;
+    let page = run.page();
+    run.check("MutualGroupDMs counts and duplicates", page.contains("1 Mutual Groups") && page.contains("3 Members") && page.matches("Ann, Bob").count() == 1 && !page.contains("Missing ID"), &page);
+    run.click("Open").await?;
+    let opened = run.host().opened.clone();
+    run.check("MutualGroupDMs navigation", opened == ["discord://-/channels/@me/600"], &opened);
+    run.host().groups = Some(vec![]);
+    run.menu("MutualGroupDMs", "user", None, ANN).await?;
+    let absent = run.host().shown.iter().any(|text| text.contains("You share no group chats"));
+    run.check("MutualGroupDMs none", absent, ());
+    run.host().groups = None;
+
+    run.only(&["ShowConnections"]).await?;
+    run.menu("ShowConnections", "user", None, ANN).await?;
+    let page = run.page();
+    run.check("ShowConnections public organizations", page.matches("GitHub organization: crab-org").count() == 1, &page);
+    run.click("Open Organization").await?;
+    let opened = run.host().opened.clone();
+    run.check("ShowConnections organization link", opened == ["https://github.com/crab-org"], &opened);
+    run.set("ShowConnections_showGithubOrgs", yes(false)).await?;
+    let before = run.host().asks.len();
+    run.menu("ShowConnections", "user", None, ANN).await?;
+    let page = run.page();
+    let no_fetch = run.host().asks.len() == before;
+    run.check("ShowConnections organizations off", no_fetch && !page.contains("organization:"), &page);
+    run.set("ShowConnections_showGithubOrgs", yes(true)).await?;
+    run.host().org_failure = true;
+    run.menu("ShowConnections", "user", None, ANN).await?;
+    let page = run.page();
+    run.check("ShowConnections organization failure", page.contains("github: ann-codes") && page.contains("organizations are unavailable"), &page);
+    run.host().org_failure = false;
+    run.menu("ShowConnections", "user", None, BOB).await?;
+    let absent = run.host().shown.iter().any(|text| text.contains("They show no linked accounts"));
+    run.check("ShowConnections none", absent, ());
+
     run.only(&["BetterSessions"]).await?;
     run.command("sessions", &[]).await?;
     let page = run.page();

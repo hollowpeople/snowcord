@@ -249,10 +249,25 @@ pub async fn shared(user: u64) -> Done {
         let (guild, nick) = guild;
         let member = net::column(&format!("SELECT CAST(v AS TEXT) FROM members WHERE k = '{guild:020}:{user:020}'"), &[]).await?;
         let member = member.first().and_then(|row| Value::parse(row));
+        let member = match member { Some(member) => Some(member), None => net::read(&format!("/guilds/{guild}/members/{user}")).await.ok() };
+        let role_ids = member.as_ref().map(|member| list(member, "roles")).unwrap_or_default();
         let roles = member.as_ref().map(|member| list(member, "roles").len()).filter(|count| *count > 0).map(|count| format!(", {count} roles")).unwrap_or_default();
-        let joined = member.and_then(|member| words::epoch(&word(&member, "joined_at")?)).and_then(|at| u64::try_from(state::seconds() - at).ok()).map(|ago| format!(", joined {} ago", reading::lasting(ago))).unwrap_or_default();
+        let joined = member.as_ref().and_then(|member| words::epoch(&word(&member, "joined_at")?)).and_then(|at| u64::try_from(state::seconds() - at).ok()).map(|ago| format!(", joined {} ago", reading::lasting(ago))).unwrap_or_default();
         let nick = nick.map(|nick| format!(" as {nick}")).unwrap_or_default();
         items.push(Item::Row(format!("{}{nick}{roles}{joined}", state::guild_name(guild).await), vec![("Open", Act::Open(format!("discord://-/channels/{guild}")))]));
+        if member.is_none() {
+            items.push(Item::Line("Member details are unavailable".into()));
+        } else if !role_ids.is_empty() {
+            match net::read(&format!("/guilds/{guild}/roles")).await {
+                Ok(roles) => {
+                    let mut roles = roles.items();
+                    roles.sort_by_key(|role| std::cmp::Reverse(id(role, "position").unwrap_or(0)));
+                    let names: Vec<String> = roles.iter().filter(|role| id(role, "id").is_some_and(|id| id != guild && role_ids.iter().any(|known| known.unsigned().or_else(|| known.text()?.parse().ok()) == Some(id)))).filter_map(|role| word(role, "name")).collect();
+                    items.push(Item::Line(if names.is_empty() { "Role names are unavailable".into() } else { format!("Roles: {}", names.join(", ")) }));
+                }
+                Err(_) => items.push(Item::Line("Role names are unavailable".into())),
+            }
+        }
     }
     if items.is_empty() {
         return Err("You share no servers".to_owned());
@@ -280,7 +295,9 @@ async fn tied(kinds: &[u64]) -> Vec<(u64, u64, i64, String)> {
 pub async fn requests() {
     let mut items = Vec::new();
     for (user, kind, since, name) in tied(&[3, 4]).await {
-        let ago = u64::try_from(state::seconds() - since).ok().filter(|_| since > 0).map(|ago| format!(", {} ago", reading::lasting(ago))).unwrap_or_default();
+        let ago = if state::flag(F::SortFriends, "showDates") && since > 0 {
+            format!(", added {}", reading::timestamp((since as u64).saturating_mul(1000), state::offset()))
+        } else { String::new() };
         items.push(Item::Row(format!("{} {name}{ago}", if kind == 3 { "From" } else { "To" }), vec![("Copy Mention", Act::Copy(format!("<@{user}>")))]));
     }
     if items.is_empty() {
@@ -298,11 +315,16 @@ pub async fn implicit() {
 
 /// BetterBlockedUsers.
 pub async fn blocked(search: &str) {
-    let search = search.to_lowercase();
-    let mut all = tied(&[2]).await;
-    all.retain(|(user, _, _, name)| name.to_lowercase().contains(&search) || user.to_string() == search);
-    let mut items = vec![Item::Line(format!("{} blocked", all.len()))];
-    items.extend(all.into_iter().map(|(user, _, _, name)| Item::Row(name, vec![("Unblock", Act::Unblock(user)), ("Copy ID", Act::Copy(user.to_string()))])));
+    let search = search.trim();
+    let mut all = Vec::new();
+    for (user, _, _, name) in tied(&[2]).await {
+        let query = format!("SELECT CAST(v AS TEXT) FROM users WHERE k IN ('{user:020}', '{user}')");
+        let person = net::column(&query, &[]).await.ok().and_then(|rows| Value::parse(rows.first()?));
+        let username = person.as_ref().and_then(|person| word(person, "username")).unwrap_or_default();
+        if reading::blocked_match(search, user, &username, &name) { all.push((user, name)); }
+    }
+    let mut items = vec![Item::Line(format!("{} blocked", all.len())), Item::Type { initial: search.into(), hint: "Search users...", act: Act::BlockedSearch }];
+    items.extend(all.into_iter().map(|(user, name)| Item::Row(name.clone(), vec![("Unblock", Act::Unblock(user)), ("Copy Name", Act::Copy(name)), ("Copy ID", Act::Copy(user.to_string()))])));
     pages::open("Blocked People", items);
 }
 
