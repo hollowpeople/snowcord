@@ -16,6 +16,7 @@ const TIES: &[F] = &[F::FriendshipRanks, F::TypingFriends, F::VoiceJoinMessages,
 
 /// Which events which features listen to.
 pub const NEEDS: &[(&str, &[F])] = &[
+    ("GUILD_EMOJIS_UPDATE", &[F::NoServerEmojis]),
     ("CHANNEL_UPDATE", &[F::CleanChannelName, F::MoreUserTags]),
     ("MESSAGE_CREATE", RECENT),
     ("MESSAGE_UPDATE", &[F::PinIcon, F::MessageBurst, F::SedEnhanced, F::SendTrail]),
@@ -69,7 +70,7 @@ pub const PRESENCE: &[F] = &[F::IgnoreActivities, F::RPCEditor, F::CustomRPC, F:
 /// Which features change what the client says about its own place in a call.
 pub const CALLS: &[F] = &[F::FakeMuteAndDeafen];
 /// Which features need the clock.
-pub const CLOCK: &[F] = &[
+pub const CLOCK: &[F] = &[F::NoServerEmojis,
     F::ScheduledMessages, F::StatusCycler, F::ClanSwitcher, F::IdleAutoRestart, F::VoiceStats, F::KeepCurrentChannel, F::RecentDMSwitcher, F::ScamLinkDetector,
     F::CustomStatusTimeouts, F::MusicRichPresence, F::RichPresence,
 ];

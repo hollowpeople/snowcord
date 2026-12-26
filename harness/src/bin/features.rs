@@ -4,6 +4,10 @@
 //! `cargo run --bin features -- <folder of plugins> [folder for the files they make]`
 
 #[allow(dead_code)]
+#[path = "../../../core/src/autocomplete.rs"]
+mod autocomplete;
+
+#[allow(dead_code)]
 #[path = "../../../features/src/catalog.rs"]
 mod catalog;
 
@@ -42,6 +46,9 @@ enum Object {
 #[derive(Default)]
 struct Host {
     device_failure: bool,
+    emoji_failure: bool,
+    completion_rows: BTreeMap<u32, Vec<(String, String)>>,
+    emoji_filters: BTreeMap<u32, (Option<u64>, Vec<u64>)>,
     org_failure: bool,
     member_missing: bool,
     ties: Option<Vec<Json>>,
@@ -580,7 +587,7 @@ fn answer(cx: &mut Cx, interface: &str, func: &str, args: &[Val]) -> Result<Opti
         ("gateway-send", "intercept") => ok(Some(hook(cx, "send-hook", "op 3".to_owned())?.0)),
         ("discord", "get") => {
             let path = string(&args[0]);
-            let (status, body) = if path == "/auth/sessions" && cx.data().device_failure { (403, json!({})) } else { discord(&path) };
+            let (status, body) = if (path == "/auth/sessions" && cx.data().device_failure) || (path.ends_with("/emojis") && cx.data().emoji_failure) { (403, json!({})) } else { discord(&path) };
             cx.data_mut().fetched.push(format!("discord {path}"));
             ok(Some(record(vec![("status", Val::U16(status)), ("body", text(body.to_string()))])))
         }
@@ -855,7 +862,23 @@ fn ui(cx: &mut Cx, func: &str, args: &[Val]) -> Result<Option<Val>> {
             ok(Some(made))
         }
         "add-shortcut" => ok(Some(hook(cx, "mounted", format!("keys {:?}", args[1]))?.0)),
-        "add-completions" => ok(Some(hook(cx, "completions", format!("names {:?}", args[0]))?.0)),
+        "filter-emoji-completions" => {
+            if cx.data().plain { return Ok(Some(Val::Result(Err(Some(Box::new(Val::Enum("not-found-in-this-build".into()))))))); }
+            let (made, rep) = hook(cx, "completions", "emoji filter".into())?;
+            let channel = match &args[0] { Val::Option(Some(id)) => Some(u64_of(id)), _ => None };
+            let Val::List(ids) = &args[1] else { bail!("no emoji IDs") };
+            let mut ids: Vec<_> = ids.iter().map(u64_of).collect();
+            ids.sort_unstable(); ids.dedup();
+            cx.data_mut().emoji_filters.insert(rep, (channel, ids));
+            ok(Some(made))
+        },
+        "add-completions" => {
+            let (made, rep) = hook(cx, "completions", format!("names {:?}", args[0]))?;
+            let Val::List(rows) = &args[0] else { bail!("no completion rows") };
+            let rows = rows.iter().map(|row| (string(field(row, "name")), string(field(row, "insert")))).collect();
+            cx.data_mut().completion_rows.insert(rep, rows);
+            ok(Some(made))
+        },
         "set-folder-icon" if !cx.data().web => bail!("a picture needs web access"),
         "set-folder-icon" => ok(Some(hook(cx, "mounted", format!("folder {} {}", u64_of(&args[0]), string(&args[1])))?.0)),
         "mount" => {
@@ -955,6 +978,7 @@ impl Run {
         self.kept.insert(std::mem::take(&mut self.on), std::mem::take(&mut host.storage));
         (host.objects, host.live, host.decorators, host.rows, host.commands) = Default::default();
         (host.nodes, host.fields, host.deferred) = Default::default();
+        (host.completion_rows, host.emoji_filters) = Default::default();
         self.instance = None;
         let engine = self.engine.clone();
         let [name] = names else {
@@ -1245,6 +1269,8 @@ fn link(engine: &Engine, component: &Component) -> Result<Linker<Host>> {
                 ComponentItem::Resource(_) => into.resource(func, ResourceType::host_dynamic(type_id(func)), |mut cx, rep| {
                     let host = cx.data_mut();
                     host.live.remove(&rep);
+                    host.completion_rows.remove(&rep);
+                    host.emoji_filters.remove(&rep);
                     host.decorators.remove(&rep);
                     host.rows.remove(&rep);
                     host.commands.remove(&rep);
@@ -1295,8 +1321,14 @@ fn request(method: &str, path: &str) -> Val {
 
 include!("features/cases.rs");
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<()> {
+// The scripted async suite can exceed Windows' 1 MiB main stack. Guest stack limits stay below.
+fn main() -> Result<()> {
+    std::thread::Builder::new().name("plugin-harness".into()).stack_size(8 << 20).spawn(|| {
+        tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(run_harness())
+    })?.join().map_err(|_| wasmtime::Error::msg("plugin harness thread panicked"))?
+}
+
+async fn run_harness() -> Result<()> {
     let mut args = std::env::args().skip(1);
     let Some(path) = args.next() else { bail!("give the folder of plugins") };
     let out = args.next().map(std::path::PathBuf::from);
@@ -1305,21 +1337,39 @@ async fn main() -> Result<()> {
     let engine = Engine::new(&config)?;
     let host = Host { picture: include_bytes!("../../picture.png").to_vec(), channel: CHANNEL, status: "online".to_owned(), ..Host::default() };
     let mut run = Run::new(engine, path.into(), host);
-    // ONLY=apps skips straight to the last part.
-    if std::env::var_os("ONLY").is_none() {
-        each(&mut run).await?;
-        sending(&mut run).await?;
-        arriving(&mut run).await?;
-        marks(&mut run).await?;
-        menus(&mut run).await?;
-        voice(&mut run).await?;
-        more(&mut run).await?;
-        rest(&mut run).await?;
-        tabs(&mut run).await?;
-        native(&mut run).await?;
-        calls(&mut run).await?;
+    // ONLY=apps skips straight to the last part. ONLY=menus isolates the menu suite.
+    if std::env::var("ONLY").as_deref() == Ok("menus") {
+        Box::pin(menus(&mut run)).await?;
+        println!("{} passed, {} failed", run.passed, run.failed);
+        if run.failed > 0 { std::process::exit(1); }
+        return Ok(());
     }
-    apps(&mut run).await?;
+    if std::env::var_os("ONLY").is_none() {
+        eprintln!("Running lifecycle checks");
+        Box::pin(each(&mut run)).await?;
+        eprintln!("Running sending checks");
+        Box::pin(sending(&mut run)).await?;
+        eprintln!("Running arriving checks");
+        Box::pin(arriving(&mut run)).await?;
+        eprintln!("Running marks checks");
+        Box::pin(marks(&mut run)).await?;
+        eprintln!("Running menus checks");
+        Box::pin(menus(&mut run)).await?;
+        eprintln!("Running voice checks");
+        Box::pin(voice(&mut run)).await?;
+        eprintln!("Running more checks");
+        Box::pin(more(&mut run)).await?;
+        eprintln!("Running rest checks");
+        Box::pin(rest(&mut run)).await?;
+        eprintln!("Running tabs checks");
+        Box::pin(tabs(&mut run)).await?;
+        eprintln!("Running native checks");
+        Box::pin(native(&mut run)).await?;
+        eprintln!("Running calls checks");
+        Box::pin(calls(&mut run)).await?;
+    }
+    eprintln!("Running apps checks");
+    Box::pin(apps(&mut run)).await?;
     let missing: Vec<String> = run.names.iter().filter(|name| !run.seen.contains(*name)).cloned().collect();
     println!("plugins without a check of their own: {missing:?}");
     if let Some(out) = out {

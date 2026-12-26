@@ -175,6 +175,7 @@ const LIST: &[(&str, &str)] = &[
    ("noreplymention", "There is no button. It works by itself while it is on."),
    ("normalizemessagelinks", "Write and send as always. It changes the message on its way out."),
    ("norpc", "There is no button. While it is on, others don't see what you play."),
+   ("noserveremojis", "Choose Only Unicode (default), Unicode and current server, or All. Requires the updated Legalcord client. Filters custom-emoji markup inserts; unknown native insert formats remain unchanged. Current-server IDs refresh off the render path on channel polling and emoji updates. While loading, in DMs, or after a failed lookup, only Unicode/unknown formats remain. Native hook behavior still needs isolated-client validation."),
    ("notelemetry", "There is no button. It works by itself while it is on."),
    ("notificationvolume", "There is no button. It works by itself while it is on."),
    ("onepingperdm", "There is no button. It works by itself while it is on."),

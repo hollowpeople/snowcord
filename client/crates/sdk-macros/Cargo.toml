@@ -1,4 +1,5 @@
 [package]
+workspace = "../.."
 name              = "sunbird-sdk-macros"
 description       = "Proc macros behind sunbird-sdk"
 edition.workspace = true

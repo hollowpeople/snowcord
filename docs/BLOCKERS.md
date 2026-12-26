@@ -2,7 +2,7 @@
 
 Initial engineering triage of the locally pinned source inventory in [COMPARISON.md](COMPARISON.md). Regenerate with `python scripts/plan_ports.py` after updating that comparison. No network access is needed.
 
-121 desktop plugins remain marked Not ported; 34 are marked Partly; 204 have standalone ports. Standalone does not mean full parity. The six declined plugins remain excluded. Non-desktop entries are excluded here.
+120 desktop plugins remain marked Not ported; 34 are marked Partly; 205 have standalone ports. Standalone does not mean full parity. The six declined plugins remain excluded. Non-desktop entries are excluded here.
 
 Each unported desktop entry has one primary workstream, so the counts do not overlap. These are triage assignments based on source declarations, the current status table, the WIT/SDK API inventory and targeted source review. Most entries still need a full source and native implementation review. Counts are candidates for investigation, not promised unlocks or effort estimates.
 
@@ -19,10 +19,10 @@ Each unported desktop entry has one primary workstream, so the counts do not ove
 | Workspace and sidebar layout | 8 | List filtering/grouping and additional mount points. SidebarChat also needs a second conversation view; this is not one hook. |
 | Media viewer and playback | 7 | Player controls and media lifecycle first. Image editing, picture-in-picture and background playback require separate capabilities. |
 | Drafts, navigation and read state | 6 | Read-only account-scoped draft enumeration, result navigation and explicit read-state/scroll policies. A shared page shell alone does not unlock these. |
-| Picker and autocomplete data | 4 | Typed candidate filtering, alias ordering and picker favorites mutations. Emoji autocomplete and GIF picker are distinct hooks. |
 | Overlays and cosmetic themes | 4 | Evaluate existing floating panels/theme APIs first; missing loading-screen or workspace placement is separate from rendering a panel. |
 | Composer editing, paste and uploads | 3 | Selection/paste context, attachment-picker action and user-selected upload handles. AddAttachments also needs edit-session ownership and attachment preservation. |
 | Animation and typing rendering | 3 | Use existing typing events, then add a native typing-row renderer and reversible animation policy. Measure redraw cost. |
+| Picker and autocomplete data | 3 | Typed candidate filtering, alias ordering and picker favorites mutations. Emoji autocomplete and GIF picker are distinct hooks. |
 | Presence and service integration | 3 | Review existing Legalcord activity support before adding service clients. PlatformSpoofer concerns identify/resume and remains separately blocked. |
 | Outbound send queue | 1 | Establish native queue semantics and ordering; never approximate unlimited throughput by bypassing rate limits. |
 | Cross-cutting collection | 1 | Read and split each tweak into the other workstreams before estimating. One plugin can depend on several hooks. |
@@ -31,7 +31,7 @@ Each unported desktop entry has one primary workstream, so the counts do not ove
 ## Build order
 
 1. **Validate reusable APIs and remove false blockers.** Desktop already supports composer mounts, hovered-message buttons, pages, floating panels, decorations, selected sound replacement and Legalcord activity helpers. Profile tabs fall back to pages on desktop. File exports exist, but the WIT files interface does not provide general user-selected file reads. Confirm each operation on the desktop implementation, not just its WIT declaration.
-2. **Implement one small typed hook with two consumers.** Start by investigating emoji autocomplete filtering and alias ordering. NoServerEmojis and FavoriteEmojiFirst are the first consumers: one is unported, one already has an approximate implementation. This is a smaller proof of the shared-hook workflow than a general UI replacement API. Verify the actual native candidate pipeline before promising either behavior.
+2. **Implement one small typed hook with two consumers.** Start by investigating emoji autocomplete filtering and alias ordering. NoServerEmojis and FavoriteEmojiFirst are the first consumers: one is a new limited standalone port, one has remaining parity gaps. This is a smaller proof of the shared-hook workflow than a general UI replacement API. Verify the actual native candidate pipeline before promising either behavior.
 3. **Add avatar/image override support.** Investigate UserPFP and FullVCPFP first; then evaluate BannersEverywhere, USRBG and Decor as separate consumers. An avatar hook does not automatically implement banners, decorations or external service support. Reuse it for existing EditUsers/LarpCord gaps where applicable.
 4. **Build composer and attachment capabilities.** Start with native upload-button actions and selected file handles, then edit-session attachment preservation. NoMaskedUrlPaste needs a separate selection-aware paste policy. Reuse the same fixtures for permissions, cancellation, limits and failure recovery.
 5. **Expand message rendering and playback deliberately.** Separate text/code-block policy from media-player controls. Benchmark virtualized scrolling before adding work to every visible message.
@@ -39,7 +39,7 @@ Each unported desktop entry has one primary workstream, so the counts do not ove
 
 ## First shared-hook milestone
 
-Read all upstream NoServerEmojis and FavoriteEmojiFirst files, then inspect the native emoji candidate construction. Return a narrow capability error when a build lacks the hook. Expose candidate identity/type/guild and stable ordering, without exposing message text or session data. Preserve Unicode entries and the original default settings. The existing message-send rewrite hook cannot change autocomplete results. `client/crates/runtime-desktop/src/completions.rs` currently appends alias rows after native matches; it does not expose native candidate identity/guild or a filter. The pinned FavoriteEmojiFirst source manages aliases despite its name, so preserve exact-match/prefix alias ranking rather than inventing favorite-emoji behavior.
+Read all upstream NoServerEmojis and FavoriteEmojiFirst files, then inspect the native emoji candidate construction. Return a narrow capability error when a build lacks the hook. Expose candidate identity/type/guild and stable ordering, without exposing message text or session data. Preserve Unicode entries and the original default settings. The existing message-send rewrite hook cannot change autocomplete results. The local hook now ranks aliases and filters recognized custom-emoji markup inserts, with synthetic ownership tests. Unknown insert formats remain unchanged; isolated-client validation and native favorite-store integration are still required. The pinned FavoriteEmojiFirst source handles both alias ranking and native favorites. Native favorite-store integration remains a separate parity gap.
 
 Done means: both consumers use the shared capability; disabling restores native results; competing plugins compose deterministically; exact/prefix aliases and current-server filtering have combined tests; unsupported builds fail clearly; no network or disk lookup runs while drawing. Build only the changed plugins during development, then run the full harness once. A native hook also needs a client build and isolated native validation; fake-data tests alone do not prove a locator or renderer works.
 
@@ -131,7 +131,6 @@ Use batches of five to ten related consumers once their shared capability is val
 | [NoOnboardingDelay](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/plugins/noOnboardingDelay) | Native settings and action policies | patches | — |
 | [NoPushToTalk](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/noPushToTalk) | Voice, capture and device controls | patches | — |
 | [NoRoleHeaders](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/noRoleHeaders) | Workspace and sidebar layout | patches | — |
-| [NoServerEmojis](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/plugins/noServerEmojis) | Picker and autocomplete data | patches | — |
 | [NoSystemBadge](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/plugins/noSystemBadge.discordDesktop) | Legacy client or mod tooling | patches | — |
 | [NoTypingAnimation](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/plugins/noTypingAnimation) | Animation and typing rendering | patches | — |
 | [NoUnblockToJump](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/plugins/noUnblockToJump) | Drafts, navigation and read state | patches | — |

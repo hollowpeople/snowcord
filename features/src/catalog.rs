@@ -87,7 +87,7 @@ features! {
         SplitLargeMessages "Sends a message over the limit in parts" [number("limit", "Characters per part", 2000.0), number("delay", "Seconds between parts", 1.0)]
         StickerPaste "A picked sticker waits and goes out with your next message" []
         FixFileExtensions "Renames uploads to an ending Discord can show" []
-        FavoriteEmojiFirst "Adds names of your own to the list that : opens" [lines("aliases", "One name=what to insert per line", "")]
+        FavoriteEmojiFirst "Exact emoji aliases come before prefix aliases and native matches. Native favorite-store sorting and alias menus are unavailable" [lines("aliases", "One name=what to insert per line", "")]
         Securecord "Locks what you send with a password you share, readable by Securecord users in Illegalcord" [
             secret("password", "Shared password, 12 characters or more"), switch("sending", "Lock what I send", false)]
         ScheduledMessages "/schedule sends a message later, while Discord is running. /scheduled lists and cancels them" []
@@ -348,6 +348,7 @@ features! {
         MoreUserTags "Webhook and moderation labels in message headers and member lists. Native APP tags and profile badges stay unchanged" [switch("dontShowForBots", "Hide extra tags on bots, including webhook bots", false), switch("showWebhookTagFully", "Show webhook tags on followed announcements", false), lines("tagSettings", "Tag settings as JSON: keys WEBHOOK, OWNER, ADMINISTRATOR, MODERATOR_STAFF, MODERATOR, VOICE_MODERATOR, CHAT_MODERATOR; fields text, showInChat, showInNotChat", "{}")]
         DirectFileDownload "Save one Discord CDN attachment from its message menu. Native download buttons stay unchanged" []
         BetterSessions "/sessions lists your devices and saves local names. Native device icons and background checks are unavailable; use session-notifier for alerts" []
+        NoServerEmojis "Filters recognized custom-emoji markup in autocomplete. Requires the updated Legalcord client; unrecognized native insert formats stay unchanged" [pick("shownEmojis", "Emojis in autocomplete", &[("onlyUnicode", "Only Unicode emojis"), ("currentServer", "Unicode and current server"), ("all", "All emojis")])]
     }
 }
 

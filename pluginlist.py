@@ -149,7 +149,7 @@ NOT = {
     "It serves the mod itself, and Legalcord has its own settings, updates and plugin list": """        IllegalcordTutorial NightcordPort ConfigEditor LegalWarnings IllegalcordEasterEgg""",
     "It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't": """AccountPanelServerProfile AddAttachments AlwaysAnimate BetterGifPicker BetterRoleDot
         BetterSettings BetterUploadButton ColorSighted Decor FixCodeblockGap FullSearchContext LoadingQuotes
-        MutedServersActivityBadge NoMaskedUrlPaste NoMosaic NoOnboardingDelay NoServerEmojis NoTypingAnimation NoUnblockToJump OverrideForumDefaults PermissionFreeWill
+        MutedServersActivityBadge NoMaskedUrlPaste NoMosaic NoOnboardingDelay NoTypingAnimation NoUnblockToJump OverrideForumDefaults PermissionFreeWill
         PictureInPicture ShikiCodeblocks StreamerModeOn TypingTweaks UnlockedAvatarZoom USRBG AlwaysExpandProfiles
         BannersEverywhere BetterActivities BetterAudioPlayer BetterBackreading BetterBanReasons BetterImageEditor CleanerChannelGroups
         DraftNavigator DragFavoriteEmotes Dragify EquiTweaks Equissant FrequentQuickSwitcher FullVCPFP

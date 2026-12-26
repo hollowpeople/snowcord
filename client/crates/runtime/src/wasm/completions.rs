@@ -49,6 +49,7 @@ impl Guest {
       }
       let id = next_id();
       let completions = WasmCompletions {
+         filter: None,
          id,
          plugin: self.plugin.name.clone(),
          rows: rows
@@ -67,4 +68,14 @@ impl Guest {
          .push(Completions(id))
          .map_err(|_| ui::UiError::Failed)
    }
+   pub(crate) fn filter_emoji_completions(&mut self, channel: Option<u64>, mut custom_ids: Vec<u64>) -> Result<Resource<Completions>, ui::UiError> {
+      if custom_ids.len() > 10000 || custom_ids.contains(&0) { return Err(ui::UiError::Refused); }
+      custom_ids.sort_unstable();
+      custom_ids.dedup();
+      let platform = crate::platform().ok_or(ui::UiError::NotOnThisPlatform)?;
+      let id = next_id();
+      platform.completions_added(WasmCompletions { id, plugin: self.plugin.name.clone(), rows: Vec::new(), filter: Some((channel, custom_ids)) }).map_err(refusal)?;
+      self.table.push(Completions(id)).map_err(|_| ui::UiError::Failed)
+   }
+
 }

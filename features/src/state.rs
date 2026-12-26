@@ -108,6 +108,8 @@ pub enum Job {
 #[derive(Default)]
 pub struct State {
     pub settings: HashMap<String, Setting>,
+    pub emoji_filter: Option<Box<dyn Any>>,
+    pub emoji_place: Option<(String, Option<u64>, Option<u64>)>,
     pub hooks: Vec<Box<dyn Any>>,
     pub looks: Vec<Look>,
     /// What the runtime does for as long as this is kept.

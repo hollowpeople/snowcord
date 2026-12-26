@@ -1,7 +1,7 @@
 /// Every plugin started by itself: no warnings, and something to do.
 async fn each(run: &mut Run) -> Result<()> {
     let names = run.names.clone();
-    run.check("204 plugins", names.len() == 204, names.len());
+    run.check("205 plugins", names.len() == 205, names.len());
     for name in names {
         run.only(&[&name]).await?;
         let hooks = run.host().live.len();
@@ -1395,6 +1395,8 @@ fn yes(on: bool) -> Val {
 
 /// What works with other apps and services.
 async fn apps(run: &mut Run) -> Result<()> {
+    Box::pin(autocomplete_cases(run)).await?;
+
     run.only(&["SortFriends"]).await?;
     run.host().ties = Some(vec![
         json!({"id": ANN.to_string(), "type": 4, "since": "2024-01-01T00:00:00Z"}),
@@ -2366,4 +2368,45 @@ async fn worn(run: &mut Run, profile: &Json) -> Result<Option<Json>> {
     let (body, _) = run.json("body", profile.clone())?;
     let answer = run.call("discord-write-handler", "on-response", &[Val::U32(7), request("get", "/users/1/profile"), Val::U16(200), body], true).await?;
     Ok(if let Val::Option(Some(answer)) = answer { serde_json::from_str(&string(field(&answer, "body"))).ok() } else { None })
+}
+
+async fn autocomplete_cases(run: &mut Run) -> Result<()> {
+    run.only(&["NoServerEmojis"]).await?;
+    let filters = run.host().emoji_filters.clone();
+    run.check("NoServerEmojis", filters.len() == 1 && filters.values().all(|(_, ids)| ids.is_empty()), &filters);
+    run.set("NoServerEmojis_shownEmojis", typed("currentServer")).await?;
+    let filters = run.host().emoji_filters.clone();
+    run.check("NoServerEmojis current server", filters.len() == 1 && filters.values().any(|(channel, ids)| *channel == Some(CHANNEL) && ids == &[31, 32]), &filters);
+    run.host().channel = DM;
+    run.settle(2).await?;
+    let filters = run.host().emoji_filters.clone();
+    run.check("NoServerEmojis DM", filters.values().all(|(_, ids)| ids.is_empty()), &filters);
+    run.host().channel = CHANNEL;
+    run.host().emoji_failure = true;
+    run.set("NoServerEmojis_shownEmojis", typed("currentServer")).await?;
+    let filters = run.host().emoji_filters.clone();
+    run.check("NoServerEmojis failed refresh", filters.len() == 1 && filters.values().all(|(_, ids)| ids.is_empty()), &filters);
+    run.host().emoji_failure = false;
+    run.set("NoServerEmojis_shownEmojis", typed("all")).await?;
+    let count = run.host().emoji_filters.len();
+    run.check("NoServerEmojis all releases filter", count == 0, count);
+    run.host().plain = true;
+    run.set("NoServerEmojis_shownEmojis", typed("onlyUnicode")).await?;
+    let logs = run.host().logs.clone();
+    run.check("NoServerEmojis unsupported client", logs.iter().any(|line| line.contains("unavailable")), &logs);
+    run.host().plain = false;
+
+    run.only(&["FavoriteEmojiFirst"]).await?;
+    run.set("FavoriteEmojiFirst_aliases", typed(":PARTY:=<:party:42>\nparrot=🦜\np=invalid\nparty=duplicate")).await?;
+    let rows: Vec<_> = run.host().completion_rows.values().flatten().cloned().collect();
+    let native = vec!["🌟".into(), "<:party:42>".into(), "<:other:43>".into()];
+    let picks = autocomplete::plan("par", &rows, &native, &[vec![42]], 20);
+    run.check("FavoriteEmojiFirst shared ordering", picks == [autocomplete::Pick::Native(1), autocomplete::Pick::Alias(1), autocomplete::Pick::Native(0)], &picks);
+    let picks = autocomplete::plan("party", &rows, &native, &[vec![]], 20);
+    run.check("FavoriteEmojiFirst cannot bypass Unicode filter", picks == [autocomplete::Pick::Native(0)], &picks);
+    run.set("FavoriteEmojiFirst_aliases", typed("")).await?;
+    let count = run.host().completion_rows.len();
+    run.check("FavoriteEmojiFirst clear releases rows", count == 0, count);
+
+    Ok(())
 }

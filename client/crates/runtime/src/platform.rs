@@ -1100,6 +1100,7 @@ pub struct Completion {
 /// A wasm plugin's rows in the message box's `:` autocomplete.
 #[derive(Clone, Debug)]
 pub struct WasmCompletions {
+   pub filter: Option<(Option<u64>, Vec<u64>)>,
    pub id:     u64,
    pub plugin: String,
    pub rows:   Vec<Completion>,

@@ -32,6 +32,10 @@ pub async fn event(payload: &Payload) {
         log::write(Level::Info, &name);
     }
     match name.as_str() {
+        #[cfg(plugin = "NoServerEmojis")]
+        "GUILD_EMOJIS_UPDATE" => {
+            if id(&payload.json(), "guild_id") == ui::current_place().guild { crate::emoji::refresh(true).await; }
+        },
         #[cfg(hears = "CHANNEL_UPDATE")]
         "CHANNEL_UPDATE" => {
             let json = payload.json();
@@ -809,6 +813,8 @@ fn due(feature: F, every: u64) -> bool {
 }
 
 async fn tick() {
+    #[cfg(plugin = "NoServerEmojis")]
+    crate::emoji::refresh(false).await;
     #[cfg(any(plugin = "MusicRichPresence", plugin = "RichPresence"))]
     {
         crate::apps::beat().await;

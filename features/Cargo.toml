@@ -10,4 +10,4 @@ crate-type = ["cdylib"]
 
 [dependencies]
 command-core = { path = "../core" }
-sunbird-sdk  = { git = "https://github.com/sunbird-tools/sunbird", rev = "6d4f465" }
+sunbird-sdk  = { path = "../client/crates/sdk" }

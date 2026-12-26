@@ -1,5 +1,5 @@
 #!/bin/bash
-# client.sh check|test|build: the changed Sunbird in client/. Needs Zig 0.17.1: set ZIG_EXE to its zig.exe.
+# client.sh check|check-desktop|test|build: the changed Sunbird in client/. Needs Zig 0.17.1: set ZIG_EXE to its zig.exe.
 # `build` puts phoenix.dll and its source into dist/. LEGALCORD_VERSION is the version it says it is.
 source "$(dirname "$0")/env.sh"
 [ -f "$ZIG_EXE" ] || { echo "Set ZIG_EXE to zig.exe from Zig 0.17.1 (docs/BUILDING.md)"; exit 1; }
@@ -11,6 +11,7 @@ cd "$ROOT/client" || exit 1
 J="-j ${J:-3}"
 case $1 in
   check) cargo check --release $J ;;
+  check-desktop) cargo check --release $J -p phoenix-runtime-desktop --lib ;;
   test) cargo rustc --lib --profile test $J -p phoenix-runtime-desktop -- $LINK &&
         "$(ls -t "$CARGO_TARGET_DIR"/debug/deps/phoenix_runtime_desktop-*.exe | head -1)" ;;
   build) cargo rustc --release $J -p phoenix-loader --lib -- $LINK &&

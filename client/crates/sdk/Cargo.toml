@@ -1,4 +1,5 @@
 [package]
+workspace = "../.."
 name              = "sunbird-sdk"
 description       = "Everything a Sunbird wasm plugin depends on"
 edition.workspace = true

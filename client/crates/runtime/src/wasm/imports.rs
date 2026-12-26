@@ -3934,6 +3934,10 @@ impl ui::Host for Guest {
       self.add_media_action(tag, row)
    }
 
+   fn filter_emoji_completions(&mut self, channel: Option<u64>, custom_ids: Vec<u64>) -> Result<Resource<crate::wasm::completions::Completions>, ui::UiError> {
+      self.filter_emoji_completions(channel, custom_ids)
+   }
+
    fn add_completions(
       &mut self,
       rows: Vec<ui::Completion>,

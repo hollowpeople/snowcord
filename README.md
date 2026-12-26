@@ -1,7 +1,7 @@
 # Legalcord for Discord Phoenix
 
 Illegalcord's plugins for Discord Phoenix, Discord's native Rust client, and with them Equicord's
-and Vencord's. 204 plugins, each with its own card, switch and settings, the settings tabs
+and Vencord's. 205 plugins, each with its own card, switch and settings, the settings tabs
 Illegalcord has, and a window that installs it all.
 
 Illegalcord carries 456 plugins, and not all can exist on Phoenix. [PLUGINS.md](PLUGINS.md) says

@@ -15,6 +15,7 @@ mod calls;
 mod catalog;
 mod extra;
 mod devices;
+mod emoji;
 mod live;
 mod looks;
 mod marks;
@@ -269,8 +270,7 @@ fn rewire() {
     #[cfg(plugin = "FavoriteEmojiFirst")]
     {
         let all = state::text(F::FavoriteEmojiFirst, "aliases");
-        let rows: Vec<Completion> = all.lines().filter_map(|line| line.split_once('=')).filter(|(name, insert)| !name.trim().is_empty() && !insert.trim().is_empty()).take(500)
-            .map(|(name, insert)| Completion { name: name.trim().to_owned(), insert: insert.trim().to_owned() }).collect();
+        let rows: Vec<Completion> = command_core::autocomplete::aliases(&all).into_iter().map(|(name, insert)| Completion { name, insert }).collect();
         if !rows.is_empty() {
             held(&mut hooks, "names", ui::add_completions(&rows));
         }
@@ -300,6 +300,8 @@ fn commands(hooks: &mut Vec<Box<dyn Any>>) {
 /// Everything a feature needs beyond its hooks once it is on.
 async fn wake() {
     rewire();
+    #[cfg(plugin = "NoServerEmojis")]
+    emoji::refresh(true).await;
     #[cfg(any(plugin = "StreamProofEnhanched", plugin = "Title", plugin = "RamOptimizer", plugin = "KeyboardSounds", plugin = "Snowfall", plugin = "CursorBuddy", plugin = "ClientIcon"))]
     {
         extra::hold();
@@ -393,6 +395,8 @@ async fn changed(key: String) {
         F::FakeMuteAndDeafen => said(calls::tell().await),
         #[cfg(plugin = "FavoriteEmojiFirst")]
         F::FavoriteEmojiFirst => rewire(),
+        #[cfg(plugin = "NoServerEmojis")]
+        F::NoServerEmojis => emoji::refresh(true).await,
         #[cfg(plugin = "ChannelTabs")]
         F::ChannelTabs => looks::tabs().await,
         #[cfg(plugin = "CustomFolderIcons")]

@@ -15,3 +15,5 @@ pub mod sekai;
 pub mod template;
 pub mod text;
 pub mod wording;
+
+pub mod autocomplete;

@@ -43,6 +43,7 @@ const STRING: usize = 3 * size_of::<u64>();
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Autocomplete {
    pub build:      usize,
+   pub drop_item:  usize,
    pub state_size: usize,
    pub none:       u32,
    pub trigger:    usize,
@@ -178,9 +179,10 @@ pub fn autocomplete(ix: &Index<'_>) -> Found<Autocomplete> {
       (query, STRING),
       (items, STRING),
    ])?;
-   let (label, insert, absent) = labelled_drop(ix, &steps, build, item_size)?;
+   let (label, insert, absent, drop_item) = labelled_drop(ix, &steps, build, item_size)?;
    Ok(Autocomplete {
       build,
+      drop_item,
       state_size,
       none: u32::try_from(none).map_err(|e| e.to_string())?,
       trigger,
@@ -302,7 +304,7 @@ fn labelled_drop(
    steps: &[crate::index::Step],
    build: usize,
    size: usize,
-) -> Found<(usize, usize, Vec<usize>)> {
+) -> Found<(usize, usize, Vec<usize>, usize)> {
    let rewrites = |at| rewrites_mention(ix, steps, at);
    let mut drops = item_drops(ix, build, size);
    let picks = drops
@@ -320,7 +322,8 @@ fn labelled_drop(
    let [(at, label, insert)] = picks[..] else {
       return Err(format!("autocomplete item drops: {drops:x?}"));
    };
-   Ok((label, insert, drops.swap_remove(at).absent))
+   let drop = drops.swap_remove(at);
+   Ok((label, insert, drop.absent, drop.func))
 }
 
 /// How deep [`item_drops`] looks below the builder for the item's drop glue.
@@ -341,6 +344,7 @@ const DROP_DEPTH: usize = 4;
 /// -1; je next; string(item + at)`.
 #[derive(Debug, PartialEq, Eq)]
 struct ItemDrop {
+   func: usize,
    /// The two plain `String`s, label and insert in some order.
    strings: [usize; 2],
    /// Words set to `u64::MAX` for an absent field.
@@ -363,7 +367,7 @@ fn item_drops(ix: &Index<'_>, build: usize, size: usize) -> Vec<ItemDrop> {
       }
       frontier = next;
    }
-   found.dedup();
+   found.dedup_by(|a, b| a.strings == b.strings && a.absent == b.absent);
    found
 }
 
@@ -459,7 +463,7 @@ fn drop_glue(ix: &Index<'_>, func: usize, size: usize) -> Option<ItemDrop> {
       return None;
    }
    absent.sort_unstable();
-   Some(ItemDrop { strings, absent })
+   Some(ItemDrop { func: func.start, strings, absent })
 }
 
 /// Whether `func` calls, jumps or branches to `target`.

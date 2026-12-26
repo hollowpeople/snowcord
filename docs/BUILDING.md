@@ -40,6 +40,8 @@ dist/sunbird/*.wasm    58 of Sunbird's own plugins, set to start off
 | `ONLY=apps bash scripts/test-plugins.sh` | The newest plugins' tests, against a made-up Discord |
 | `bash scripts/test-plugins.sh` | Every plugin's tests. Run it before you push |
 | `bash scripts/installer.sh check`, `test` or `build` | The installer. `build` makes `dist/Legalcord Installer.exe` |
+| `bash scripts/client.sh check-desktop` | Checks the desktop runtime package without building the APK patcher |
+| `bash scripts/test-autocomplete.sh` | Isolated native autocomplete ownership/registration tests and core tests |
 | `bash scripts/client.sh check`, `test` or `build` | The client. `build` replaces `dist/phoenix.dll` and `dist/source.tar.gz` |
 
 For the client, say where Zig is first, and give the build a version:

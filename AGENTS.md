@@ -120,8 +120,8 @@ Read next: [docs/PORTING.md](docs/PORTING.md) for a worked example and the table
 
 ## Where it stands
 
-204 standalone plugins in the source tree, plus the 68 slash commands in MoreCommands.
-PLUGINS.md tracks 132 unported plugins across all upstream targets. See docs/COMPARISON.md for
+205 standalone plugins in the source tree, plus the 68 slash commands in MoreCommands.
+PLUGINS.md tracks 131 unported plugins across all upstream targets. See docs/COMPARISON.md for
 the desktop archive inventory and the settings that need review.
 
 Good next steps:

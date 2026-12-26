@@ -1,6 +1,6 @@
 [workspace]
 members  = ["core", "features", "injector", "pack", "plugin"]
-exclude  = ["harness"]
+exclude  = ["harness", "client/crates/sdk", "client/crates/sdk-macros"]
 resolver = "3"
 
 [profile.release]

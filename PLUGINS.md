@@ -4,11 +4,11 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 
 | Status | Plugins | Meaning |
 | --- | --- | --- |
-| Plugin | 204 | Rebuilt here, as a plugin of its own |
+| Plugin | 205 | Rebuilt here, as a plugin of its own |
 | Commands | 9 | Rebuilt here, as slash commands in the plugin MoreCommands |
 | Sunbird | 70 | One of Sunbird's own plugins does this already |
 | Partly | 35 | Something here or in Sunbird does part of it |
-| Not ported | 132 | Phoenix or Sunbird gives a plugin no way to do it that I found |
+| Not ported | 131 | Phoenix or Sunbird gives a plugin no way to do it that I found |
 | Declined | 6 | Left out on purpose |
 
 ## Plugin
@@ -71,7 +71,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | ExpressionManager | Clone Emoji To in the message menu adds an emoji to one of your servers |
 | FakeMuteAndDeafen | Shows you as muted or deafened in calls while you still talk and hear. Starts with the next call or mute |
 | FastDeleteChannels | Puts Delete Channel right in the channel's menu |
-| FavoriteEmojiFirst | Adds names of your own to the list that : opens |
+| FavoriteEmojiFirst | Exact emoji aliases come before prefix aliases and native matches. Native favorite-store sorting and alias menus are unavailable |
 | FileUpload | Uploads a message's files to a file host and copies the links, from its menu. Anyone with a link can open the file |
 | FindReply | Go to First Reply in the message menu jumps to the first answer to a message |
 | FixFileExtensions | Renames uploads to an ending Discord can show |
@@ -124,6 +124,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | MutualScanner | Finds members of your servers who share a friend with you, in a settings tab of its own. Scanning can put your account at risk |
 | NormalizeMessageLinks | Sends Canary and PTB message links as normal ones |
 | NoRPC | Keeps every game and app off your status. Your custom status and Spotify stay |
+| NoServerEmojis | Filters recognized custom-emoji markup in autocomplete. Requires the updated Legalcord client; unrecognized native insert formats stay unchanged |
 | OnePingPerDM | Only the first unread message of a DM makes a sound |
 | OpenInApp | Opens Spotify, Steam, Tidal and Epic links in their apps, from a message's menu. Needs Legalcord |
 | OpenInMpv | Plays a message's video in mpv, from its menu. Needs mpv and Legalcord |
@@ -435,7 +436,6 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | NoOnboardingDelay | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
 | NoPushToTalk | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
 | NoRoleHeaders | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| NoServerEmojis | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
 | NoSystemBadge | It fixes or extends the web or Electron client, which Phoenix isn't |
 | NoTypingAnimation | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
 | NoUnblockToJump | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
