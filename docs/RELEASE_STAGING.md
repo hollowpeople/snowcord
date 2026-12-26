@@ -1,6 +1,8 @@
 # Snow Phoenix release staging
 
-Publishing is on hold. No GitHub repository or release has been created or updated. The new GitHub destination has not been confirmed.
+The public repository is [heavenlysnow/snow-phoenix](https://github.com/heavenlysnow/snow-phoenix). Preview downloads are listed under [Releases](https://github.com/heavenlysnow/snow-phoenix/releases).
+
+The first preview assets were built from commit `e907aafa5d6ff2c87efd790f9bcb4d25c51e83cc`, before publication was authorized. Their staging manifest and embedded UI may still describe a local preview or publication hold; this records the build-time state. Publication does not imply live Discord validation or full plugin parity.
 
 The local preview uses the new Snow Phoenix client and installer branding. Source, plugins, upstream licenses and credits are retained; internal settings and installation paths stay compatible. See [BRANDING.md](BRANDING.md).
 

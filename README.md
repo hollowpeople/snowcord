@@ -28,7 +28,7 @@ With an AI, open this folder and say: *"Read AGENTS.md, then port the next plugi
 
 ## Use
 
-Install Sunbird and start Discord with it once. Open `Snow.Phoenix.Installer.exe` from the local staged preview. GitHub publishing is on hold; see [release staging](docs/RELEASE_STAGING.md):
+Install Sunbird and start Discord with it once. Download `Snow.Phoenix.Installer.exe` from the [Snow Phoenix preview releases](https://github.com/heavenlysnow/snow-phoenix/releases). This preview has passed local build and mock tests; live Discord installation and native UI validation remain pending. See [release staging](docs/RELEASE_STAGING.md):
 
 | Button             | What it does                                                         |
 | ------------------ | -------------------------------------------------------------------- |
