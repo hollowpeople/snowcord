@@ -1,7 +1,7 @@
 /// Every plugin started by itself: no warnings, and something to do.
 async fn each(run: &mut Run) -> Result<()> {
     let names = run.names.clone();
-    run.check("203 plugins", names.len() == 203, names.len());
+    run.check("204 plugins", names.len() == 204, names.len());
     for name in names {
         run.only(&[&name]).await?;
         let hooks = run.host().live.len();
@@ -1395,6 +1395,73 @@ fn yes(on: bool) -> Val {
 
 /// What works with other apps and services.
 async fn apps(run: &mut Run) -> Result<()> {
+    run.only(&["BetterSessions"]).await?;
+    run.command("sessions", &[]).await?;
+    let page = run.page();
+    let readonly = run.host().writes.is_empty();
+    run.check("BetterSessions", page.contains("Windows · Discord Client") && page.contains("2027-01-15T08:00:00+00:00") && !page.contains("mock-device-one") && readonly, &page);
+    let requests = run.host().fetched.len();
+    run.click("Rename").await?;
+    run.submit("Desk PC").await?;
+    let page = run.page();
+    let local = run.host().fetched.len() == requests && run.host().writes.is_empty();
+    run.check("BetterSessions local rename", page.contains("Desk PC*") && local, &page);
+    run.only(&["BetterSessions"]).await?;
+    run.command("sessions", &[]).await?;
+    let page = run.page();
+    run.check("BetterSessions saved names", page.contains("Desk PC*"), &page);
+    run.click("Rename").await?;
+    run.submit("").await?;
+    let page = run.page();
+    run.check("BetterSessions reset name", !page.contains("Desk PC*") && page.contains("Windows · Discord Client"), &page);
+    run.host().device_failure = true;
+    let error = run.command("sessions", &[]).await?;
+    run.check("BetterSessions access refusal", error.contains("doesn't allow"), &error);
+    run.host().device_failure = false;
+
+    run.only(&["FlattenCopyServerInfo"]).await?;
+    let base = run.index("FlattenCopyServerInfo");
+    let tags = run.host().rows.values().filter(|(tag, _)| tag % 1000 == base).map(|(tag, _)| *tag).collect::<Vec<_>>();
+    run.check("FlattenCopyServerInfo separate rows", tags.len() == 5 && tags.iter().all(|tag| *tag >= 1000 && tag % 1000 == base), &tags);
+    run.call("menu-handler", "on-menu-action", &[Val::U32(base + 2000), some(None), Val::Enum("guild".into()), Val::U64(GUILD + 200)], false).await?;
+    let copied = run.host().copied.clone();
+    run.check("FlattenCopyServerInfo animated icon", copied == [format!("https://cdn.discordapp.com/icons/{}/a_icon.gif?size=1024", GUILD + 200)], &copied);
+    run.call("menu-handler", "on-menu-action", &[Val::U32(base + 5000), some(None), Val::Enum("guild".into()), Val::U64(GUILD + 200)], false).await?;
+    let absent = run.shown("The server has none") && run.host().copied == copied;
+    run.check("FlattenCopyServerInfo missing data", absent, ());
+
+    run.only(&["InRole"]).await?;
+    run.command("inrole", &[("role", variant("text", Some(text("<@&9001>"))))]).await?;
+    let page = run.page();
+    run.check("InRole command", page.contains("1 loaded members") && page.contains("Ann"), &page);
+    run.command("inrole", &[("role", variant("text", Some(text(GUILD.to_string()))))]).await?;
+    let page = run.page();
+    run.check("InRole everyone and duplicate IDs", page.contains("3 loaded members") && page.contains("Ann") && page.contains("Bob") , &page);
+    run.command("inrole", &[("role", variant("text", Some(text("9003"))))]).await?;
+    let page = run.page();
+    run.check("InRole empty role", page.contains("No members found"), &page);
+    for (role, expected) in [("not a role", "Give a role ID"), ("9999", "isn't in this server")] {
+        let error = run.command("inrole", &[("role", variant("text", Some(text(role))))]).await?;
+        run.check("InRole invalid role", error.contains(expected), error);
+    }
+    run.host().channel = DM;
+    let error = run.command("inrole", &[("role", variant("text", Some(text("9001"))))]).await?;
+    run.check("InRole outside servers", error.contains("Open a server"), error);
+    run.host().channel = CHANNEL;
+
+    run.only(&["ServerInfo"]).await?;
+    run.set("ServerInfo_sorting", typed("displayname")).await?;
+    run.menu("ServerInfo", "guild", None, GUILD).await?;
+    let page = run.page();
+    run.check("ServerInfo cached relationships", page.contains("Friends · 2 loaded") && page.contains("Blocked Users · 1 loaded") && page.contains("Ignored Users · 0 loaded") && page.find("Ann") < page.find("Bob"), &page);
+    run.set("ServerInfo_sorting", typed("username")).await?;
+    run.menu("ServerInfo", "guild", None, GUILD).await?;
+    let page = run.page();
+    let friends = page.split("Friends · 2 loaded").nth(1).unwrap_or("");
+    run.check("ServerInfo username sorting", friends.find("Bob") < friends.find("Ann"), &page);
+    run.menu("ServerInfo", "guild", None, GUILD + 200).await?;
+    let page = run.page();
+    run.check("ServerInfo unavailable counts", page.contains("Unknown members, Unknown online") && page.contains("Owner: Unknown"), &page);
     run.only(&["PinIcon"]).await?;
     let pinned = message(940, ANN, "a pin", json!({"pinned": false}));
     run.emit("MESSAGE_UPDATE", json!({"id": "940", "channel_id": CHANNEL.to_string(), "pinned": true})).await?;

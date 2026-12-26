@@ -219,9 +219,9 @@ features! {
             number("hours", "Hours until it ends, 0 for never", 0.0), number("uses", "Uses, 0 for no limit", 0.0), switch("temporary", "Members leave when they go offline", false)]
         FolderNotificationSettings "/folder-mute mutes or unmutes a folder's servers" []
         DuplicateCategory "Copies a category with its channels and permissions" []
-        ServerInfo "Shows a server's owner, members, boosts, dates and pictures, from its menu" []
+        ServerInfo "Server details and locally loaded friends, blocked and ignored users. Native mutual-user tabs and profile popouts are unavailable" [pick("sorting", "Sort people by", &[("displayname", "Display Name"), ("username", "Username"), ("none", "Do not sort")])]
         BoostCounts "Lists who boosts a server and how often" []
-        InRole "Lists the members who have a role, from the server's menu" []
+        InRole "/inrole or the server menu lists up to 300 locally loaded members of a role" []
         GuildPickerDumper "Saves all of a server's emojis and stickers to a folder" []
         PauseInvitesForever "Pauses a server's invites until you resume them" []
     }
@@ -323,7 +323,7 @@ features! {
             text("language", "Language, like en. Empty finds out by itself", "")]
     }
     "Small tools" {
-        FlattenCopyServerInfo "Copies a server's name, icon, banner, owner or member count from its menu" []
+        FlattenCopyServerInfo "Separate server-menu actions copy its name, icon, banner, owner ID and member count" []
         VoiceButtons "Message, server mute or server deafen a person from their menu" []
         NoRPC "Keeps every game and app off your status. Your custom status and Spotify stay" []
         GpuBinder "Has Windows run Discord on the graphics card you choose, from the next start. Needs Legalcord" [pick("card", "Graphics card", &[("default", "Let Windows decide"), ("high", "The fast one"), ("saving", "The power-saving one")])]
@@ -334,7 +334,7 @@ features! {
         BetterGifAltText "Shows GIF tags or filenames below messages. Does not replace native alt text" []
         CustomUserColors "Set a color from a person's menu. Shows a dot beside their name in chat and in the DM list" [switch("colorInServers", "Show custom colors in servers", true), switch("dmList", "Show custom colors in the DM list", true)]
         DiscordCleaner "/clean-logs deletes Discord's log files older than a day. Needs Legalcord" [switch("start", "Also each time Discord starts", false)]
-        ClickableRoles "Pick a role from a person's menu in the current server to see up to 20 locally loaded members" []
+        ClickableRoles "Pick a role from a person's menu to see up to 20 locally loaded members, with counts and copy actions. Native role clicks are unavailable" []
         ValidReply "Check and open the original message from a reply's menu. No hover preview" []
         ShowSongName "Shows loaded Spotify titles beside member names. Discord's native activity text stays unchanged" []
         DontRoundMyTimestamps "Shows relative timestamps rounded down below messages. Does not change Discord's own text" []
@@ -347,6 +347,7 @@ features! {
         BetterSearch "/better-search uses extra search filters in the current channel. Native search autocomplete stays unchanged" []
         MoreUserTags "Webhook and moderation labels in message headers and member lists. Native APP tags and profile badges stay unchanged" [switch("dontShowForBots", "Hide extra tags on bots, including webhook bots", false), switch("showWebhookTagFully", "Show webhook tags on followed announcements", false), lines("tagSettings", "Tag settings as JSON: keys WEBHOOK, OWNER, ADMINISTRATOR, MODERATOR_STAFF, MODERATOR, VOICE_MODERATOR, CHAT_MODERATOR; fields text, showInChat, showInNotChat", "{}")]
         DirectFileDownload "Save one Discord CDN attachment from its message menu. Native download buttons stay unchanged" []
+        BetterSessions "/sessions lists your devices and saves local names. Native device icons and background checks are unavailable; use session-notifier for alerts" []
     }
 }
 

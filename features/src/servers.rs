@@ -77,3 +77,36 @@ pub async fn overrides(channel: u64) -> Done {
     pages::open("Advanced Permission Overrides", rows);
     Ok(())
 }
+
+/// Relationship lists use only members already cached in this guild.
+#[cfg(plugin = "ServerInfo")]
+pub async fn people(guild: u64) -> Result<Vec<Item>, String> {
+    use std::collections::{HashSet, HashMap};
+    let query = format!("SELECT substr(k, 22) AS member_id FROM members WHERE k LIKE '{guild:020}:%' LIMIT 10000");
+    let members: HashSet<u64> = net::column(&query, &[]).await?.iter().filter_map(|id| id.parse().ok()).collect();
+    let relations = net::column("SELECT CAST(v AS TEXT) AS relationship FROM relationships", &[]).await?;
+    let mut groups: HashMap<u64, Vec<(u64, String, String)>> = HashMap::new();
+    let mut seen = HashSet::new();
+    for value in relations {
+        let Some(value) = Value::parse(&value) else { continue };
+        let Some(user) = id(&value, "id").or_else(|| value.get("user").and_then(|user| id(&user, "id"))) else { continue };
+        let kind = id(&value, "type").unwrap_or(0);
+        if !matches!(kind, 1 | 2 | 5) || !members.contains(&user) || !seen.insert((kind, user)) { continue }
+        let query = format!("SELECT CAST(v AS TEXT) FROM users WHERE k IN ('{user:020}', '{user}')");
+        let person = net::column(&query, &[]).await.ok().and_then(|rows| Value::parse(rows.first()?));
+        let username = person.as_ref().and_then(|person| word(person, "username")).unwrap_or_else(|| user.to_string());
+        let display = person.as_ref().and_then(|person| crate::state::shown(person)).unwrap_or_else(|| username.clone());
+        groups.entry(kind).or_default().push((user, username, display));
+    }
+    let sort = crate::state::text(crate::catalog::F::ServerInfo, "sorting");
+    let mut items = vec![Item::Line("Friends, blocked and ignored users below are among locally loaded members only. Mutual-user tabs and profile popouts are unavailable.".into())];
+    for (kind, label) in [(1, "Friends"), (2, "Blocked Users"), (5, "Ignored Users")] {
+        let mut users = groups.remove(&kind).unwrap_or_default();
+        if sort != "none" { users.sort_by_key(|(_, username, display)| if sort == "username" { username.to_lowercase() } else { display.to_lowercase() }); }
+        items.push(Item::Heading(format!("{label} · {} loaded", users.len())));
+        for (user, _, display) in users.into_iter().take(300) {
+            items.push(Item::Row(display, vec![("Copy ID", Act::Copy(user.to_string()))]));
+        }
+    }
+    Ok(items)
+}

@@ -153,7 +153,9 @@ impl Plugin for Port {
         menus::menu_shows(state::ONLY, target, id)
     }
 
-    async fn menu_action(_tag: u32, child: Option<u32>, target: MenuTarget, id: u64) {
+    async fn menu_action(tag: u32, child: Option<u32>, target: MenuTarget, id: u64) {
+        #[cfg(plugin = "FlattenCopyServerInfo")]
+        let child = if tag >= 1000 { Some(tag / 1000 - 1) } else { child };
         said(menus::menu(state::ONLY, child, target, id).await);
     }
 

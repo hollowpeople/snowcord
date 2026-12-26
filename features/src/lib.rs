@@ -14,6 +14,7 @@ mod apps;
 mod calls;
 mod catalog;
 mod extra;
+mod devices;
 mod live;
 mod looks;
 mod marks;
@@ -237,6 +238,16 @@ fn rewire() {
     }
     for (target, rows) in [(MenuTarget::User, needs::USER), (MenuTarget::Channel, needs::CHANNEL), (MenuTarget::Guild, needs::GUILD)] {
         for row in rows.iter().filter(|row| on(row.feature)) {
+            #[cfg(plugin = "FlattenCopyServerInfo")]
+            if on(F::FlattenCopyServerInfo) {
+                for (i, label) in row.children.iter().enumerate() {
+                    let mut flat = action(row);
+                    flat.row.label = format!("Copy {label}");
+                    flat.children.clear();
+                    held(&mut hooks, label, ui::add_menu_action(row.feature as u32 + 1000 * (i as u32 + 1), target, &flat));
+                }
+                continue;
+            }
             held(&mut hooks, row.label, ui::add_menu_action(row.feature as u32, target, &action(row)));
         }
     }
@@ -505,6 +516,10 @@ async fn command(tag: u32, invocation: &Invocation, place: Place) -> Result<Opti
         _ => String::new(),
     };
     match tag {
+        #[cfg(plugin = "BetterSessions")]
+        28 => devices::show().await?,
+        #[cfg(plugin = "InRole")]
+        29 => menus::in_role(place.guild.ok_or("Open a server first")?, &text("role")).await?,
         #[cfg(plugin = "MessageLinkEmbeds")]
         27 => { marks::clear_linked(); return Ok(Some("Linked message previews cleared".to_owned())) }
         #[cfg(plugin = "BetterSearch")]

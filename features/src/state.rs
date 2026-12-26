@@ -119,6 +119,8 @@ pub struct State {
     pub started: bool,
     pub ticking: u64,
     pub page: Option<Page>,
+    pub devices: Vec<crate::devices::Device>,
+    pub device_user: u64,
     /// The settings tab's page, and what it was left on.
     pub tab: Option<Page>,
     pub view: HashMap<&'static str, String>,

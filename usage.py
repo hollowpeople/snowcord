@@ -25,7 +25,7 @@ use = {name: [] for name in FEATURES}
 for part, where in (("MESSAGE", "a message"), ("USER", "a person"), ("CHANNEL", "a channel"), ("GUILD", "a server's icon")):
     for line in block(part).splitlines():
         row = re.match(r'\s*(?:row|danger|with_rows)\(F::(\w+), "([^"]+)"', line)
-        if row:
+        if row and row.group(1) != "FlattenCopyServerInfo":
             inside = re.search(r"&\[(.*?)\]", line)
             inside = ", ".join(re.findall(r'"([^"]+)"', inside.group(1))) if inside else ""
             use[row.group(1)].append(f"Right-click {where} and pick “{row.group(2)}”" + (f": {inside}." if inside else "."))
@@ -34,6 +34,9 @@ for name, command, about in re.findall(r'\(F::(\w+), \d+, "([^"]+)", "([^"]+)"',
     use[name].append(f"Type /{command} in the message box: {about[0].lower() + about[1:]}.")
 
 SPECIAL = {
+    "BetterSessions": "Use /sessions for your device list, reported activity timestamps and local names. Rename opens a name box; submit an empty name to reset it. Names are stored separately per account. Discord's own Devices page and background checks stay unchanged; session-notifier provides alerts.",
+    "FlattenCopyServerInfo": "Right-click a server for separate Copy Name, Copy Icon Link, Copy Banner Link, Copy Owner’s ID and Copy Member Count actions. Animated icons and banners keep their GIF format.",
+    "ServerInfo": "The server menu shows metadata and locally loaded friends, blocked and ignored users. Choose display-name, username or original ordering. Unloaded people can be missing. Native mutual-user tabs and profile popouts are unavailable.",
     "WhoReacted": "The reactionLimit and reactorLimit options keep large lists hidden. Lists regular and super reactions separately, up to 100 users per type. Inline avatars, avatar profile controls and read-only channel filtering are unavailable.",
     "ReactionTimestamps": "Records confirmed reaction events while enabled, up to 2,000 entries. Removing reactions clears their timestamps. The message menu shows full dates and times; native popout labels are unavailable.",
     "ReplyTimestamp": "Only loaded replied-to messages with a valid timestamp get a label. Deleted replies, unavailable previews and forwarded messages stay unlabelled. The label appears below the reply.",

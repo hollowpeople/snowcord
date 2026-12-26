@@ -77,6 +77,11 @@ pub fn clock(ms: u64, offset: i64) -> String {
     format!("{:02}:{:02}", seconds / 3600, seconds / 60 % 60)
 }
 
+/// Discord uses an a_ hash prefix for animated guild images.
+pub fn guild_image(part: &str, guild: u64, hash: &str) -> String {
+    format!("https://cdn.discordapp.com/{part}/{guild}/{hash}.{}?size=1024", if hash.starts_with("a_") { "gif" } else { "png" })
+}
+
 /// Absolute local date and time, including seconds and UTC offset.
 pub fn timestamp(ms: u64, offset: i64) -> String {
     let seconds = i128::from(ms / 1000) + i128::from(offset);
@@ -628,6 +633,12 @@ mod tests {
     #[test]
     fn rejects_impostor_invites() {
         assert_eq!(invites("https://evildiscord.gg/abcd https://evil.test/discord.gg/abcd discord.gg/good"), ["good"]);
+    }
+
+    #[test]
+    fn guild_image_animation() {
+        assert_eq!(guild_image("icons", 12, "a_test"), "https://cdn.discordapp.com/icons/12/a_test.gif?size=1024");
+        assert_eq!(guild_image("banners", 12, "test"), "https://cdn.discordapp.com/banners/12/test.png?size=1024");
     }
 
     #[test]

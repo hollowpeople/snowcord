@@ -118,7 +118,6 @@ PARTLY = {
     "NotificationTitle": "`ToastNotifications`: its own popups, not Discord's",
     "PingNotifications": "`ToastNotifications` and `MessageNotifier`",
     "MessageLinkTooltip": "`MessageLinkEmbeds`: under the message, not on hover",
-    "BetterSessions": "Sunbird's `session-notifier`: tells of new ones, no names",
     "Translate+": "Sunbird's `translate`: real languages only",
     "MiddleClickTweaks": "Sunbird's `middle-click-autoscroll`",
     "ViewRaw": "",

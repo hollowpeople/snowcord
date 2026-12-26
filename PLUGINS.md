@@ -4,10 +4,10 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 
 | Status | Plugins | Meaning |
 | --- | --- | --- |
-| Plugin | 203 | Rebuilt here, as a plugin of its own |
+| Plugin | 204 | Rebuilt here, as a plugin of its own |
 | Commands | 9 | Rebuilt here, as slash commands in the plugin MoreCommands |
 | Sunbird | 70 | One of Sunbird's own plugins does this already |
-| Partly | 36 | Something here or in Sunbird does part of it |
+| Partly | 35 | Something here or in Sunbird does part of it |
 | Not ported | 132 | Phoenix or Sunbird gives a plugin no way to do it that I found |
 | Declined | 6 | Left out on purpose |
 
@@ -30,6 +30,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | BetterPollDetails | Shows loaded poll counts and percentages below messages. Does not change voting controls |
 | BetterRoleContext | Copy role IDs and colors or view icons from server and person menus. No role editing |
 | BetterSearch | /better-search uses extra search filters in the current channel. Native search autocomplete stays unchanged |
+| BetterSessions | /sessions lists your devices and saves local names. Native device icons and background checks are unavailable; use session-notifier for alerts |
 | BetterTimeMention | @time 24m, @time -2 hours, @time 3pm and @time UTC 02:45 become timestamps |
 | BoostCounts | Lists who boosts a server and how often |
 | BypassPinPrompt | Pins and unpins messages without asking you first |
@@ -39,7 +40,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | ChannelTabs | Buttons above the chat for channels you pin from their menu |
 | ClanSwitcher | Goes through the server tags you list, a new one every so often |
 | CleanChannelName | Open a server menu to browse channels without decorative symbols. Also cleans sidebar labels on supported Legalcord builds |
-| ClickableRoles | Pick a role from a person's menu in the current server to see up to 20 locally loaded members |
+| ClickableRoles | Pick a role from a person's menu to see up to 20 locally loaded members, with counts and copy actions. Native role clicks are unavailable |
 | ClientIcon | Gives Discord's window your own icon. Needs Legalcord |
 | ClientSideBlock | Hide Messages in a person's menu removes what they write from your view |
 | ClientTheme | Colors all of Discord from one color |
@@ -75,7 +76,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | FindReply | Go to First Reply in the message menu jumps to the first answer to a message |
 | FixFileExtensions | Renames uploads to an ending Discord can show |
 | FixImagesQuality | Open full-resolution Discord attachments from the message menu. Inline image quality stays unchanged |
-| FlattenCopyServerInfo | Copies a server's name, icon, banner, owner or member count from its menu |
+| FlattenCopyServerInfo | Separate server-menu actions copy its name, icon, banner, owner ID and member count |
 | FolderNotificationSettings | /folder-mute mutes or unmutes a folder's servers |
 | FollowVoiceUser | Opens the call someone you follow joins, so you can join it too |
 | FontLoader | Uses fonts installed on your computer |
@@ -98,7 +99,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | ImageLink | Shows image-only message links below the message, even when Discord hides them |
 | ImplicitRelationships | /implicit-friends lists people Discord counts as close to you |
 | Ingtoninator | Ends a random word of your message in ington |
-| InRole | Lists the members who have a role, from the server's menu |
+| InRole | /inrole or the server menu lists up to 300 locally loaded members of a role |
 | InstantScreenshare | Shares your first screen as soon as you join a voice channel |
 | InviteDefaults | Sets your own limits for new invites, when you leave Discord's as they are |
 | IrcColors | Puts a dot in each person's own color beside their name |
@@ -159,7 +160,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | SekaiStickers | /sekai finds sticker templates by character and copies image links. No caption editor |
 | SendTrail | /trail lists what you sent since Discord started, to delete the ones you tick |
 | ServerCloner | Copy Server in a server's menu makes a new server with the same roles and channels |
-| ServerInfo | Shows a server's owner, members, boosts, dates and pictures, from its menu |
+| ServerInfo | Server details and locally loaded friends, blocked and ignored users. Native mutual-user tabs and profile popouts are unavailable |
 | ServerSearch | Ctrl+Shift+S or /servers finds a server by name |
 | ShowBadgesInChat | Names Discord profile and Nitro badges in message headers. Donor/contributor badges and icon layouts are unavailable |
 | ShowConnections | Lists a person's linked accounts, with links to open them |
@@ -313,7 +314,6 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | Plugin | Notes |
 | --- | --- |
 | BetterForwards | Sunbird's `send-and-forget` stays in the current channel after forwarding to one destination. Other forwarding controls are unavailable |
-| BetterSessions | Sunbird's `session-notifier`: tells of new ones, no names |
 | ClientDiagnostics | The Client diagnostics tab: no JavaScript heap, as Phoenix has none |
 | CollapsibleUI | Sunbird's `collapse-channels`: the channel list only |
 | Declutter | Sunbird's `no-ads`, `no-profile-themes` and `hide-composer-buttons` |

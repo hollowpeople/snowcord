@@ -28,6 +28,7 @@ pub enum Act {
     Forget(usize),
     Lock,
     UserColor(u64),
+    DeviceName(String),
     Zone(u64),
     Unblock(u64),
     Edit { channel: u64, id: u64 },

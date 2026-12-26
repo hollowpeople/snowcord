@@ -528,16 +528,26 @@ fn role_details(id: u64, role: state::Role, icon: Option<String>) {
     pages::open(&role.name, items);
 }
 
+pub async fn in_role(guild: u64, raw: &str) -> Done {
+    let raw = raw.trim();
+    let raw = raw.strip_prefix("<@&").and_then(|raw| raw.strip_suffix('>')).unwrap_or(raw);
+    let role: u64 = raw.parse().map_err(|_| "Give a role ID or mention")?;
+    let roles = net::read(&format!("/guilds/{guild}/roles")).await?;
+    let name = roles.items().iter().find(|item| id(item, "id") == Some(role)).and_then(|item| word(item, "name")).ok_or("That role isn't in this server")?;
+    role_members(guild, role, &name, 300).await
+}
+
 async fn role_members(guild: u64, role: u64, name: &str, limit: usize) -> Done {
-    let query = format!(
-        "SELECT substr(k, 22) FROM members WHERE k LIKE '{guild:020}:%' AND EXISTS \
-         (SELECT 1 FROM json_each(CAST(v AS TEXT), '$.roles') AS role WHERE CAST(role.value AS TEXT) = '{role}') LIMIT {}",
-        limit + 1
-    );
+    let filter = if role == guild { String::new() } else {
+        format!(" AND EXISTS (SELECT 1 FROM json_each(CAST(v AS TEXT), '$.roles') AS role WHERE CAST(role.value AS TEXT) = '{role}')")
+    };
+    let query = format!("SELECT substr(k, 22) AS role_member_id FROM members WHERE k LIKE '{guild:020}:%'{filter} LIMIT {}", limit + 1);
     let members = net::column(&query, &[]).await?;
-    let mut items = vec![Item::Line("Among the members Discord has loaded on this computer.".to_owned())];
-    for user in members.iter().take(limit).filter_map(|user| user.parse().ok()) {
-        items.push(Item::Row(state::user_name(user).await, vec![("Copy Mention", Act::Copy(format!("<@{user}>")))]));
+    let mut unique = std::collections::HashSet::new();
+    let members: Vec<u64> = members.into_iter().filter_map(|id| id.parse().ok()).filter(|id| *id != 0 && unique.insert(*id)).collect();
+    let mut items = vec![Item::Line(format!("{} loaded members{}. Offline or unloaded members can be missing.", members.len().min(limit), if members.len() > limit { " shown" } else { "" }))];
+    for user in members.iter().take(limit).copied() {
+        items.push(Item::Row(state::user_name(user).await, vec![("Copy Mention", Act::Copy(format!("<@{user}>"))), ("Copy ID", Act::Copy(user.to_string()))]));
     }
     if members.is_empty() { items.push(Item::Line("No members found.".into())); }
     if members.len() > limit { items.push(Item::Line(format!("Showing the first {limit} members."))); }
@@ -867,13 +877,13 @@ async fn server(feature: F, child: Option<u32>, guild: u64) -> Done {
         #[cfg(plugin = "ServerInfo")]
         F::ServerInfo => {
             let json = net::read(&format!("/guilds/{guild}?with_counts=true")).await?;
-            let count = |key: &str| id(&json, key).unwrap_or(0);
-            let owner = count("owner_id");
+            let count = |key: &str| id(&json, key).map(|value| value.to_string()).unwrap_or_else(|| "Unknown".into());
+            let owner = id(&json, "owner_id");
             let made = host::now().saturating_sub(reading::made(guild)) / 1000;
             let mut items = vec![
                 Item::Heading(word(&json, "name").unwrap_or_default()),
                 Item::Line(word(&json, "description").unwrap_or_else(|| "No description".to_owned())),
-                Item::Row(format!("Owner: {}", state::user_name(owner).await), vec![("Copy ID", Act::Copy(owner.to_string()))]),
+                Item::Row(format!("Owner: {}", match owner { Some(owner) => state::user_name(owner).await, None => "Unknown".into() }), owner.map(|owner| vec![("Copy ID", Act::Copy(owner.to_string()))]).unwrap_or_default()),
                 Item::Row(format!("Server ID: {guild}"), vec![("Copy ID", Act::Copy(guild.to_string()))]),
                 Item::Line(format!("Made {} ago", reading::lasting(made))),
                 Item::Line(format!("{} members, {} online", count("approximate_member_count"), count("approximate_presence_count"))),
@@ -884,15 +894,19 @@ async fn server(feature: F, child: Option<u32>, guild: u64) -> Done {
             items.push(Item::Line(format!("Features: {}", features.join(", ").to_lowercase().replace('_', " "))));
             for (what, key, part) in [("Icon", "icon", "icons"), ("Banner", "banner", "banners"), ("Splash", "splash", "splashes")] {
                 if let Some(hash) = word(&json, key) {
-                    items.push(Item::Row(what.to_owned(), vec![("Open", Act::Open(format!("https://cdn.discordapp.com/{part}/{guild}/{hash}.png?size=1024")))]));
+                    items.push(Item::Row(what.to_owned(), vec![("Open", Act::Open(command_core::reading::guild_image(part, guild, &hash)))]));
                 }
             }
+            if let Some(locale) = word(&json, "preferred_locale") { items.push(Item::Line(format!("Preferred Locale: {locale}"))); }
+            if let Some(level) = id(&json, "verification_level") { items.push(Item::Line(format!("Verification Level: {}", ["None", "Low", "Medium", "High", "Highest"].get(level as usize).unwrap_or(&"Unknown")))); }
+            if let Some(code) = word(&json, "vanity_url_code") { items.push(Item::Row("Vanity Link".into(), vec![("Copy Link", Act::Copy(format!("https://discord.gg/{code}")))])); }
+            match crate::servers::people(guild).await { Ok(people) => items.extend(people), Err(_) => items.push(Item::Line("Cached relationship lists are unavailable".into())) }
             pages::open("Server Info", items);
         }
         #[cfg(plugin = "FlattenCopyServerInfo")]
         F::FlattenCopyServerInfo => {
             let json = net::read(&format!("/guilds/{guild}?with_counts=true")).await?;
-            let picture = |key: &str, part: &str| word(&json, key).map(|hash| format!("https://cdn.discordapp.com/{part}/{guild}/{hash}.png?size=1024"));
+            let picture = |key: &str, part: &str| word(&json, key).map(|hash| command_core::reading::guild_image(part, guild, &hash));
             let copied = match child {
                 Some(0) => word(&json, "name"),
                 Some(1) => picture("icon", "icons"),
@@ -1043,6 +1057,8 @@ pub async fn act(act: Act, typed: Option<String>) -> Done {
         return Ok(());
     }
     match (act, typed) {
+        #[cfg(plugin = "BetterSessions")]
+        (Act::DeviceName(key), typed) => crate::devices::rename(key, typed).await?,
         #[cfg(tab)]
         (Act::Tab(what, arg), typed) => crate::tabs::act(what, arg, typed).await?,
         #[cfg(any(plugin = "ServerSearch", plugin = "CommandPalette", plugin = "FriendTags"))]

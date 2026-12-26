@@ -244,7 +244,7 @@ pub const ANSWERS: &[F] = &[F::MessageFetchTimer, F::RelationshipNotifier, F::Us
 /// Which plugins ask for the web. The first ones fetch from it, the next open or show its links, and
 /// the last send on text that may hold a link, which Sunbird stops without the permission.
 pub const WEB: &[F] = &[
-    F::DirectFileDownload, F::ImageFilename, F::CopyFileContents, F::CustomStreamPreview, F::DownloadAllAttachments, F::ExpressionManager, F::GitHubRepos, F::GuildPickerDumper, F::Quoter, F::ScamLinkDetector, F::ServerCloner,
+    F::ServerInfo, F::FlattenCopyServerInfo, F::DirectFileDownload, F::ImageFilename, F::CopyFileContents, F::CustomStreamPreview, F::DownloadAllAttachments, F::ExpressionManager, F::GitHubRepos, F::GuildPickerDumper, F::Quoter, F::ScamLinkDetector, F::ServerCloner,
     F::ThemeLibrary, F::ZipPreview, F::OSINTToolkit, F::MusicRichPresence, F::RichPresence, F::TriviaAI, F::MoreStickers, F::XSOverlay, F::FileUpload, F::VoiceMessageTranscriber,
     F::SekaiStickers, F::ImageLink, F::CustomFolderIcons, F::CustomRPC, F::HopOn, F::ReplaceGoogleSearch, F::ShowConnections, F::SongLink,
     F::ContentWarning, F::DuplicateCategory, F::EmbeddedURLs, F::MessageBurst, F::ProfileSets, F::RepeatMessages, F::RevealAllSpoilers, F::ScheduledMessages, F::Securecord, F::SedEnhanced,
@@ -253,6 +253,7 @@ pub const WEB: &[F] = &[
 
 /// Which plugins have shortcuts, buttons or pages with something to press.
 pub const PRESSED: &[F] = &[
+    F::BetterSessions,
     F::BetterSearch, F::QuickReply, F::QuickThemeSwitcher, F::RecentDMSwitcher, F::ChannelTabs, F::ThemeLibrary, F::SilentEdit, F::ZipPreview, F::ReactionTimestamps, F::SecureBookmarks,
     F::ShowRolesInChat, F::AdvancedPermissions, F::CustomUserColors, F::Timezones, F::ShowConnections, F::MutualGroupDMs, F::GitHubRepos, F::ServerInfo, F::BoostCounts, F::InRole, F::ScheduledMessages, F::SendTrail, F::IRememberYou,
     F::VoiceChannelLog, F::WhoReacted, F::ShowHiddenChannels, F::BetterMutualServers, F::SortFriends, F::ImplicitRelationships, F::BetterBlockedUsers,
@@ -322,4 +323,6 @@ pub const COMMANDS: &[(F, u32, &str, &str, &[(&str, &str, Given)])] = &[
     (F::DiscordCleaner, 23, "clean-logs", "Delete Discord's log files older than a day", &[]),
     (F::BetterSearch, 26, "better-search", "Search this channel with Illegalcord extra filters", &[("query", "Words and filters such as embedType:image or mentionEveryone:true", Given::Text)]),
     (F::MessageLinkEmbeds, 27, "clear-message-cache", "Clear linked message previews and fetch them again", &[]),
+    (F::BetterSessions, 28, "sessions", "List your devices and give them local names", &[]),
+    (F::InRole, 29, "inrole", "List locally loaded members of a role", &[("role", "Role ID or mention", Given::Text)]),
 ];

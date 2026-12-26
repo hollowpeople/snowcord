@@ -41,6 +41,7 @@ enum Object {
 
 #[derive(Default)]
 struct Host {
+    device_failure: bool,
     roots: Vec<Json>,
     objects: Vec<Object>,
     /// Hooks, rows and marks that are registered now, by handle.
@@ -237,6 +238,9 @@ fn discord(path: &str) -> (u16, Json) {
     let message = |id: u64, author: Json, text: &str| json!({"id": id.to_string(), "channel_id": CHANNEL.to_string(), "author": author, "content": text, "timestamp": "2027-01-15T08:00:00+00:00", "attachments": []});
     let channel = |id: u64, name: &str, kind: u8, parent: Option<u64>| json!({"id": id.to_string(), "name": name, "type": kind, "parent_id": parent.map(|id| id.to_string()), "topic": null, "permission_overwrites": [{"id": "1", "type": 0, "allow": "0", "deny": "1024"}]});
     match path {
+        "/auth/sessions" => (200, json!({"user_sessions": [{"id_hash": "mock-device-one", "client_info": {"os": "Windows", "platform": "Discord Client", "location": "Test City"}, "approx_last_used_time": "2027-01-15T08:00:00+00:00"}]})),
+        _ if path == format!("/guilds/{}", GUILD + 200) => (200, json!({"id": (GUILD + 200).to_string(), "name": "Animated", "icon": "a_icon", "banner": "a_banner"})),
+
         _ if path == format!("/guilds/{}", GUILD + 99) => (200, json!({"features": ["INVITES_DISABLED"]})),
         _ if path.ends_with("/messages/search") => {
             if query.contains("content=forbidden") { return (403, json!({"message": "Missing Access"})) }
@@ -379,6 +383,18 @@ fn sql(host: &Host, query: &str) -> Vec<Vec<Val>> {
     let one = |value: String| vec![vec![word(value)]];
     let channel = |id: u64, name: &str, kind: u8| json!({"id": id.to_string(), "name": name, "type": kind, "guild_id": GUILD.to_string(), "user_limit": 2, "recipient_ids": [ANN.to_string()]}).to_string();
     match query {
+        _ if query.contains("AS role_member_id") => {
+            let ids = if query.contains("= '9003'") { vec![] } else if query.contains("= '9001'") { vec![ANN] } else { vec![ANN, ANN, BOB, CAT] };
+            ids.into_iter().map(|id| vec![word(id.to_string())]).collect()
+        },
+        _ if query.contains("AS member_id") => if query.contains(&format!("{GUILD:020}")) { [ANN, BOB, CAT].iter().map(|id| vec![word(id.to_string())]).collect() } else { vec![] },
+        _ if query.contains("AS relationship") => [json!({"id": ANN.to_string(), "type": 1}), json!({"id": BOB.to_string(), "type": 1}), json!({"id": CAT.to_string(), "type": 2}), json!({"id": ME.to_string(), "type": 5})].iter().map(|person| vec![word(person.to_string())]).collect(),
+        _ if query.starts_with("SELECT CAST(v AS TEXT) FROM users") => {
+            let mut user = if query.contains(&ANN.to_string()) { person(ANN, "Ann") } else if query.contains(&BOB.to_string()) { person(BOB, "Bob") } else { person(CAT, "Cat") };
+            user["username"] = json!(if query.contains(&ANN.to_string()) { "zeta" } else { "alpha" });
+            one(user.to_string())
+        },
+
         _ if query.contains("user_settings_proto") => one(base64(&settings(&host.status))),
         _ if query.contains("json_each") && query.contains("recipient_ids") => one(json!({"id": "600", "name": "", "recipient_ids": [ANN.to_string(), BOB.to_string()]}).to_string()),
         _ if query.contains("json_each") => one(ANN.to_string()),
@@ -551,7 +567,7 @@ fn answer(cx: &mut Cx, interface: &str, func: &str, args: &[Val]) -> Result<Opti
         ("gateway-send", "intercept") => ok(Some(hook(cx, "send-hook", "op 3".to_owned())?.0)),
         ("discord", "get") => {
             let path = string(&args[0]);
-            let (status, body) = discord(&path);
+            let (status, body) = if path == "/auth/sessions" && cx.data().device_failure { (403, json!({})) } else { discord(&path) };
             cx.data_mut().fetched.push(format!("discord {path}"));
             ok(Some(record(vec![("status", Val::U16(status)), ("body", text(body.to_string()))])))
         }
