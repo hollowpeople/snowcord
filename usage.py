@@ -34,6 +34,10 @@ for name, command, about in re.findall(r'\(F::(\w+), \d+, "([^"]+)", "([^"]+)"',
     use[name].append(f"Type /{command} in the message box: {about[0].lower() + about[1:]}.")
 
 SPECIAL = {
+    "WhoReacted": "The reactionLimit and reactorLimit options keep large lists hidden. Lists regular and super reactions separately, up to 100 users per type. Inline avatars, avatar profile controls and read-only channel filtering are unavailable.",
+    "ReactionTimestamps": "Records confirmed reaction events while enabled, up to 2,000 entries. Removing reactions clears their timestamps. The message menu shows full dates and times; native popout labels are unavailable.",
+    "ReplyTimestamp": "Only loaded replied-to messages with a valid timestamp get a label. Deleted replies, unavailable previews and forwarded messages stay unlabelled. The label appears below the reply.",
+    "BetterInvites": "Shows up to three distinct invite codes per message, with inviter and expiration details. Editing the message refreshes the details. Native inviter profile buttons and server previews are unavailable.",
     "DirectFileDownload": "Choose one attachment to save through the file picker. Only HTTPS attachments on cdn.discordapp.com or media.discordapp.net are accepted. Native download buttons stay unchanged.",
     "DownloadAllAttachments": "Saves to a folder, with distinct filenames. Media-only downloads use preview URLs by default; enable downloadAllFileTypes for original URLs and non-media files. Upstream ZIP output is unavailable. The limit is 1 GiB per batch; individual failures do not stop other files.",
     "CopyFileContents": "Choose among attached text files. Copies complete UTF-8 text up to 1 MiB and removes a UTF-8 byte-order mark. Binary and oversized files are refused. Native preview buttons stay unchanged.",

@@ -268,6 +268,8 @@ fn discord(path: &str) -> (u16, Json) {
             "user_profile": {"pronouns": "she/they", "theme_colors": [0x112233, 0x445566], "bio": "hi \"there\"", "accent_color": null},
             "connected_accounts": [{"type": "github", "id": "42", "name": "ann-codes", "verified": true}, {"type": "xbox", "id": "7", "name": "annbox", "verified": false}],
         })),
+        "/invites/expired" => (200, json!({"guild": {"name": "Expired server"}, "expires_at": "2020-01-01T00:00:00+00:00"})),
+        "/invites/unknown" => (200, json!({"guild": {"name": "Unknown expiration"}})),
         _ if path.starts_with("/invites/gone") => (404, json!({})),
         _ if path.starts_with("/invites/") => (200, json!({"guild": {"id": GUILD.to_string(), "name": "Rustaceans"}, "approximate_member_count": 1200, "approximate_presence_count": 300, "expires_at": null, "inviter": person(ANN, "Ann")})),
         _ if path.ends_with("/messages") && query.contains("after=") => (200, json!([

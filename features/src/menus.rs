@@ -67,7 +67,7 @@ pub fn shows(feature: F, message: &Message) -> bool {
         #[cfg(plugin = "StickerBlocker")]
         F::StickerBlocker => !message.sticker_items().is_empty(),
         #[cfg(plugin = "ReactionTimestamps")]
-        F::ReactionTimestamps => message.id().is_some_and(|id| with(|state| state.reactions.iter().any(|(message, ..)| *message == id))),
+        F::ReactionTimestamps => message.id().is_some_and(|id| with(|state| state.reactions.iter().any(|reaction| reaction.message == id))),
         _ => true,
     }
 }
@@ -373,7 +373,7 @@ pub async fn message(feature: F, child: Option<u32>, message: &Message) -> Done 
         F::WhoReacted => more::reacted(channel, at, message).await?,
         #[cfg(plugin = "ReactionTimestamps")]
         F::ReactionTimestamps => {
-            let lines = with(|state| state.reactions.iter().filter(|(message, ..)| *message == at).map(|(_, name, emoji, when)| format!("{}  {emoji}  {name}", reading::clock(*when, state::offset()))).collect::<Vec<_>>());
+            let lines = with(|state| state.reactions.iter().filter(|reaction| reaction.message == at && reaction.channel == channel).map(|reaction| format!("{}  {}  {}", reading::timestamp(reaction.when, state::offset()), reaction.emoji, reaction.name)).collect::<Vec<_>>());
             pages::open("Reaction Times", lines.into_iter().map(Item::Line).collect());
         }
         #[cfg(plugin = "StickerBlocker")]

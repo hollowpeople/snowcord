@@ -54,15 +54,37 @@ pub fn fetch_label(ms: u64) -> String {
 
 /// WhoReacted: everyone who left each reaction.
 pub async fn reacted(channel: u64, at: u64, message: &Message) -> Done {
-    let mut items = Vec::new();
-    for reaction in list(&message.json(), "reactions").iter().take(20) {
+    let reactions = list(&message.json(), "reactions");
+    let limit = state::number(F::WhoReacted, "reactionLimit").clamp(1.0, 10.0) as usize;
+    if reactions.len() > limit { return Err(format!("This message exceeds your {limit}-reaction limit")) }
+    let reactor_limit = state::number(F::WhoReacted, "reactorLimit").max(0.0) as u64;
+    let mut items = vec![Item::Line("First 100 users per reaction type. Native avatar rows and read-only channel filtering are unavailable.".into())];
+    for reaction in reactions {
         let Some(emoji) = reaction.get("emoji") else { continue };
         let name = word(&emoji, "name").unwrap_or_default();
         let key = id(&emoji, "id").map_or_else(|| name.clone(), |id| format!("{name}:{id}"));
-        let people = net::read(&format!("/channels/{channel}/messages/{at}/reactions/{}?limit=100", words::encode(&key))).await?.items();
-        items.push(Item::Heading(format!("{name}  {}", id(reaction, "count").unwrap_or(people.len() as u64))));
-        items.extend(people.iter().filter_map(shown).map(Item::Line));
-        host::sleep(300).await;
+        let details = reaction.get("count_details");
+        let burst = details.as_ref().and_then(|details| id(details, "burst")).unwrap_or(0);
+        let normal = details.as_ref().and_then(|details| id(details, "normal")).unwrap_or_else(|| id(&reaction, "count").unwrap_or(0).saturating_sub(burst));
+        for (kind, count, label) in [(0, normal, "Regular"), (1, burst, "Super")] {
+            if count == 0 { continue }
+            items.push(Item::Heading(format!("{name}  {count} · {label}")));
+            if reactor_limit != 0 && count > reactor_limit {
+                items.push(Item::Line("Hidden by your reactor limit".into())); continue;
+            }
+            match net::read(&format!("/channels/{channel}/messages/{at}/reactions/{}?limit=100&type={kind}", words::encode(&key))).await {
+                Ok(data) => {
+                    for user in data.items() {
+                        if let Some(name) = shown(&user) {
+                            let buttons = id(&user, "id").map(|id| vec![("Copy ID", Act::Copy(id.to_string()))]).unwrap_or_default();
+                            items.push(Item::Row(name, buttons));
+                        }
+                    }
+                }
+                Err(why) => items.push(Item::Line(format!("Users unavailable: {why}"))),
+            }
+            host::sleep(300).await;
+        }
     }
     pages::open("Who Reacted", items);
     Ok(())

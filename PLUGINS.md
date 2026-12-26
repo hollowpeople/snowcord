@@ -24,7 +24,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | BadgeSelector | Gives anyone's profile any of Discord's badges, from their menu. Only you see them |
 | BetterBlockedUsers | /blocked lists and searches the people you blocked |
 | BetterGifAltText | Shows GIF tags or filenames below messages. Does not replace native alt text |
-| BetterInvites | Shows a server's size and when its invite ends |
+| BetterInvites | Shows invite counts, inviter and expiration below messages. No profile buttons or server preview |
 | BetterMutualServers | Lists the servers you share with a person, with their nickname, roles and join date |
 | BetterPlusReacts | +:emoji: reacts to the last message, ++:emoji: to the one before it, and so on |
 | BetterPollDetails | Shows loaded poll counts and percentages below messages. Does not change voting controls |
@@ -139,13 +139,13 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | Quoter | Turns a message into a picture of the quote, to save or send |
 | RamOptimizer | Gives memory back to Windows while Discord is in the background. Needs Legalcord |
 | RandomVoice | /random-voice opens a call that has people in it, for you to join |
-| ReactionTimestamps | Shows when people reacted to a message, since Discord started |
+| ReactionTimestamps | Lists reaction times observed since this plugin started, from the message menu. No native popout labels |
 | RecentDMSwitcher | Ctrl+Tab goes back to the direct message before |
 | RelationshipNotifier | Tells you when a friend removes you, or a server or group does |
 | RepeatMessages | Repeat in the message menu sends the same message again |
 | ReplaceGoogleSearch | Searches the web for a message's text, with the search engine you choose |
 | ReplyPingControl | Decides whether replies ping you |
-| ReplyTimestamp | Shows when the message a reply answers was sent |
+| ReplyTimestamp | Shows the absolute timestamp of loaded replied-to messages below replies. No native preview styling |
 | RevealAllSpoilers | Reveals all spoilers in a message at once |
 | RichMagnetLinks | Names magnet links |
 | RichPresence | Shows what you play on stats.fm, Jellyfin, Plex, Navidrome, Audiobookshelf, Gensokyo Radio or osu! as your activity. Needs Legalcord |
@@ -212,7 +212,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | VoiceStats | Counts how long you've spent in calls with each person. See it in their menu |
 | WaitForSlot | Tells you when a full voice channel has room. Turn it on in the channel's menu |
 | WhitelistedEmojis | Shows only the custom emojis you allow, others as their name |
-| WhoReacted | Lists everyone behind each reaction of a message |
+| WhoReacted | Lists up to 100 users for regular and super reactions, from the message menu. No inline avatars or read-only filtering |
 | WhosWatching | Popup when someone starts watching your stream |
 | WriteUpperCase | Starts each sentence with a capital |
 | XSOverlay | Shows messages and calls in VR, through XSOverlay. Needs Legalcord |

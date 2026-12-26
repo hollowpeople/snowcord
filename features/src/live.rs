@@ -60,6 +60,11 @@ pub async fn event(payload: &Payload) {
         }
         #[cfg(hears = "MESSAGE_UPDATE")]
         "MESSAGE_UPDATE" => {
+            #[cfg(plugin = "PinIcon")]
+            if let (Some(message), Some(pinned)) = (payload.id(), payload.json().get("pinned").and_then(|v| v.boolean())) {
+                with(|state| { if state.pins.len() > 2000 { state.pins.clear(); } state.pins.insert(message, pinned); });
+                redraw(F::PinIcon, Some(message));
+            }
             if let (Some(channel), Some(id), Some(text)) = (payload.channel(), payload.id(), payload.content()) {
                 with(|state| {
                     if let Some(seen) = state.recent.get_mut(&channel).and_then(|list| list.iter_mut().find(|seen| seen.id == id)) {
@@ -76,6 +81,8 @@ pub async fn event(payload: &Payload) {
                         list.retain(|seen| seen.id != id);
                     }
                     state.mine.retain(|seen| seen.id != id);
+                    state.pins.remove(&id);
+                    state.reactions.retain(|reaction| reaction.message != id);
                 });
             }
         }
@@ -85,8 +92,8 @@ pub async fn event(payload: &Payload) {
                 read_up(channel);
             }
         }
-        #[cfg(hears = "MESSAGE_REACTION_ADD")]
-        "MESSAGE_REACTION_ADD" => reaction(&payload.json()).await,
+        #[cfg(any(hears = "MESSAGE_REACTION_ADD", hears = "MESSAGE_REACTION_REMOVE", hears = "MESSAGE_REACTION_REMOVE_ALL", hears = "MESSAGE_REACTION_REMOVE_EMOJI"))]
+        "MESSAGE_REACTION_ADD" | "MESSAGE_REACTION_REMOVE" | "MESSAGE_REACTION_REMOVE_ALL" | "MESSAGE_REACTION_REMOVE_EMOJI" => reaction(&name, &payload.json()).await,
         #[cfg(plugin = "XSOverlay")]
         "CALL_CREATE" | "CALL_UPDATE" | "CALL_DELETE" => crate::apps::rings(&payload.json()).await,
         #[cfg(hears = "TYPING_START")]
@@ -392,19 +399,29 @@ pub fn load_streaks() {
     with(|state| state.days = days);
 }
 
-async fn reaction(json: &Value) {
-    let (Some(message), Some(user)) = (id(json, "message_id"), id(json, "user_id")) else { return };
-    let emoji = json.get("emoji").and_then(|emoji| word(&emoji, "name")).unwrap_or_else(|| "?".to_owned());
+async fn reaction(event: &str, json: &Value) {
+    if json.get("optimistic").and_then(|v| v.boolean()) == Some(true) { return }
+    let (Some(message), Some(channel)) = (id(json, "message_id"), id(json, "channel_id")) else { return };
+    let user = id(json, "user_id");
+    let emoji = json.get("emoji").map(|emoji| {
+        let name = word(&emoji, "name").unwrap_or_else(|| "?".into());
+        id(&emoji, "id").map_or(name.clone(), |id| format!("{name}:{id}"))
+    });
+    with(|state| state.reactions.retain(|reaction| {
+        if reaction.message != message || reaction.channel != channel { return true }
+        if event == "MESSAGE_REACTION_REMOVE_ALL" { return false }
+        if emoji.as_ref() != Some(&reaction.emoji) { return true }
+        if event == "MESSAGE_REACTION_REMOVE_EMOJI" { return false }
+        Some(reaction.user) != user
+    }));
+    if event != "MESSAGE_REACTION_ADD" { return }
+    let (Some(user), Some(emoji)) = (user, emoji) else { return };
+    let when = host::now();
     let name = json.get("member").and_then(|member| shown(&member.get("user")?));
-    let name = match name {
-        Some(name) => name,
-        None => state::user_name(user).await,
-    };
+    let name = match name { Some(name) => name, None => state::user_name(user).await };
     with(|state| {
-        state.reactions.push((message, name, emoji, host::now()));
-        if state.reactions.len() > 5000 {
-            state.reactions.remove(0);
-        }
+        state.reactions.push(state::Reaction { channel, message, user, name, emoji, when });
+        if state.reactions.len() > 2000 { state.reactions.remove(0); }
     });
 }
 

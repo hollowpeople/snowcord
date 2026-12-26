@@ -176,9 +176,17 @@ fn message(feature: F, id: u64, message: &Message) -> Option<Rendered> {
         }
         #[cfg(plugin = "ReplyTimestamp")]
         F::ReplyTimestamp => {
+            let json = message.json();
+            if json.get("message_reference").and_then(|reference| state::id(&reference, "type")).unwrap_or(0) != 0 { return None }
             let to = message.reply_to()?;
-            let ago = host::now().saturating_sub(reading::made(to)) / 1000;
-            line(format!("Reply to a message from {} ago", reading::lasting(ago)))
+            let loaded = match json.entries().into_iter().find(|(key, _)| key == "referenced_message") {
+                Some((_, loaded)) => loaded,
+                None => drawn_message(to)?.json(),
+            };
+            if state::id(&loaded, "id") != Some(to) { return None }
+            let at = word(&loaded, "timestamp").and_then(|at| command_core::text::epoch(&at))?;
+            let ms = u64::try_from(at).ok()?.checked_mul(1000)?;
+            line(format!("Replied message: {}", reading::timestamp(ms, state::offset())))
         }
         #[cfg(plugin = "ScamLinkDetector")]
         F::ScamLinkDetector => {
@@ -213,6 +221,14 @@ fn message(feature: F, id: u64, message: &Message) -> Option<Rendered> {
         }
         #[cfg(plugin = "BetterInvites")]
         F::BetterInvites => {
+            with(|state| {
+                if state.linked.get(&id) != Some(&content) {
+                    if state.linked.len() > 2000 { state.linked.clear(); }
+                    state.linked.insert(id, content.clone());
+                    state.notes.remove(&(feature, id));
+                    state.asked.remove(&(feature, id));
+                }
+            });
             if reading::invites(&content).is_empty() {
                 return None;
             }
@@ -220,7 +236,7 @@ fn message(feature: F, id: u64, message: &Message) -> Option<Rendered> {
         }
         #[cfg(plugin = "PinIcon")]
         F::PinIcon => {
-            let pinned = message.json().get("pinned").and_then(|pinned| pinned.boolean()) == Some(true);
+            let pinned = with(|state| state.pins.get(&id).copied()).or_else(|| message.json().get("pinned").and_then(|pinned| pinned.boolean())) == Some(true);
             if pinned { beside("📌", GOLD) } else { None }
         }
         #[cfg(plugin = "UrlHighlighter")]
@@ -491,22 +507,31 @@ pub async fn linked(id: u64) {
 pub async fn invites(id: u64) {
     let content = find_message(id).await.and_then(|message| message.content()).unwrap_or_default();
     let mut lines = Vec::new();
-    for code in reading::invites(&content).into_iter().take(3) {
-        let Ok(invite) = net::read(&format!("/invites/{code}?with_counts=true&with_expiration=true")).await else {
-            lines.push(format!("{code}: this invite no longer works"));
-            continue;
+    let mut seen = std::collections::HashSet::new();
+    for code in reading::invites(&content).into_iter().filter(|code| seen.insert(*code)).take(3) {
+        let invite = match net::read(&format!("/invites/{code}?with_counts=true&with_expiration=true")).await {
+            Ok(invite) => invite,
+            Err(why) => { lines.push(format!("{code}: invite details unavailable ({why})")); continue }
         };
         let name = invite.get("guild").and_then(|guild| word(&guild, "name")).unwrap_or_else(|| "A group".to_owned());
-        let count = |key: &str| state::id(&invite, key).unwrap_or(0);
-        let ends = word(&invite, "expires_at").and_then(|at| command_core::text::epoch(&at)).map_or_else(
-            || "never ends".to_owned(),
-            |at| format!("ends in {}", reading::lasting(u64::try_from(at - state::seconds()).unwrap_or(0))),
-        );
-        let made = invite.get("guild").and_then(|guild| state::id(&guild, "id")).map_or(0, |guild| host::now().saturating_sub(reading::made(guild)) / 1000);
+        let count = |key: &str| state::id(&invite, key).map(|count| count.to_string()).unwrap_or_else(|| "unknown".into());
+        let expiration = invite.entries().into_iter().find(|(key, _)| key == "expires_at").map(|(_, value)| value.text());
+        let ends = match expiration {
+            Some(Some(iso)) => match command_core::text::epoch(&iso) {
+                Some(at) if at <= state::seconds() => "expired".into(),
+                Some(at) => format!("expires {} (in {})", iso, reading::lasting((at - state::seconds()) as u64)),
+                None => "expiration unavailable".into(),
+            },
+            Some(None) => "never ends".into(),
+            None => "expiration unavailable".into(),
+        };
+        let made = invite.get("guild").and_then(|guild| state::id(&guild, "id")).map(|guild| format!(", made {} ago", reading::lasting(host::now().saturating_sub(reading::made(guild)) / 1000))).unwrap_or_default();
         let by = invite.get("inviter").and_then(|by| shown(&by)).map(|by| format!(", from {by}")).unwrap_or_default();
-        lines.push(format!("{name}: {} members, {} online, made {} ago{by}, {ends}", count("approximate_member_count"), count("approximate_presence_count"), reading::lasting(made)));
+        lines.push(format!("{name}: {} members, {} online{made}{by}, {ends}", count("approximate_member_count"), count("approximate_presence_count")));
     }
-    note(F::BetterInvites, id, Some(lines.join("\n")));
+    if with(|state| state.linked.get(&id) == Some(&content)) {
+        note(F::BetterInvites, id, (!lines.is_empty()).then(|| lines.join("\n")));
+    }
 }
 
 /// A server's owner and roles, for a server that was loaded before the plugin.

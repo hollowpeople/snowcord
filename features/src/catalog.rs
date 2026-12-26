@@ -116,14 +116,14 @@ features! {
             ("https://duckduckgo.com/?q=", "DuckDuckGo"), ("https://www.google.com/search?q=", "Google"), ("https://www.bing.com/search?q=", "Bing"),
             ("https://search.brave.com/search?q=", "Brave"), ("https://yandex.com/search/?text=", "Yandex")])]
         SecureBookmarks "Bookmark a message. /bookmarks opens the list, locked with a password you choose there" []
-        WhoReacted "Lists everyone behind each reaction of a message" []
-        ReactionTimestamps "Shows when people reacted to a message, since Discord started" []
+        WhoReacted "Lists up to 100 users for regular and super reactions, from the message menu. No inline avatars or read-only filtering" [number("reactionLimit", "Maximum reaction kinds on a message (1–10)", 8.0), number("reactorLimit", "Maximum users for a reaction (0 means no limit)", 0.0)]
+        ReactionTimestamps "Lists reaction times observed since this plugin started, from the message menu. No native popout labels" []
         Husk "A button that reacts with one emoji" [text("emoji", "Emoji, or name:id for a custom one", "husk:1026532993923293184")]
         QuickReply "Ctrl+Up replies to an earlier message, Ctrl+Down to a later one, and Ctrl+Shift+Up edits your last" []
     }
     "Under and beside messages" {
         MessageLinkEmbeds "Text previews below message links, with an ID allow/block list. Rich embeds and background styling are unavailable" [pick("listMode", "Use the ID list as", &[("blacklist", "Blacklist"), ("whitelist", "Whitelist")]), lines("idList", "Server, channel or linking author IDs, separated by commas", "")]
-        BetterInvites "Shows a server's size and when its invite ends" []
+        BetterInvites "Shows invite counts, inviter and expiration below messages. No profile buttons or server preview" []
         ToneIndicators "Explains tags like /srs and /j" []
         UnitConverter "Shows metric for imperial units and the other way around" []
         ImageFilename "Shows image filenames or URLs below messages, including GIF embeds. No hover tooltip" [switch("showFullUrl", "Show the full image URL (always on for GIF hosts)", false)]
@@ -131,7 +131,7 @@ features! {
         MessageColors "A swatch for colors like #FF0042" []
         MarkdownTables "Lines up Markdown tables" []
         RichMagnetLinks "Names magnet links" []
-        ReplyTimestamp "Shows when the message a reply answers was sent" []
+        ReplyTimestamp "Shows the absolute timestamp of loaded replied-to messages below replies. No native preview styling" []
         ScamLinkDetector "Warns about links on the Discord AntiScam list" [switch("toast", "Also show a popup", true)]
         UrlHighlighter "Tints messages with links that match" [lines("patterns", "Regular expressions, one per line", ""), color("tint", "Tint", "#faa61a")]
         PinIcon "Marks pinned messages" []

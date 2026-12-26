@@ -322,7 +322,7 @@ async fn marks(run: &mut Run) -> Result<()> {
         ("BetterInvites", "discord.gg/crabs discord.gg/gone", "Rustaceans: 1200 members, 300 online"),
         ("ScamLinkDetector", "http://login.evil-nitro.example/gift", "login.evil-nitro.example is on the Discord AntiScam list"),
         ("PinIcon", "pinned", "📌"),
-        ("ReplyTimestamp", "re", "ago"),
+        ("ReplyTimestamp", "re", "Replied message:"),
         ("MessageLinkEmbeds", "https://discord.com/channels/777000000000000001/555000000000000001/1", "Ann in general: linked words"),
     ] {
         run.only(&[feature]).await?;
@@ -339,6 +339,7 @@ async fn marks(run: &mut Run) -> Result<()> {
         }
         if feature == "ReplyTimestamp" {
             json["message_reference"] = json!({"message_id": born(NOW - 7_200_000).to_string()});
+            json["referenced_message"] = json!({"id": born(NOW - 7_200_000).to_string(), "timestamp": "2027-01-15T08:00:00+00:00"});
         }
         let drawn = run.under(feature, json).await?;
         run.check(feature, drawn.as_ref().is_some_and(|drawn| drawn.contains(want)), &drawn);
@@ -578,7 +579,7 @@ async fn menus(run: &mut Run) -> Result<()> {
 
     run.only(&["ReactionTimestamps"]).await?;
     let none = run.press("ReactionTimestamps", None, of(ANN, "x", json!({}))).await?;
-    run.emit("MESSAGE_REACTION_ADD", json!({"message_id": at.to_string(), "user_id": BOB.to_string(), "emoji": {"name": "🦀"}, "member": {"user": person(BOB, "Bob")}})).await?;
+    run.emit("MESSAGE_REACTION_ADD", json!({"channel_id": CHANNEL.to_string(), "message_id": at.to_string(), "user_id": BOB.to_string(), "emoji": {"name": "🦀"}, "member": {"user": person(BOB, "Bob")}})).await?;
     run.press("ReactionTimestamps", None, of(ANN, "x", json!({}))).await?;
     let page = run.page();
     run.check("ReactionTimestamps", !none && page.contains("🦀  Bob"), page);
@@ -1394,6 +1395,76 @@ fn yes(on: bool) -> Val {
 
 /// What works with other apps and services.
 async fn apps(run: &mut Run) -> Result<()> {
+    run.only(&["PinIcon"]).await?;
+    let pinned = message(940, ANN, "a pin", json!({"pinned": false}));
+    run.emit("MESSAGE_UPDATE", json!({"id": "940", "channel_id": CHANNEL.to_string(), "pinned": true})).await?;
+    let added = run.under("PinIcon", pinned.clone()).await?;
+    run.emit("MESSAGE_UPDATE", json!({"id": "940", "channel_id": CHANNEL.to_string(), "content": "edited only"})).await?;
+    let kept = run.under("PinIcon", pinned.clone()).await?;
+    run.emit("MESSAGE_UPDATE", json!({"id": "940", "channel_id": CHANNEL.to_string(), "pinned": false})).await?;
+    let removed = run.under("PinIcon", pinned).await?;
+    run.check("PinIcon live updates", added.as_deref() == Some(" 📌") && kept == added && removed.is_none(), (added, kept, removed));
+
+    run.only(&["ReactionTimestamps"]).await?;
+    let event = |emoji: &str, id: &str| json!({"message_id": "941", "channel_id": CHANNEL.to_string(), "user_id": BOB.to_string(), "emoji": {"name": emoji, "id": id}, "member": {"user": person(BOB, "Bob")}});
+    run.emit("MESSAGE_REACTION_ADD", event("party", "10")).await?;
+    run.emit("MESSAGE_REACTION_ADD", event("party", "10")).await?;
+    run.emit("MESSAGE_REACTION_ADD", event("party", "11")).await?;
+    let mut optimistic = event("ignored", "12"); optimistic["optimistic"] = json!(true);
+    run.emit("MESSAGE_REACTION_ADD", optimistic).await?;
+    run.press("ReactionTimestamps", None, message(941, ANN, "", json!({}))).await?;
+    let page = run.page();
+    run.check("ReactionTimestamps full keys and duplicate events", page.matches("party:10").count() == 1 && page.contains("party:11") && !page.contains("ignored") && page.contains("202"), &page);
+    run.emit("MESSAGE_REACTION_REMOVE", event("party", "10")).await?;
+    run.press("ReactionTimestamps", None, message(941, ANN, "", json!({}))).await?;
+    let page = run.page();
+    run.check("ReactionTimestamps individual removal", !page.contains("party:10") && page.contains("party:11"), &page);
+    run.emit("MESSAGE_REACTION_REMOVE_ALL", json!({"message_id": "941", "channel_id": CHANNEL.to_string()})).await?;
+    let shown = run.press("ReactionTimestamps", None, message(941, ANN, "", json!({}))).await?;
+    run.check("ReactionTimestamps clear all", !shown, ());
+
+    run.only(&["WhoReacted"]).await?;
+    run.set("WhoReacted_reactionLimit", variant("number", Some(Val::Float64(8.0)))).await?;
+    run.set("WhoReacted_reactorLimit", variant("number", Some(Val::Float64(0.0)))).await?;
+    let reactions = json!([{"count": 3, "count_details": {"normal": 2, "burst": 1}, "emoji": {"name": "party", "id": "10"}}]);
+    let reacted = message(942, ANN, "", json!({"reactions": reactions}));
+    run.press("WhoReacted", None, reacted.clone()).await?;
+    let fetched = run.host().fetched.clone();
+    let page = run.page();
+    run.check("WhoReacted normal and super reactions", fetched.iter().any(|url| url.contains("type=0")) && fetched.iter().any(|url| url.contains("type=1")) && page.contains("Super"), (fetched, page));
+    run.wipe();
+    run.set("WhoReacted_reactorLimit", variant("number", Some(Val::Float64(1.0)))).await?;
+    run.press("WhoReacted", None, reacted).await?;
+    let fetched = run.host().fetched.clone();
+    let page = run.page();
+    run.check("WhoReacted reactor limit", fetched.len() == 1 && fetched[0].contains("type=1") && page.contains("Hidden by your reactor limit"), (fetched, page));
+    run.wipe();
+    run.set("WhoReacted_reactionLimit", variant("number", Some(Val::Float64(1.0)))).await?;
+    run.press("WhoReacted", None, message(942, ANN, "", json!({"reactions": [{"count": 1, "emoji": {"name": "a"}}, {"count": 1, "emoji": {"name": "b"}}]}))).await?;
+    let refused = run.shown("exceeds your 1-reaction limit") && run.host().fetched.is_empty();
+    run.check("WhoReacted reaction limit", refused, ());
+
+    run.only(&["ReplyTimestamp"]).await?;
+    let reply = |extra| message(943, ANN, "reply", extra);
+    let loaded = json!({"message_reference": {"message_id": "944"}, "referenced_message": {"id": "944", "timestamp": "2027-01-15T08:00:00+00:00"}});
+    let shown = run.under("ReplyTimestamp", reply(loaded.clone())).await?;
+    run.check("ReplyTimestamp loaded timestamp", shown.as_ref().is_some_and(|text| text.contains("2027-01-15")), shown);
+    for value in [json!({"message_reference": {"message_id": "944"}, "referenced_message": null}), json!({"message_reference": {"message_id": "944"}, "referenced_message": {"id": "945", "timestamp": "2027-01-15T08:00:00+00:00"}}), json!({"message_reference": {"message_id": "944", "type": 1}, "referenced_message": {"id": "944", "timestamp": "2027-01-15T08:00:00+00:00"}})] {
+        let hidden = run.under("ReplyTimestamp", reply(value)).await?;
+        run.check("ReplyTimestamp unavailable, mismatched and forwarded", hidden.is_none(), hidden);
+    }
+
+    run.only(&["BetterInvites"]).await?;
+    let original = message(946, ANN, "discord.gg/crabs discord.gg/crabs", json!({}));
+    let initial = run.under("BetterInvites", original).await?;
+    let fetched = run.host().fetched.clone();
+    run.check("BetterInvites duplicate links", initial.as_ref().is_some_and(|text| text.matches("Rustaceans").count() == 1) && fetched.iter().filter(|url| url.contains("/invites/crabs")).count() == 1, (initial, fetched));
+    let edited = run.under("BetterInvites", message(946, ANN, "discord.gg/gone", json!({}))).await?;
+    run.check("BetterInvites edited links", edited.as_ref().is_some_and(|text| text.contains("details unavailable") && !text.contains("Rustaceans")), edited);
+    let expired = run.under("BetterInvites", message(947, ANN, "discord.gg/expired", json!({}))).await?;
+    let unknown = run.under("BetterInvites", message(948, ANN, "discord.gg/unknown", json!({}))).await?;
+    run.check("BetterInvites expired and missing details", expired.as_ref().is_some_and(|text| text.contains("expired") && !text.contains("ends in 0")) && unknown.as_ref().is_some_and(|text| text.contains("expiration unavailable") && text.contains("unknown members")), (expired, unknown));
+
     let attachments = |files: Json| message(930, ANN, "", json!({"attachments": files}));
     run.only(&["DirectFileDownload"]).await?;
     run.host().choice = Some(1);

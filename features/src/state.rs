@@ -75,6 +75,15 @@ pub struct Guild {
     pub roles: HashMap<u64, Role>,
 }
 
+pub struct Reaction {
+    pub channel: u64,
+    pub message: u64,
+    pub user: u64,
+    pub name: String,
+    pub emoji: String,
+    pub when: u64,
+}
+
 /// Work a handler that can't wait leaves for later.
 pub enum Job {
     Tick(u64),
@@ -160,7 +169,8 @@ pub struct State {
     pub linked_generation: u64,
     pub scams: HashSet<String>,
     pub scams_at: u64,
-    pub reactions: Vec<(u64, String, String, u64)>,
+    pub reactions: Vec<Reaction>,
+    pub pins: HashMap<u64, bool>,
     pub mine: Vec<Seen>,
     pub ticked: BTreeSet<u64>,
     pub log: Vec<String>,

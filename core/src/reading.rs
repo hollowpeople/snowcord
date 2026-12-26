@@ -77,6 +77,23 @@ pub fn clock(ms: u64, offset: i64) -> String {
     format!("{:02}:{:02}", seconds / 3600, seconds / 60 % 60)
 }
 
+/// Absolute local date and time, including seconds and UTC offset.
+pub fn timestamp(ms: u64, offset: i64) -> String {
+    let seconds = i128::from(ms / 1000) + i128::from(offset);
+    let z = seconds.div_euclid(86400) + 719468;
+    let era = z.div_euclid(146097);
+    let day = z - era * 146097;
+    let year = (day - day / 1460 + day / 36524 - day / 146096) / 365;
+    let days = day - (365 * year + year / 4 - year / 100);
+    let month = (5 * days + 2) / 153;
+    let date = days - (153 * month + 2) / 5 + 1;
+    let month = month + if month < 10 { 3 } else { -9 };
+    let year = year + era * 400 + if month <= 2 { 1 } else { 0 };
+    let time = seconds.rem_euclid(86400);
+    let zone = i128::from(offset).abs();
+    format!("{year:04}-{month:02}-{date:02} {:02}:{:02}:{:02} {}{:02}:{:02}", time / 3600, time / 60 % 60, time % 60, if offset < 0 { "-" } else { "+" }, zone / 3600, zone / 60 % 60)
+}
+
 /// `+2`, `-3:30` or `UTC+5:45` in seconds.
 pub fn zone(text: &str) -> Option<i64> {
     let text = text.trim();
@@ -370,7 +387,10 @@ pub fn message_links(text: &str) -> Vec<(u64, u64, u64)> {
 pub fn invites(text: &str) -> Vec<&str> {
     ["discord.gg/", "discord.com/invite/", "discordapp.com/invite/"]
         .iter()
-        .flat_map(|start| text.match_indices(start).map(|(at, start)| &text[at + start.len()..]))
+        .flat_map(|start| text.match_indices(start).filter(|(at, _)| {
+            let before = &text[..*at];
+            before.ends_with("https://") || before.ends_with("http://") || before.chars().next_back().is_none_or(|c| !c.is_alphanumeric() && !"/._-@".contains(c))
+        }).map(|(at, start)| &text[at + start.len()..]))
         .map(|rest| &rest[..rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '-')).unwrap_or(rest.len())])
         .filter(|code| (2..=64).contains(&code.len()))
         .collect()
@@ -603,6 +623,18 @@ mod tests {
             assert!(message_links(input).is_empty(), "{input}");
         }
         assert_eq!(message_links("http://ptb.discordapp.com/channels/1/2/3"), [(1, 2, 3)]);
+    }
+
+    #[test]
+    fn rejects_impostor_invites() {
+        assert_eq!(invites("https://evildiscord.gg/abcd https://evil.test/discord.gg/abcd discord.gg/good"), ["good"]);
+    }
+
+    #[test]
+    fn absolute_timestamps() {
+        assert_eq!(timestamp(0, 0), "1970-01-01 00:00:00 +00:00");
+        assert_eq!(timestamp(0, -1800), "1969-12-31 23:30:00 -00:30");
+        assert_eq!(timestamp(1_709_208_000_000, 19800), "2024-02-29 17:30:00 +05:30");
     }
 
     #[test]
