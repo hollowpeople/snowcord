@@ -125,6 +125,7 @@ PLUGINS.md tracks 132 unported plugins across all upstream targets. See docs/COM
 the desktop archive inventory and the settings that need review.
 
 Good next steps:
+- Follow [docs/BLOCKERS.md](docs/BLOCKERS.md) for shared-hook work. Regenerate it with `python scripts/plan_ports.py` after updating COMPARISON.md.
 - Go through "Partly" in PLUGINS.md and close the gaps.
 - SekaiStickers has a template picker. It still needs a caption editor.
 - Check in a real Discord what the harness can't: ClientIcon, GpuBinder, DiscordCleaner, how the

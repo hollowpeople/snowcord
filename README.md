@@ -5,7 +5,7 @@ and Vencord's. 204 plugins, each with its own card, switch and settings, the set
 Illegalcord has, and a window that installs it all.
 
 Illegalcord carries 456 plugins, and not all can exist on Phoenix. [PLUGINS.md](PLUGINS.md) says
-what became of each. The [source comparison](docs/COMPARISON.md) lists upstream entry points and settings alongside Phoenix registrations.
+what became of each. The [source comparison](docs/COMPARISON.md) lists upstream entry points and settings alongside Phoenix registrations. The [desktop blocker inventory](docs/BLOCKERS.md) groups the remaining ports and sets the shared-hook build order.
 
 Phoenix has no JavaScript for those mods to hook into, so everything is rewritten in Rust.
 Legalcord is a changed build of [Sunbird](https://github.com/sunbird-tools/sunbird), a mod loader
