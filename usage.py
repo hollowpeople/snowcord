@@ -34,6 +34,9 @@ for name, command, about in re.findall(r'\(F::(\w+), \d+, "([^"]+)", "([^"]+)"',
     use[name].append(f"Type /{command} in the message box: {about[0].lower() + about[1:]}.")
 
 SPECIAL = {
+    "ShowHiddenThings": "Right-click a person in the open server for their timeout expiry, or a server for its invite pause status. Only data Discord returns is shown. Native timeout icons, server tooltips and the moderation dashboard are unavailable.",
+    "MessageLinkEmbeds": "The ID list matches the linked server/channel or the linking author. Blacklist is the default. Angle-bracketed links stay suppressed. Up to five distinct accessible messages get text previews. Use /clear-message-cache to refresh previews. Rich/automod layouts and background colors are unavailable.",
+    "BetterSearch": "Use includeNsfw, repliedToMessageId, repliedToUserId, mentionsRoleId, mentionEveryone, embedType, embedProvider, commandId, commandName or slop (0–100), followed by a colon and value. Other words are literal message text. Shows the first result page in this channel; native search autocomplete is unchanged.",
     "QuickReply": "Press Ctrl+Up to reply to an earlier message, Ctrl+Down for a later one, Ctrl+Shift+Up to edit your last.",
     "QuickThemeSwitcher": "Press Ctrl+Shift+Y to go to the next theme in your themes folder.",
     "RecentDMSwitcher": "Press Ctrl+Tab to go through your latest DMs.",

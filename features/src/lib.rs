@@ -365,6 +365,8 @@ async fn changed(key: String) {
     }
     with(|state| state.settings.insert(key.clone(), now));
     match ONLY {
+        #[cfg(plugin = "MessageLinkEmbeds")]
+        F::MessageLinkEmbeds => marks::clear_linked(),
         F::Securecord if key.ends_with("_password") => later(Job::Prepare),
         #[cfg(any(plugin = "ClientTheme", plugin = "FontLoader"))]
         F::ClientTheme | F::FontLoader => looks::apply(),
@@ -501,6 +503,10 @@ async fn command(tag: u32, invocation: &Invocation, place: Place) -> Result<Opti
         _ => String::new(),
     };
     match tag {
+        #[cfg(plugin = "MessageLinkEmbeds")]
+        27 => { marks::clear_linked(); return Ok(Some("Linked message previews cleared".to_owned())) }
+        #[cfg(plugin = "BetterSearch")]
+        26 => extra::messages(&text("query"), place.guild, place.channel.ok_or("Open a channel first")?).await?,
         #[cfg(plugin = "ScheduledMessages")]
         0 => {
             let channel = place.channel.ok_or("No channel is open")?;

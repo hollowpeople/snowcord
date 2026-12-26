@@ -152,6 +152,8 @@ pub struct State {
 
     /// Lines under messages, by feature and message.
     pub notes: HashMap<(F, u64), Option<String>>,
+    pub linked: HashMap<u64, String>,
+    pub linked_generation: u64,
     pub scams: HashSet<String>,
     pub scams_at: u64,
     pub reactions: Vec<(u64, String, String, u64)>,

@@ -351,15 +351,19 @@ pub fn table(text: &str) -> Option<String> {
 
 /// The server, channel and message of each message link in `text`. Server 0 is a direct message.
 pub fn message_links(text: &str) -> Vec<(u64, u64, u64)> {
-    text.match_indices("/channels/")
-        .filter(|(at, _)| ["discord.com", "discordapp.com"].iter().any(|host| text[..*at].ends_with(host)))
-        .filter_map(|(at, start)| {
-            let mut parts = text[at + start.len()..].split(|c: char| !(c.is_ascii_digit() || "@me".contains(c)));
-            let guild = parts.next()?;
-            let guild = if guild == "@me" { 0 } else { guild.parse().ok()? };
-            Some((guild, parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
-        })
-        .collect()
+    text.match_indices("http").filter_map(|(at, _)| {
+        if text[..at].ends_with('<') { return None }
+        let rest = text[at..].strip_prefix("https://").or_else(|| text[at..].strip_prefix("http://"))?;
+        let (host, rest) = rest.split_once("/channels/")?;
+        if !["discord.com", "discordapp.com"].iter().any(|base| host == *base || host.strip_suffix(base).is_some_and(|sub| sub.ends_with('.') && sub[..sub.len()-1].chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))) { return None }
+        let mut parts = rest.split('/');
+        let guild = parts.next()?;
+        let guild = if guild == "@me" { 0 } else { guild.parse().ok()? };
+        let channel = parts.next()?.parse().ok()?;
+        let target = parts.next()?;
+        let target = &target[..target.find(|c: char| !c.is_ascii_digit()).unwrap_or(target.len())];
+        Some((guild, channel, target.parse().ok()?))
+    }).collect()
 }
 
 /// The codes of the invites in `text`.
@@ -586,6 +590,14 @@ mod tests {
         assert_eq!(table("|a|b|\n|-|-|\n|1|2|").unwrap(), "a │ b\n──┼──\n1 │ 2\n");
         assert_eq!(table("a | b"), None);
         assert_eq!(table("|--|"), None);
+    }
+
+    #[test]
+    fn suppressed_and_impostor_links() {
+        for input in ["<https://discord.com/channels/1/2/3>", "https://evildiscord.com/channels/1/2/3", "https://discord.com.evil.test/channels/1/2/3", "discord.com/channels/1/2/3", "https://evil.test/discord.com/channels/1/2/3"] {
+            assert!(message_links(input).is_empty(), "{input}");
+        }
+        assert_eq!(message_links("http://ptb.discordapp.com/channels/1/2/3"), [(1, 2, 3)]);
     }
 
     #[test]

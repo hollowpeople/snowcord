@@ -1,7 +1,7 @@
 /// Every plugin started by itself: no warnings, and something to do.
 async fn each(run: &mut Run) -> Result<()> {
     let names = run.names.clone();
-    run.check("199 plugins", names.len() == 199, names.len());
+    run.check("201 plugins", names.len() == 201, names.len());
     for name in names {
         run.only(&[&name]).await?;
         let hooks = run.host().live.len();
@@ -326,7 +326,7 @@ async fn marks(run: &mut Run) -> Result<()> {
         ("MessageLinkEmbeds", "https://discord.com/channels/777000000000000001/555000000000000001/1", "Ann in general: linked words"),
     ] {
         run.only(&[feature]).await?;
-        run.show(json!({"id": "1", "author": person(ANN, "Ann"), "content": "linked words", "attachments": []}));
+        run.show(json!({"id": "1", "channel_id": CHANNEL.to_string(), "author": person(ANN, "Ann"), "content": "linked words", "attachments": []}));
         if feature == "UrlHighlighter" {
             run.set("UrlHighlighter_patterns", typed("special\\.example")).await?;
         }
@@ -1393,6 +1393,70 @@ fn yes(on: bool) -> Val {
 
 /// What works with other apps and services.
 async fn apps(run: &mut Run) -> Result<()> {
+    run.only(&["ShowHiddenThings"]).await?;
+    run.menu("ShowHiddenThings", "user", None, BOB).await?;
+    let page = run.page();
+    run.check("ShowHiddenThings", page.contains("2027-01-16T08:00:00+00:00"), &page);
+    run.menu("ShowHiddenThings", "user", None, CAT).await?;
+    let page = run.page();
+    run.check("ShowHiddenThings no timeout", page.contains("No timeout recorded"), &page);
+    run.menu("ShowHiddenThings", "guild", None, GUILD + 99).await?;
+    let page = run.page();
+    run.check("ShowHiddenThings invite pause", page.contains("Invites are paused"), &page);
+    run.menu("ShowHiddenThings", "guild", None, GUILD).await?;
+    let page = run.page();
+    run.check("ShowHiddenThings invites open", page.contains("Invites are not paused"), &page);
+    run.set("ShowHiddenThings_showTimeouts", yes(false)).await?;
+    run.menu("ShowHiddenThings", "user", None, BOB).await?;
+    let disabled = run.shown("Timeout details are disabled");
+    run.check("ShowHiddenThings timeout setting", disabled, ());
+    run.set("ShowHiddenThings_showInvitesPaused", yes(false)).await?;
+    run.menu("ShowHiddenThings", "guild", None, GUILD + 99).await?;
+    let disabled = run.shown("Invite pause status is disabled");
+    run.check("ShowHiddenThings invite setting", disabled, ());
+
+    run.only(&["BetterSearch"]).await?;
+    run.command("better-search", &[("query", variant("text", Some(text("hello & world includeNsfw:true embedType:image"))))]).await?;
+    let page = run.page();
+    let fetched = run.host().fetched.clone();
+    run.check("BetterSearch", page.contains("Ann: search result") && !page.contains("context only") && fetched.iter().any(|url| url == &format!("discord /guilds/{GUILD}/messages/search?channel_id={CHANNEL}&include_nsfw=true&embed_type=image&content=hello%20%26%20world")), (&page, &fetched));
+    run.click("Open").await?;
+    let opened = run.host().opened.clone();
+    run.check("BetterSearch opens result", opened.iter().any(|url| url.ends_with(&format!("/{CHANNEL}/3"))), opened);
+    for (query, expected) in [("slop:101", "Invalid value for slop"), ("indexing", "preparing this search"), ("forbidden", "doesn't allow"), ("empty", "")] {
+        let answer = run.command("better-search", &[("query", variant("text", Some(text(query))))]).await?;
+        let okay = if query == "empty" { run.page().contains("No matching messages") } else { answer.contains(expected) };
+        run.check(&format!("BetterSearch {query}"), okay, answer);
+    }
+
+    run.only(&["MessageLinkEmbeds"]).await?;
+    run.show(json!({"id": "1", "channel_id": CHANNEL.to_string(), "author": person(ANN, "Ann"), "content": "linked words", "attachments": []}));
+    let link = format!("https://discord.com/channels/{GUILD}/{CHANNEL}/1");
+    let source = |id, words: &str| message(id, ANN, words, json!({}));
+    let preview = run.under("MessageLinkEmbeds", source(910, &format!("{link} {link}"))).await?;
+    run.check("MessageLinkEmbeds deduplicates", preview.as_ref().is_some_and(|text| text.matches("linked words").count() == 1), &preview);
+    for (key, value, wanted) in [("listMode", "whitelist".to_owned(), false), ("idList", ANN.to_string(), true), ("listMode", "blacklist".to_owned(), false), ("idList", "".to_owned(), true)] {
+        run.set(&format!("MessageLinkEmbeds_{key}"), typed(&value)).await?;
+        let preview = run.under("MessageLinkEmbeds", source(910, &link)).await?;
+        run.check(&format!("MessageLinkEmbeds {key} {value}"), preview.is_some() == wanted, preview);
+    }
+    for listed in [GUILD, CHANNEL] {
+        run.set("MessageLinkEmbeds_idList", typed(&listed.to_string())).await?;
+        let preview = run.under("MessageLinkEmbeds", source(910, &link)).await?;
+        run.check(&format!("MessageLinkEmbeds blocks {listed}"), preview.is_none(), preview);
+    }
+    run.set("MessageLinkEmbeds_idList", typed("")).await?;
+    run.show(json!({"id": "1", "channel_id": CHANNEL.to_string(), "author": person(ANN, "Ann"), "content": "refreshed text", "attachments": []}));
+    let answer = run.command("clear-message-cache", &[]).await?;
+    let refreshed = run.under("MessageLinkEmbeds", source(910, &link)).await?;
+    run.check("MessageLinkEmbeds clear cache", answer.contains("cleared") && refreshed.as_ref().is_some_and(|text| text.contains("refreshed text")), refreshed);
+    let edited = run.under("MessageLinkEmbeds", source(910, "https://discord.com/channels/1/2/999")).await?;
+    run.check("MessageLinkEmbeds edited or unavailable", edited.is_none(), edited);
+    let suppressed = run.under("MessageLinkEmbeds", source(911, &format!("<{link}>"))).await?;
+    run.check("MessageLinkEmbeds suppressed", suppressed.is_none(), suppressed);
+    run.show(json!({"id": "1", "channel_id": DM.to_string(), "author": person(ANN, "Ann"), "content": "wrong channel", "attachments": []}));
+    let mismatch = run.under("MessageLinkEmbeds", source(912, &link)).await?;
+    run.check("MessageLinkEmbeds channel mismatch", mismatch.is_none(), mismatch);
     let gif = "https://example.org/happy-cat-123.gif";
     let media = |content: &str| message(born(NOW - 90_000), ANN, content, json!({"embeds": [{"type": "gifv", "url": gif}]}));
     run.only(&["ShowResourceChannels"]).await?;

@@ -502,6 +502,15 @@ async fn role_members(guild: u64, role: u64, name: &str, limit: usize) -> Done {
 
 async fn user(feature: F, child: Option<u32>, user: u64) -> Done {
     match feature {
+        #[cfg(plugin = "ShowHiddenThings")]
+        F::ShowHiddenThings => {
+            if !state::flag(feature, "showTimeouts") { return Err("Timeout details are disabled in this plugin's settings".to_owned()) }
+            let guild = ui::current_place().guild.ok_or("Open a server first")?;
+            let member = net::read(&format!("/guilds/{guild}/members/{user}")).await?;
+            let timeout = word(&member, "communication_disabled_until").map(|until| format!("Timeout recorded until {until}")).unwrap_or_else(|| "No timeout recorded".to_owned());
+            pages::open("Member Timeout", vec![Item::Line(timeout)]);
+        }
+
         #[cfg(plugin = "ClientSideBlock")]
         F::ClientSideBlock => live::choose(feature, user, "Their new messages are hidden. Reopen a channel to hide old ones", "Their messages show again"),
         #[cfg(plugin = "MessageNotifier")]
@@ -802,6 +811,14 @@ async fn everyone(guild: u64, channel: u64, what: u32) -> Done {
 
 async fn server(feature: F, child: Option<u32>, guild: u64) -> Done {
     match feature {
+        #[cfg(plugin = "ShowHiddenThings")]
+        F::ShowHiddenThings => {
+            if !state::flag(feature, "showInvitesPaused") { return Err("Invite pause status is disabled in this plugin's settings".to_owned()) }
+            let server = net::read(&format!("/guilds/{guild}")).await?;
+            let paused = list(&server, "features").iter().any(|value| value.text().as_deref() == Some("INVITES_DISABLED"));
+            pages::open("Invite Pause Status", vec![Item::Line(if paused { "Invites are paused" } else { "Invites are not paused" }.to_owned())]);
+        }
+
         #[cfg(plugin = "ServerInfo")]
         F::ServerInfo => {
             let json = net::read(&format!("/guilds/{guild}?with_counts=true")).await?;

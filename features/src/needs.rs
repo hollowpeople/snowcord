@@ -175,6 +175,7 @@ pub const MESSAGE: &[Row] = &[
 ];
 
 pub const USER: &[Row] = &[
+    row(F::ShowHiddenThings, "Member Timeout", "Id"),
     row(F::ClientSideBlock, "Hide or Show Messages", "EyeSlash"),
     row(F::MessageNotifier, "Notify Me of Messages, or Stop", "At"),
     row(F::SilenceUsers, "Silence or Unsilence Pings", "At"),
@@ -212,6 +213,7 @@ pub const CHANNEL: &[Row] = &[
 ];
 
 pub const GUILD: &[Row] = &[
+    row(F::ShowHiddenThings, "Invite Pause Status", "Id"),
     row(F::CleanChannelName, "Clean Channel List", "MagnifyingGlass"),
     row(F::ServerInfo, "Server Info", "Id"),
     row(F::BoostCounts, "Show Boosters", "MagnifyingGlass"),
@@ -239,12 +241,12 @@ pub const WEB: &[F] = &[
     F::ThemeLibrary, F::ZipPreview, F::OSINTToolkit, F::MusicRichPresence, F::RichPresence, F::TriviaAI, F::MoreStickers, F::XSOverlay, F::FileUpload, F::VoiceMessageTranscriber,
     F::SekaiStickers, F::ImageLink, F::CustomFolderIcons, F::CustomRPC, F::HopOn, F::ReplaceGoogleSearch, F::ShowConnections, F::SongLink,
     F::ContentWarning, F::DuplicateCategory, F::EmbeddedURLs, F::MessageBurst, F::ProfileSets, F::RepeatMessages, F::RevealAllSpoilers, F::ScheduledMessages, F::Securecord, F::SedEnhanced,
-    F::ShowMessageEmbeds, F::SilentDelete, F::SilentEdit, F::SplitLargeMessages,
+    F::BetterSearch, F::MessageLinkEmbeds, F::ShowMessageEmbeds, F::SilentDelete, F::SilentEdit, F::SplitLargeMessages,
 ];
 
 /// Which plugins have shortcuts, buttons or pages with something to press.
 pub const PRESSED: &[F] = &[
-    F::QuickReply, F::QuickThemeSwitcher, F::RecentDMSwitcher, F::ChannelTabs, F::ThemeLibrary, F::SilentEdit, F::ZipPreview, F::ReactionTimestamps, F::SecureBookmarks,
+    F::BetterSearch, F::QuickReply, F::QuickThemeSwitcher, F::RecentDMSwitcher, F::ChannelTabs, F::ThemeLibrary, F::SilentEdit, F::ZipPreview, F::ReactionTimestamps, F::SecureBookmarks,
     F::ShowRolesInChat, F::AdvancedPermissions, F::CustomUserColors, F::Timezones, F::ShowConnections, F::MutualGroupDMs, F::GitHubRepos, F::ServerInfo, F::BoostCounts, F::InRole, F::ScheduledMessages, F::SendTrail, F::IRememberYou,
     F::VoiceChannelLog, F::WhoReacted, F::ShowHiddenChannels, F::BetterMutualServers, F::SortFriends, F::ImplicitRelationships, F::BetterBlockedUsers,
     F::ProfileSets, F::DiscordHardened, F::OSINTToolkit, F::MutualScanner, F::PresenceLab, F::ExitSounds, F::ServerSearch, F::CommandPalette, F::MusicControls, F::FriendTags,
@@ -311,4 +313,6 @@ pub const COMMANDS: &[(F, u32, &str, &str, &[(&str, &str, Given)])] = &[
     (F::MessageFetchTimer, 25, "fetch-time", "Show the last message fetch time for this channel", &[]),
     (F::SekaiStickers, 24, "sekai", "Find Sekai sticker templates", &[("search", "Character or sticker name", Given::Text)]),
     (F::DiscordCleaner, 23, "clean-logs", "Delete Discord's log files older than a day", &[]),
+    (F::BetterSearch, 26, "better-search", "Search this channel with Illegalcord extra filters", &[("query", "Words and filters such as embedType:image or mentionEveryone:true", Given::Text)]),
+    (F::MessageLinkEmbeds, 27, "clear-message-cache", "Clear linked message previews and fetch them again", &[]),
 ];

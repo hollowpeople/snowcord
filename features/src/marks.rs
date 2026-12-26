@@ -162,6 +162,14 @@ fn message(feature: F, id: u64, message: &Message) -> Option<Rendered> {
         }
         #[cfg(plugin = "MessageLinkEmbeds")]
         F::MessageLinkEmbeds => {
+            with(|state| {
+                if state.linked.get(&id) != Some(&content) {
+                    if state.linked.len() > 2000 { state.linked.clear(); }
+                    state.linked.insert(id, content.clone());
+                    state.notes.remove(&(feature, id));
+                    state.asked.remove(&(feature, id));
+                }
+            });
             if reading::message_links(&content).is_empty() {
                 return None;
             }
@@ -348,29 +356,54 @@ fn channel(feature: F, channel: u64) -> Option<Rendered> {
 
 // What takes its time.
 
+#[cfg(plugin = "MessageLinkEmbeds")]
+pub fn clear_linked() {
+    with(|state| {
+        state.notes.retain(|(feature, _), _| *feature != F::MessageLinkEmbeds);
+        state.asked.retain(|(feature, _)| *feature != F::MessageLinkEmbeds);
+        state.linked.clear();
+        state.linked_generation = state.linked_generation.wrapping_add(1);
+    });
+    redraw(F::MessageLinkEmbeds, None);
+}
+
 pub async fn linked(id: u64) {
-    let content = find_message(id).await.and_then(|message| message.content()).unwrap_or_default();
+    let generation = with(|state| state.linked_generation);
+    let Some(source) = find_message(id).await else { return };
+    let content = source.content().unwrap_or_default();
+    let author = source.json().get("author").and_then(|author| state::id(&author, "id")).unwrap_or(0);
+    let ids = state::ids(F::MessageLinkEmbeds, "idList");
+    let whitelist = text(F::MessageLinkEmbeds, "listMode") == "whitelist";
     let mut lines = Vec::new();
-    for (_, channel, target) in reading::message_links(&content).into_iter().take(3) {
-        let found = match find_message(target).await {
+    let mut seen = std::collections::HashSet::new();
+    let mut tried = 0;
+    for (guild, channel, target) in reading::message_links(&content) {
+        if target == id || !seen.insert((channel, target)) { continue }
+        let listed = [guild, channel, author].iter().any(|id| *id != 0 && ids.contains(id));
+        if listed != whitelist { continue }
+        if tried == 5 { break }
+        tried += 1;
+        let found = match find_message(target).await.filter(|message| state::id(&message.json(), "channel_id") == Some(channel)) {
             Some(message) => Some(message.json()),
-            // Discord only lists messages around one, even for a single message.
             None => match net::read(&format!("/channels/{channel}/messages?limit=1&around={target}")).await {
-                Ok(list) => list.items().into_iter().find(|message| state::id(message, "id") == Some(target)),
+                Ok(list) => list.items().into_iter().find(|message| state::id(message, "id") == Some(target) && state::id(message, "channel_id") == Some(channel)),
                 Err(_) => None,
             },
         };
-        let Some(found) = found else {
-            lines.push("↪ A message you can't see".to_owned());
-            continue;
-        };
+        let Some(found) = found else { continue };
         let name = found.get("author").and_then(|author| shown(&author)).unwrap_or_else(|| "Someone".to_owned());
         let files = list(&found, "attachments").len();
+        let embeds = list(&found, "embeds").len();
         let text = word(&found, "content").unwrap_or_default();
         let files = if files > 0 { format!(" 📎 {files}") } else { String::new() };
-        lines.push(format!("↪ {name} in {}: {}{files}", state::channel(channel).await.0, short(&text, 300)));
+        let embeds = if embeds > 0 { format!(" [{embeds} embeds]") } else { String::new() };
+        lines.push(format!("↪ {name} in {}: {}{files}{embeds}", state::channel(channel).await.0, short(&text, 300)));
+        if lines.len() == 5 { break }
     }
-    note(F::MessageLinkEmbeds, id, Some(lines.join("\n")));
+    // A settings change or message edit can arrive while a request is pending.
+    if with(|state| state.linked_generation == generation && state.linked.get(&id) == Some(&content)) && state::ids(F::MessageLinkEmbeds, "idList") == ids && (text(F::MessageLinkEmbeds, "listMode") == "whitelist") == whitelist {
+        note(F::MessageLinkEmbeds, id, (!lines.is_empty()).then(|| lines.join("\n")));
+    }
 }
 
 pub async fn invites(id: u64) {

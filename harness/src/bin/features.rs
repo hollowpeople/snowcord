@@ -237,6 +237,16 @@ fn discord(path: &str) -> (u16, Json) {
     let message = |id: u64, author: Json, text: &str| json!({"id": id.to_string(), "channel_id": CHANNEL.to_string(), "author": author, "content": text, "timestamp": "2027-01-15T08:00:00+00:00", "attachments": []});
     let channel = |id: u64, name: &str, kind: u8, parent: Option<u64>| json!({"id": id.to_string(), "name": name, "type": kind, "parent_id": parent.map(|id| id.to_string()), "topic": null, "permission_overwrites": [{"id": "1", "type": 0, "allow": "0", "deny": "1024"}]});
     match path {
+        _ if path == format!("/guilds/{}", GUILD + 99) => (200, json!({"features": ["INVITES_DISABLED"]})),
+        _ if path.ends_with("/messages/search") => {
+            if query.contains("content=forbidden") { return (403, json!({"message": "Missing Access"})) }
+            if query.contains("content=indexing") { return (202, json!({"retry_after": 1})) }
+            if query.contains("content=empty") { return (200, json!({"total_results": 0, "messages": []})) }
+            (200, json!({"total_results": 1, "messages": [[
+                {"id": "2", "channel_id": CHANNEL.to_string(), "hit": false, "content": "context only"},
+                {"id": "3", "channel_id": CHANNEL.to_string(), "hit": true, "author": person(ANN, "Ann"), "content": "search result"}
+            ]]}))
+        },
         _ if path == format!("/channels/{CHANNEL}") => (200, json!({
             "id": CHANNEL.to_string(), "guild_id": GUILD.to_string(), "name": "general",
             "permission_overwrites": [
@@ -249,7 +259,7 @@ fn discord(path: &str) -> (u16, Json) {
         _ if path == "/users/@me/relationships" && query.is_empty() => (200, json!([{"id": ANN.to_string(), "type": 1, "user": person(ANN, "Ann")}])),
         _ if path == format!("/users/{ANN}") => (200, person(ANN, "Ann")),
         _ if path == format!("/users/{BOB}/profile") => (200, json!({"user": person(BOB, "Bob"), "user_profile": null})),
-        _ if path == format!("/guilds/{GUILD}/members/{BOB}") => (200, json!({"roles": ["9003"]})),
+        _ if path == format!("/guilds/{GUILD}/members/{BOB}") => (200, json!({"roles": ["9003"], "communication_disabled_until": "2027-01-16T08:00:00+00:00"})),
         _ if path == format!("/guilds/{GUILD}/members/{CAT}") => (200, json!({"roles": ["9002"]})),
         _ if path.ends_with("/widget.json") => (200, json!({"id": GUILD.to_string(), "name": "Rustaceans", "presence_count": 12, "channels": [{"id": "1", "name": "Lounge"}], "instant_invite": "https://discord.gg/crab"})),
         _ if path.ends_with("/profile") => (200, json!({

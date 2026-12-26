@@ -8,6 +8,7 @@ pub mod quote;
 pub mod reading;
 pub mod rng;
 pub mod secure;
+pub mod search;
 pub mod sekai;
 pub mod template;
 pub mod text;

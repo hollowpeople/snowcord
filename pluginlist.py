@@ -151,9 +151,9 @@ NOT = {
         PhilsPluginLibrary GhostClient SearchFix NoSystemBadge NoMiddleClickPaste IconViewer DiscordDevBanner BetterCommands MultiInstance""",
     "It serves the mod itself, and Legalcord has its own settings, updates and plugin list": """        IllegalcordTutorial NightcordPort ConfigEditor LegalWarnings IllegalcordEasterEgg""",
     "It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't": """AccountPanelServerProfile AddAttachments AlwaysAnimate BetterGifPicker BetterRoleDot
-        BetterSearch BetterSettings BetterUploadButton ColorSighted Decor FixCodeblockGap FullSearchContext LoadingQuotes
+        BetterSettings BetterUploadButton ColorSighted Decor FixCodeblockGap FullSearchContext LoadingQuotes
         MutedServersActivityBadge NoMaskedUrlPaste NoMosaic NoOnboardingDelay NoServerEmojis NoTypingAnimation NoUnblockToJump OverrideForumDefaults PermissionFreeWill
-        PictureInPicture ShikiCodeblocks ShowHiddenThings StreamerModeOn TypingTweaks UnlockedAvatarZoom USRBG AlwaysExpandProfiles
+        PictureInPicture ShikiCodeblocks StreamerModeOn TypingTweaks UnlockedAvatarZoom USRBG AlwaysExpandProfiles
         BannersEverywhere BetterActivities BetterAudioPlayer BetterBackreading BetterBanReasons BetterImageEditor CleanerChannelGroups
         DraftNavigator DragFavoriteEmotes Dragify EquiTweaks Equissant FrequentQuickSwitcher FullVCPFP
         HideServers UserPFP MediaPlaybackSpeed NoRoleHeaders PartyMode RemixRevived SidebarChat SongSpotlight StopAutoUnread TidalEmbeds UnlimitedAccounts VCPanelSettings

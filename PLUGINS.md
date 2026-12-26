@@ -4,11 +4,11 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 
 | Status | Plugins | Meaning |
 | --- | --- | --- |
-| Plugin | 199 | Rebuilt here, as a plugin of its own |
+| Plugin | 201 | Rebuilt here, as a plugin of its own |
 | Commands | 9 | Rebuilt here, as slash commands in the plugin MoreCommands |
 | Sunbird | 70 | One of Sunbird's own plugins does this already |
 | Partly | 38 | Something here or in Sunbird does part of it |
-| Not ported | 134 | Phoenix or Sunbird gives a plugin no way to do it that I found |
+| Not ported | 132 | Phoenix or Sunbird gives a plugin no way to do it that I found |
 | Declined | 6 | Left out on purpose |
 
 ## Plugin
@@ -29,6 +29,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | BetterPlusReacts | +:emoji: reacts to the last message, ++:emoji: to the one before it, and so on |
 | BetterPollDetails | Shows a poll's votes and shares before you vote |
 | BetterRoleContext | Copy role IDs and colors or view icons from server and person menus. No role editing |
+| BetterSearch | /better-search uses extra search filters in the current channel. Native search autocomplete stays unchanged |
 | BetterTimeMention | @time 24m, @time -2 hours, @time 3pm and @time UTC 02:45 become timestamps |
 | BoostCounts | Lists who boosts a server and how often |
 | BypassPinPrompt | Pins and unpins messages without asking you first |
@@ -109,7 +110,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | MessageBurst | Joins messages sent right after each other into one, while nobody else talks |
 | MessageColors | A swatch for colors like #FF0042 |
 | MessageFetchTimer | Shows the time spent fetching a channel’s newest messages in the channel list and with /fetch-time |
-| MessageLinkEmbeds | Shows the message a link points to |
+| MessageLinkEmbeds | Text previews below message links, with an ID allow/block list. Rich embeds and background styling are unavailable |
 | MessageNotifier | Popup when chosen people write anywhere. Toggle it in a person's menu |
 | MessagePeek | Shows the last message beside each person in your DM list |
 | MoreStickers | Sticker packs from LINE's store, sent as pictures. /sticker-add adds one, /stickers shows them |
@@ -161,6 +162,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | ShowBadgesInChat | Names an author's badges beside their name |
 | ShowConnections | Lists a person's linked accounts, with links to open them |
 | ShowHiddenChannels | Lists the names and topics of channels closed to you, in a server's menu |
+| ShowHiddenThings | Member timeouts and invite pause status from person/server menus. Native icons, tooltips and mod view are unavailable |
 | ShowMessageEmbeds | Shows previews for a message's links when it has none |
 | ShowResourceChannels | Shows resource channels in the sidebar as new server data loads. Reload Discord after toggling |
 | ShowRolesInChat | Shows an author's highest visible role beside their name. Hide roles from the server menu |
@@ -371,7 +373,6 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | BetterMicrophone | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
 | BetterRoleDot | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
 | BetterScreenshare | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| BetterSearch | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
 | BetterSettings | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
 | BetterUploadButton | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
 | BetterYouTubeEmbeds | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
@@ -453,7 +454,6 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | SecureZipper | It needs files, programs or connections on your computer, which plugins can't reach |
 | ServerBadges | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
 | ShikiCodeblocks | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| ShowHiddenThings | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
 | SidebarChat | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
 | SongSpotlight | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
 | SoundcloudRPC | It keeps your status in step with another service, and a plugin can only change a status Discord is already sending |

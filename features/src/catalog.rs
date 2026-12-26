@@ -122,7 +122,7 @@ features! {
         QuickReply "Ctrl+Up replies to an earlier message, Ctrl+Down to a later one, and Ctrl+Shift+Up edits your last" []
     }
     "Under and beside messages" {
-        MessageLinkEmbeds "Shows the message a link points to" []
+        MessageLinkEmbeds "Text previews below message links, with an ID allow/block list. Rich embeds and background styling are unavailable" [pick("listMode", "Use the ID list as", &[("blacklist", "Blacklist"), ("whitelist", "Whitelist")]), lines("idList", "Server, channel or linking author IDs, separated by commas", "")]
         BetterInvites "Shows a server's size and when its invite ends" []
         ToneIndicators "Explains tags like /srs and /j" []
         UnitConverter "Shows metric for imperial units and the other way around" []
@@ -343,6 +343,8 @@ features! {
         ShowResourceChannels "Shows resource channels in the sidebar as new server data loads. Reload Discord after toggling" []
         AdvancedPermissions "Lists channel permission overrides from the channel menu. The native permissions editor stays unchanged" []
         FixImagesQuality "Open full-resolution Discord attachments from the message menu. Inline image quality stays unchanged" []
+        ShowHiddenThings "Member timeouts and invite pause status from person/server menus. Native icons, tooltips and mod view are unavailable" [switch("showTimeouts", "Show timeout details from person menus", true), switch("showInvitesPaused", "Show invite pause status from server menus", true)]
+        BetterSearch "/better-search uses extra search filters in the current channel. Native search autocomplete stays unchanged" []
     }
 }
 

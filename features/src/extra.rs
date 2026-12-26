@@ -27,6 +27,33 @@ pub const PREVIOUS: u32 = 40_008;
 pub const PLAY: u32 = 40_009;
 pub const NEXT: u32 = 40_010;
 
+#[cfg(plugin = "BetterSearch")]
+pub async fn messages(query: &str, guild: Option<u64>, channel: u64) -> Result<(), String> {
+    let query = command_core::search::query(query)?;
+    let path = match guild {
+        Some(guild) => format!("/guilds/{guild}/messages/search?channel_id={channel}&{query}"),
+        None => format!("/channels/{channel}/messages/search?{query}"),
+    };
+    let result = net::read(&path).await?;
+    let groups = result.get("messages").ok_or("Discord is preparing this search. Try again shortly")?;
+    let total = id(&result, "total_results").unwrap_or(0);
+    let mut items = vec![Item::Line(format!("{total} matching messages. First page only."))];
+    let mut seen = std::collections::HashSet::new();
+    for group in groups.items().into_iter().take(25) {
+        for message in group.items() {
+            if message.get("hit").and_then(|v| v.boolean()) != Some(true) { continue }
+            let Some(target) = id(&message, "id") else { continue };
+            if id(&message, "channel_id") != Some(channel) || !seen.insert(target) { continue }
+            let author = message.get("author").and_then(|v| state::shown(&v)).unwrap_or_else(|| "Someone".to_owned());
+            let content = word(&message, "content").unwrap_or_else(|| "[no text]".to_owned());
+            items.push(Item::Row(format!("{author}: {}", short(&content, 300)), vec![("Open", Act::Go(guild, channel, Some(target)))]));
+        }
+    }
+    if items.len() == 1 { items.push(Item::Line("No matching messages on this page".to_owned())); }
+    pages::open("Better Search", items);
+    Ok(())
+}
+
 /// Asks the runtime for `name`. Sunbird's own runtime knows none of these.
 fn take(name: &str) -> Option<Held> {
     match tweaks::take(&format!("legalcord:{name}")) {
