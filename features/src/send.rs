@@ -24,7 +24,7 @@ fn changed(sent: &str, place: Place) -> String {
     let skip = |feature| words(feature, "skip");
     #[cfg(plugin = "ZeroWidthSanitizer")]
     {
-        out = wording::visible(&out);
+        out = sanitized(&out, false);
     }
     #[cfg(plugin = "Unindent")]
     {
@@ -196,6 +196,21 @@ pub fn prepare() {
 
 // Requests.
 
+#[cfg(plugin = "ZeroWidthSanitizer")]
+fn sanitized(content: &str, edit: bool) -> String {
+    if !flag(F::ZeroWidthSanitizer, if edit { "sanitizeEdits" } else { "sanitizeOutgoing" }) { return content.to_owned() }
+    let clean = wording::visible(content);
+    if clean != content {
+        if flag(F::ZeroWidthSanitizer, "showToastOnDetection") {
+            ui::toast(if edit { "ZeroWidthSanitizer: tracking characters removed from your edit" } else { "ZeroWidthSanitizer: tracking characters removed from your message" });
+        }
+        if flag(F::ZeroWidthSanitizer, "verboseLogs") {
+            crate::sunbird::plugin::log::write(crate::sunbird::plugin::log::Level::Info, &format!("ZeroWidthSanitizer removed {} invisible characters from {}", content.chars().count() - clean.chars().count(), if edit { "an edit" } else { "an outgoing message" }));
+        }
+    }
+    clean
+}
+
 /// What a request that posts or edits a message, or asks for a place to upload to, goes out as.
 pub fn request(method: Method, path: &str, body: &Body) -> Verdict {
     let path = path.split('?').next().unwrap_or(path);
@@ -225,6 +240,17 @@ pub fn request(method: Method, path: &str, body: &Body) -> Verdict {
         };
     }
     let mut edited = false;
+    #[cfg(any(plugin = "Unindent", plugin = "ZeroWidthSanitizer"))]
+    if matches!(method, Method::Patch) && message_edit_path(path)
+        && let Some(content) = state::word(&json, "content")
+    {
+        let mut clean = content.clone();
+        #[cfg(plugin = "Unindent")]
+        { clean = wording::unindent(&clean); }
+        #[cfg(plugin = "ZeroWidthSanitizer")]
+        { clean = sanitized(&clean, true); }
+        if clean != content { edited |= json.set("content", &state::quoted(&clean)); }
+    }
     if matches!(method, Method::Post) {
         if let Some(sticker) = with(|state| state.sticker.take()) {
             edited |= json.set("sticker_ids", &format!("[\"{sticker}\"]"));
@@ -250,6 +276,12 @@ pub fn request(method: Method, path: &str, body: &Body) -> Verdict {
         }
     }
     if edited { Verdict::Replace(json.to_text()) } else { Verdict::Keep }
+}
+
+fn message_edit_path(path: &str) -> bool {
+    let parts: Vec<_> = path.split('/').collect();
+    parts.len() == 5 && parts[0].is_empty() && parts[1] == "channels" && parts[3] == "messages"
+        && [parts[2], parts[4]].iter().all(|id| !id.is_empty() && id.bytes().all(|c| c.is_ascii_digit()))
 }
 
 // What takes its time.

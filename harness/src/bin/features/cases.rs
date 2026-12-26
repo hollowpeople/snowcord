@@ -47,6 +47,51 @@ async fn sending(run: &mut Run) -> Result<()> {
     run.only(&["ZeroWidthSanitizer"]).await?;
     run.sends("ZeroWidthSanitizer", "a\u{200b}b", "ab").await?;
     run.sends("ZeroWidthSanitizer: slash commands stay", "/a\u{200b}b", "/a\u{200b}b").await?;
+    let edit_path = format!("/channels/{CHANNEL}/messages/123");
+    let edited = run.request("patch", &edit_path, json!({"content":"a\u{200b}b", "flags":4})).await?;
+    run.check("ZeroWidthSanitizer edits and other fields", edited.as_ref().is_some_and(|body| body["content"] == "ab" && body["flags"] == 4), &edited);
+    run.set("ZeroWidthSanitizer_sanitizeOutgoing", variant("switch", Some(Val::Bool(false)))).await?;
+    run.sends("ZeroWidthSanitizer outgoing off", "a\u{200b}b", "a\u{200b}b").await?;
+    let edited = run.request("patch", &edit_path, json!({"content":"a\u{200b}b"})).await?;
+    run.check("ZeroWidthSanitizer edit independent", edited.as_ref().is_some_and(|body| body["content"] == "ab"), &edited);
+    run.set("ZeroWidthSanitizer_sanitizeEdits", variant("switch", Some(Val::Bool(false)))).await?;
+    let edited = run.request("patch", &edit_path, json!({"content":"a\u{200b}b"})).await?;
+    run.check("ZeroWidthSanitizer edits off", edited.as_ref().is_some_and(|body| body["content"] == "a\u{200b}b"), &edited);
+    run.set("ZeroWidthSanitizer_sanitizeOutgoing", variant("switch", Some(Val::Bool(true)))).await?;
+    run.set("ZeroWidthSanitizer_sanitizeEdits", variant("switch", Some(Val::Bool(true)))).await?;
+    run.set("ZeroWidthSanitizer_showToastOnDetection", variant("switch", Some(Val::Bool(false)))).await?;
+    run.set("ZeroWidthSanitizer_verboseLogs", variant("switch", Some(Val::Bool(true)))).await?;
+    run.wipe();
+    run.sends("ZeroWidthSanitizer all upstream invisibles", "private\u{ad}\u{200f}\u{206f}body", "privatebody").await?;
+    let logs = run.host().logs.clone();
+    let toasts = run.host().shown.clone();
+    run.check("ZeroWidthSanitizer metadata only logs and silent option", toasts.is_empty() && logs.iter().any(|line| line.contains("3 invisible characters")) && logs.iter().all(|line| !line.contains("private")), (logs, toasts));
+    let unrelated = run.request("patch", "/users/@me", json!({"content":"a\u{200b}b"})).await?;
+    run.check("ZeroWidthSanitizer ignores non-message writes", unrelated.as_ref().is_some_and(|body| body["content"] == "a\u{200b}b"), &unrelated);
+
+    run.only(&["Unindent"]).await?;
+    let edited = run.request("patch", &edit_path, json!({"content":"```rs\n    é\n  \n    漢字\n```", "attachments":[]})).await?;
+    run.check("Unindent edits preserve short blanks and attachments", edited.as_ref().is_some_and(|body| body["content"] == "```rs\né\n  \n漢字\n```" && body["attachments"] == json!([])), &edited);
+    let unrelated = run.request("patch", &format!("{edit_path}/reactions"), json!({"content":"```\n  a\n```"})).await?;
+    run.check("Unindent ignores message subresources", unrelated.as_ref().is_some_and(|body| body["content"] == "```\n  a\n```"), &unrelated);
+
+    run.only(&["WriteUpperCase"]).await?;
+    run.sends("WriteUpperCase blocked prefixes", "okay. hello!)]\tworld?\nnext", "okay. Hello!)]\tWorld?\nNext").await?;
+    run.set("WriteUpperCase_skip", typed("he, é")).await?;
+    run.sends("WriteUpperCase configured prefixes", "hello. école. next", "hello. école. Next").await?;
+
+    run.only(&["EmbeddedURLs"]).await?;
+    run.sends("EmbeddedURLs origin and punctuation", "(HTTPS://X.COM/a?x=1#f), https://vt.tiktok.com/abc!", "(https://www.fxtwitter.com/a?x=1#f), https://www.tnktok.com/abc!").await?;
+    run.sends("EmbeddedURLs unrelated origins stay", "https://x.com.evil/a https://twitter.com/a https://x.com:444/a", "https://x.com.evil/a https://twitter.com/a https://x.com:444/a").await?;
+
+    run.only(&["NormalizeMessageLinks"]).await?;
+    run.press("NormalizeMessageLinks", None, message(123, ANN, "hello", json!({}))).await?;
+    let copied = run.host().copied.clone();
+    run.check("NormalizeMessageLinks copies canonical link", copied == [format!("https://discord.com/channels/{GUILD}/{CHANNEL}/123")], &copied);
+    run.wipe();
+    run.press("NormalizeMessageLinks", None, message(124, ANN, "dm", json!({"channel_id":DM.to_string(), "guild_id":null}))).await?;
+    let copied = run.host().copied.clone();
+    run.check("NormalizeMessageLinks DM does not inherit open server", copied == [format!("https://discord.com/channels/@me/{DM}/124")], &copied);
 
     run.only(&["AtSomeone"]).await?;
     run.emit("MESSAGE_CREATE", message(born(NOW - 9000), ANN, "hello", json!({}))).await?;

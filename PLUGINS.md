@@ -122,7 +122,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | MusicRichPresence | Shows the music you scrobble to Last.fm or ListenBrainz as your activity. Needs Legalcord |
 | MutualGroupDMs | Shared group chats, member counts and open actions from the user menu. Native profile tabs and avatars are unavailable |
 | MutualScanner | Finds members of your servers who share a friend with you, in a settings tab of its own. Scanning can put your account at risk |
-| NormalizeMessageLinks | Sends Canary and PTB message links as normal ones |
+| NormalizeMessageLinks | Copies canonical message links from a message menu; also normalizes sent links |
 | NoRPC | Keeps every game and app off your status. Your custom status and Spotify stay |
 | NoServerEmojis | Filters recognized custom-emoji markup in autocomplete. Requires the updated Legalcord client; unrecognized native insert formats stay unchanged |
 | OnePingPerDM | Only the first unread message of a DM makes a sound |
@@ -196,7 +196,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | ToneIndicators | Explains tags like /srs and /j |
 | TriviaAI | Has an AI answer a message, from its menu. The message goes to the AI service you choose |
 | TypingFriends | Marks friends typing to you or in your servers |
-| Unindent | Removes the shared indentation of code blocks |
+| Unindent | Removes shared code-block indentation on sends and edits; native rendering is unchanged |
 | UnitConverter | Shows metric for imperial units and the other way around |
 | UniversalMention | @ and a user id becomes a mention, whoever it is |
 | UnreadCountBadge | Shows how many unread messages a channel has |
@@ -216,9 +216,9 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | WhitelistedEmojis | Shows only the custom emojis you allow, others as their name |
 | WhoReacted | Lists up to 100 users for regular and super reactions, from the message menu. No inline avatars or read-only filtering |
 | WhosWatching | Popup when someone starts watching your stream |
-| WriteUpperCase | Starts each sentence with a capital |
+| WriteUpperCase | Capitalizes sentence starts except configured prefixes |
 | XSOverlay | Shows messages and calls in VR, through XSOverlay. Needs Legalcord |
-| ZeroWidthSanitizer | Removes invisible characters from what you send |
+| ZeroWidthSanitizer | Removes upstream invisible characters, including emoji joiners, on sends and edits |
 | ZipPreview | Lists what is in an attached ZIP file without saving it |
 
 ## Commands

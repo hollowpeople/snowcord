@@ -167,6 +167,14 @@ pub async fn message(feature: F, child: Option<u32>, message: &Message) -> Done 
     let guild = message.guild().or_else(|| ui::current_place().guild);
     let path = format!("/channels/{channel}/messages/{at}");
     match feature {
+        #[cfg(plugin = "NormalizeMessageLinks")]
+        F::NormalizeMessageLinks => {
+            let place = ui::current_place();
+            let guild = message.guild().or_else(|| (place.channel == Some(channel)).then_some(place.guild).flatten());
+            let guild = guild.map_or_else(|| "@me".to_owned(), |id| id.to_string());
+            ui::copy(&format!("https://discord.com/channels/{guild}/{channel}/{at}"));
+            ui::toast("Copied message link");
+        }
         #[cfg(plugin = "RepeatMessages")]
         F::RepeatMessages => send::say(channel, &content).await?,
         #[cfg(plugin = "HideMessages")]

@@ -149,6 +149,7 @@ const fn with_rows(feature: F, label: &'static str, icon: &'static str, children
 }
 
 pub const MESSAGE: &[Row] = &[
+    row(F::NormalizeMessageLinks, "Copy Normalized Message Link", "Copy"),
     row(F::RepeatMessages, "Repeat", "Reply"),
     row(F::HideMessages, "Hide Until Restart", "EyeSlash"),
     danger(F::SilentDelete, "Silent Delete"),
@@ -236,7 +237,7 @@ pub const GUILD: &[Row] = &[
 ];
 
 /// Which plugins change or stop requests on their way to Discord.
-pub const REQUESTS: &[F] = &[F::MessageFetchTimer, F::StickerPaste, F::FixFileExtensions, F::Securecord, F::SilentGroupCall, F::InviteDefaults, F::CustomStreamPreview];
+pub const REQUESTS: &[F] = &[F::Unindent, F::ZeroWidthSanitizer, F::MessageFetchTimer, F::StickerPaste, F::FixFileExtensions, F::Securecord, F::SilentGroupCall, F::InviteDefaults, F::CustomStreamPreview];
 /// Which plugins rewrite API responses outside message history.
 pub const WORN: &[F] = &[F::BadgeSelector, F::ShowResourceChannels];
 /// Which plugins read Discord's answers.

@@ -1337,7 +1337,13 @@ async fn run_harness() -> Result<()> {
     let engine = Engine::new(&config)?;
     let host = Host { picture: include_bytes!("../../picture.png").to_vec(), channel: CHANNEL, status: "online".to_owned(), ..Host::default() };
     let mut run = Run::new(engine, path.into(), host);
-    // ONLY=apps skips straight to the last part. ONLY=menus isolates the menu suite.
+    // ONLY=apps skips straight to the last part. ONLY=menus or sending isolates a suite.
+    if std::env::var("ONLY").as_deref() == Ok("sending") {
+        Box::pin(sending(&mut run)).await?;
+        println!("{} passed, {} failed", run.passed, run.failed);
+        if run.failed > 0 { std::process::exit(1); }
+        return Ok(());
+    }
     if std::env::var("ONLY").as_deref() == Ok("menus") {
         Box::pin(menus(&mut run)).await?;
         println!("{} passed, {} failed", run.passed, run.failed);

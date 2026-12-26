@@ -169,7 +169,7 @@ fn rewire() {
     {
         hooks.push(Box::new(intercept_requests(POSTS, &path(Method::Post, "/channels/", Some("/messages")))));
     }
-    #[cfg(plugin = "Securecord")]
+    #[cfg(any(plugin = "Securecord", plugin = "Unindent", plugin = "ZeroWidthSanitizer"))]
     {
         hooks.push(Box::new(intercept_requests(EDITS, &path(Method::Patch, "/channels/", None))));
     }

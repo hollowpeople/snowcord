@@ -166,7 +166,29 @@ fn periods(text: &str) -> String {
 
 /// WriteUpperCase.
 pub fn upper_sentences(text: &str, skip: &[String]) -> String {
-    around(text, |text| sentences(&text, skip))
+    let mut out = String::with_capacity(text.len());
+    let mut start = 0;
+    let mut ended = false;
+    let mut gap = false;
+    for (at, c) in text.char_indices() {
+        if ended && c.is_whitespace() {
+            let sentence = &text[start..at];
+            let lower = sentence.to_lowercase();
+            if skip.iter().any(|prefix| lower.starts_with(&prefix.to_lowercase())) { out.push_str(sentence) } else { out.push_str(&capital(sentence)) }
+            start = at;
+            ended = false;
+            gap = true;
+        }
+        if gap && c.is_whitespace() {
+            out.push(c);
+            start = at + c.len_utf8();
+        } else { gap = false; }
+        ended = matches!(c, '.' | '!' | '?') || (ended && matches!(c, '\'' | '"' | ')' | ']'));
+    }
+    let sentence = &text[start..];
+    let lower = sentence.to_lowercase();
+    if skip.iter().any(|prefix| lower.starts_with(&prefix.to_lowercase())) { out.push_str(sentence) } else { out.push_str(&capital(sentence)) }
+    out
 }
 
 #[derive(Clone, Copy, Default)]
@@ -327,15 +349,40 @@ pub fn reversed(text: &str) -> String {
 
 /// EmbeddedURLs: links to sites that don't embed, by mirrors that do.
 pub fn embeddable(text: &str) -> String {
-    const MIRRORS: [(&str, &str); 6] = [
-        ("https://www.tiktok.com/", "https://www.tnktok.com/"),
-        ("https://vt.tiktok.com/", "https://www.tnktok.com/"),
-        ("https://x.com/", "https://www.fxtwitter.com/"),
-        ("https://twitter.com/", "https://www.fxtwitter.com/"),
-        ("https://www.twitter.com/", "https://www.fxtwitter.com/"),
-        ("https://www.instagram.com/", "https://www.kkinstagram.com/"),
+    const MIRRORS: [(&str, &str); 5] = [
+        ("www.tiktok.com", "www.tnktok.com"),
+        ("vt.tiktok.com", "www.tnktok.com"),
+        ("x.com", "www.fxtwitter.com"),
+        ("www.twitter.com", "www.fxtwitter.com"),
+        ("www.instagram.com", "www.kkinstagram.com"),
     ];
-    links(text, |link| MIRRORS.iter().find_map(|(from, to)| Some(format!("{to}{}", link.strip_prefix(from)?))))
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    while at < text.len() {
+        let rest = &text[at..];
+        if rest.get(..8).is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://")) {
+            let end = rest.find(|c: char| c.is_whitespace() || "<>()".contains(c)).unwrap_or(rest.len());
+            let link = &rest[..end];
+            let clean = link.trim_end_matches([',', '.', '!', '?']);
+            let host_end = clean[8..].find(['/', '?', '#']).map_or(clean.len(), |end| end + 8);
+            let authority = clean[8..host_end].rsplit('@').next().unwrap_or_default();
+            let host = authority.strip_suffix(":443").unwrap_or(authority);
+            if let Some((_, mirror)) = MIRRORS.iter().find(|(from, _)| host.eq_ignore_ascii_case(from)) {
+                out.push_str("https://");
+                out.push_str(mirror);
+                let path = &clean[host_end..];
+                if !path.starts_with('/') { out.push('/'); }
+                out.push_str(path);
+                out.push_str(&link[clean.len()..]);
+            } else { out.push_str(link); }
+            at += end;
+        } else {
+            let c = rest.chars().next().unwrap();
+            out.push(c);
+            at += c.len_utf8();
+        }
+    }
+    out
 }
 
 /// NormalizeMessageLinks: canary and PTB message links as plain ones.
@@ -365,11 +412,12 @@ fn links(text: &str, change: impl Fn(&str) -> Option<String>) -> String {
 /// Unindent: code blocks without the indentation all their lines share.
 pub fn unindent(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
+    let fences = text.matches("```").count();
     for (at, part) in text.split("```").enumerate() {
         if at > 0 {
             out.push_str("```");
         }
-        let closed = text.matches("```").count() > at;
+        let closed = fences > at;
         let Some((first, body)) = (at % 2 == 1 && closed).then(|| part.split_once('\n')).flatten() else {
             out.push_str(part);
             continue;
@@ -379,21 +427,16 @@ pub fn unindent(text: &str) -> String {
         out.push_str(first);
         for line in body.split('\n') {
             out.push('\n');
-            out.push_str(line.get(shared..).unwrap_or_default());
+            let spaces = line.len() - line.trim_start_matches(' ').len();
+            out.push_str(if spaces >= shared { &line[shared..] } else { line });
         }
     }
     out
 }
 
-/// ZeroWidthSanitizer: `text` without characters that can't be seen. Joined emojis keep theirs.
+/// ZeroWidthSanitizer: matches the upstream invisible-character set, including emoji joiners.
 pub fn visible(text: &str) -> String {
-    let all: Vec<char> = text.chars().collect();
-    let joins = |c: Option<&char>| c.is_some_and(|c| *c as u32 >= 0x2190 && !hidden(*c));
-    all.iter()
-        .enumerate()
-        .filter(|(at, c)| !hidden(**c) || (**c == '\u{200D}' && *at > 0 && joins(all.get(at - 1)) && joins(all.get(at + 1))))
-        .map(|(_, c)| c)
-        .collect()
+    text.chars().filter(|c| !hidden(*c)).collect()
 }
 
 fn hidden(c: char) -> bool {
@@ -634,8 +677,8 @@ mod tests {
         assert_eq!(polish("i cant go. it's late", how, &[]), "I cannot go. It is late.");
         assert_eq!(polish("youll see https://a.b/c", Polish { apostrophes: true, ..Default::default() }, &[]), "you'll see https://a.b/c");
         assert_eq!(polish("dog's bone", how, &[]), "Dog's bone.");
-        assert_eq!(upper_sentences("hi there. ok bye! \"yes\" no", &["ok".to_owned()]), "Hi there. ok bye! \"Yes\" no");
-        assert_eq!(upper_sentences("https://a.b ok", &[]), "https://a.b ok");
+        assert_eq!(upper_sentences("hi there. ok bye! \"yes\" no", &["ok".to_owned()]), "Hi there. ok bye! \"yes\" no");
+        assert_eq!(upper_sentences("https://a.b ok", &["http".to_owned()]), "https://a.b ok");
     }
 
     #[test]
@@ -660,9 +703,38 @@ mod tests {
     }
 
     #[test]
-    fn hidden_characters_go_but_emojis_stay() {
+    fn hidden_characters_match_upstream() {
         assert_eq!(visible("a\u{200B}b\u{200D}c"), "abc");
-        assert_eq!(visible("👩\u{200D}💻"), "👩\u{200D}💻");
+        assert_eq!(visible("👩\u{200D}💻"), "👩💻");
+        assert_eq!(visible("a\u{ad}\u{200e}\u{202e}\u{2064}\u{206f}\u{feff}b"), "ab");
+        assert_eq!(visible("é\u{200c}漢字\u{2065}😀"), "é漢字\u{2065}😀");
+    }
+
+    #[test]
+    fn uppercase_uses_prefixes_and_sentence_boundaries() {
+        let skip = vec!["ok".into(), "http".into()];
+        assert_eq!(upper_sentences("okay. hello!)]\tworld?\nnext", &skip), "okay. Hello!)]\tWorld?\nNext");
+        assert_eq!(upper_sentences("first\nsecond", &skip), "First\nsecond");
+        assert_eq!(upper_sentences("  first. second", &skip), "  first. Second");
+        assert_eq!(upper_sentences("école. über", &skip), "École. Über");
+        assert_eq!(upper_sentences("HTTP://example.com. okay", &skip), "HTTP://example.com. okay");
+    }
+
+    #[test]
+    fn social_links_match_exact_upstream_origins() {
+        assert_eq!(embeddable("(HTTPS://X.COM/a?x=1#frag), https://vt.tiktok.com/abc!"), "(https://www.fxtwitter.com/a?x=1#frag), https://www.tnktok.com/abc!");
+        assert_eq!(embeddable("https://www.instagram.com?x=1 https://www.twitter.com:443/a."), "https://www.kkinstagram.com/?x=1 https://www.fxtwitter.com/a.");
+        for unchanged in ["http://x.com/a", "https://x.com.evil/a", "https://x.com:444/a", "https://x.com@evil.test/a", "https://twitter.com/a"] {
+            assert_eq!(embeddable(unchanged), unchanged);
+        }
+        assert_eq!(embeddable("`https://x.com/a`"), "`https://www.fxtwitter.com/a`");
+    }
+
+    #[test]
+    fn unindent_preserves_short_blank_lines_and_multibyte_text() {
+        assert_eq!(unindent("```rs\n    é\n  \n    漢字\n```"), "```rs\né\n  \n漢字\n```");
+        assert_eq!(unindent("```\n\té\n\t  😀\n```"), "```\né\n  😀\n```");
+        assert_eq!(unindent("```inline``` and ```\n    x\n```"), "```inline``` and ```\nx\n```");
     }
 
     #[test]

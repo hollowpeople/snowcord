@@ -76,13 +76,13 @@ features! {
         PolishWording "Fixes the grammar of what you send" [
             switch("apostrophes", "Add missing apostrophes", true), switch("expand", "Expand contractions", false), switch("capitals", "Capitalize sentences", false),
             switch("periods", "End lines with a period", false), text("skip", "Words never capitalized", "")]
-        WriteUpperCase "Starts each sentence with a capital" [text("skip", "Words never capitalized", "http, https, ok")]
+        WriteUpperCase "Capitalizes sentence starts except configured prefixes" [text("skip", "Strings not to capitalize (comma separated)", "http, https, ok")]
         Ingtoninator "Ends a random word of your message in ington" []
         TalkInReverse "Sends your messages backwards" []
         EmbeddedURLs "Sends TikTok, X and Instagram links as ones that show their video or post" []
-        NormalizeMessageLinks "Sends Canary and PTB message links as normal ones" []
-        Unindent "Removes the shared indentation of code blocks" []
-        ZeroWidthSanitizer "Removes invisible characters from what you send" []
+        NormalizeMessageLinks "Copies canonical message links from a message menu; also normalizes sent links" []
+        Unindent "Removes shared code-block indentation on sends and edits; native rendering is unchanged" []
+        ZeroWidthSanitizer "Removes upstream invisible characters, including emoji joiners, on sends and edits" [switch("sanitizeOutgoing", "Sanitize outgoing messages", true), switch("sanitizeEdits", "Sanitize edited messages", true), switch("showToastOnDetection", "Notify when invisible characters are removed", true), switch("verboseLogs", "Log detection counts without message contents", false)]
         MessageBurst "Joins messages sent right after each other into one, while nobody else talks" [number("seconds", "Within seconds", 3.0), switch("space", "Join with a space, not a new line", false)]
         SplitLargeMessages "Sends a message over the limit in parts" [number("limit", "Characters per part", 2000.0), number("delay", "Seconds between parts", 1.0)]
         StickerPaste "A picked sticker waits and goes out with your next message" []
