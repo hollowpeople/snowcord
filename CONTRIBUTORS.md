@@ -4,8 +4,6 @@ Snow Phoenix is an independent continuation of [Legalcord Phoenix](https://githu
 
 [heavenlysnow](https://github.com/heavenlysnow) maintains and helped develop this fork.
 
-ChatGPT is credited as an AI development contributor, assisting with plugin ports, Phoenix hooks, bug fixes, tests and documentation under the maintainer's direction.
-
-Claude also assisted with development.
+Claude and ChatGPT assisted with plugin ports, Phoenix hooks, bug fixes, tests and documentation.
 
 The runtime derives from Sunbird. Plugin behavior and source credits include Illegalcord, Equicord, Vencord and their contributors. Snow Phoenix is not an official release of those projects or Discord.
