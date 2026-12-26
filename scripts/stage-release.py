@@ -98,11 +98,11 @@ def stage(args):
         "plugins": len(plugins), "sunbird_plugins": len(sunbird),
         "sunbird_provenance": "Recovered from supplied distribution; local source folders exist; not rebuilt in this pass",
         "excluded": "Signing keys, .git metadata, local credentials, and unreviewed provided plugin binaries",
-        "validation": "Local compile/tests only; installer was not run against Discord; no GitHub release was created",
+        "validation": "Local builds/tests and offline locator checks only; see docs/COMPATIBILITY.md. Installer was not run against Discord. Publication is a separate step.",
     }
     (output / "release-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     (output / "SHA256SUMS.txt").write_text("".join(f"{sha(p)}  {p.name}\n" for p in assets), encoding="utf-8")
-    (output / "RELEASE_NOTES.md").write_text(f"# Snow Phoenix {args.version}\n\nLocal preview only. Nothing has been uploaded or published.\n\nNew navy/ice installer styling and snowflake mark; Snow Phoenix client headings; upstream licenses and credits retained. Existing settings paths and capability IDs remain compatible.\n\nIncludes the current {len(plugins)} plugin bundles and {len(sunbird)} Sunbird bundles with local source. Supplied archives containing signing keys and unreviewed extra binaries are input references, not published assets. Native favorite-store sorting and live-client validation remain pending as documented in the source.\n", encoding="utf-8")
+    (output / "RELEASE_NOTES.md").write_text(f"# Snow Phoenix {args.version}\n\nPreview asset snapshot. See the GitHub release and docs/COMPATIBILITY.md for compatibility and validation details.\n\nSnow Phoenix client and installer branding; upstream licenses and credits retained. Existing settings paths and capability IDs remain compatible.\n\nIncludes the current {len(plugins)} plugin bundles and {len(sunbird)} Sunbird bundles with local source. Supplied archives containing signing keys and unreviewed extra binaries are input references, not published assets. Native favorite-store sorting, optional hook gaps and live-client validation remain pending as documented in the source.\n", encoding="utf-8")
     # Reopen outputs and verify their inventories and contents rather than trusting packing alone.
     for path in [zip_path, distro]:
         with zipfile.ZipFile(path) as archive:

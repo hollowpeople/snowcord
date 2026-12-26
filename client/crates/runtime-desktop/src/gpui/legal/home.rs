@@ -133,7 +133,7 @@ fn support(b: &Builder) -> RawDiv {
       s.solid_background(NAVY);
    });
    let mut words = b.v_stack(10.0);
-   words = b.push_div(words, b.text_block("Snow Phoenix", "An independent Phoenix plugin build. Local preview; publishing is on hold."));
+   words = b.push_div(words, b.text_block("Snow Phoenix", "An independent Phoenix plugin build. Preview releases and updates are available from heavenlysnow/snow-phoenix."));
    words = b.push_div(words, b.text_block("Credits", "Based on Legalcord Phoenix by conciers, Sunbird and the Illegalcord / Equicord / Vencord plugin projects."));
    let mut mark = b.v_stack(4.0);
    if let Some(line) = b.text_line_weighted("SP", ICE, 32.0, Some(700.0)) { mark = b.push_div(mark, line); }

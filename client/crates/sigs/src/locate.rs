@@ -2773,13 +2773,23 @@ pub const WINDOWS_RESTART_SCRIPT: &str = r#"
             }
             "#;
 
-/// Where [`WINDOWS_RESTART_SCRIPT`] sits, read from the image alone.
+/// Ctrl+R launches `Discord.exe --phoenix-relaunch <pid>` on Windows.
 #[cfg(desktop_locators)]
-pub fn windows_restart_script(image: &Image<'_>) -> Found<usize> {
-   crate::one(
-      "Windows restart script",
-      &image.find_data(WINDOWS_RESTART_SCRIPT.as_bytes()),
-   )
+pub const RELAUNCH_FLAG: &[u8] = b"--phoenix-relaunch";
+
+/// Where [`WINDOWS_RESTART_SCRIPT`] sits, or `None` on native-only builds.
+/// Windows 2.0.101989 dropped the GPUI script. Earlier builds have both
+/// paths, so the native flag alone must not hide a changed script.
+#[cfg(desktop_locators)]
+pub fn windows_restart_script(image: &Image<'_>) -> Found<Option<usize>> {
+   let scripts = image.find_data(WINDOWS_RESTART_SCRIPT.as_bytes());
+   if scripts.is_empty()
+      && image.find_data(b"ZED_RESTART_").is_empty()
+      && !image.find_data(RELAUNCH_FLAG).is_empty()
+   {
+      return Ok(None);
+   }
+   crate::one("Windows restart script", &scripts).map(Some)
 }
 
 /// The `ClientAccessGate` read the runtime makes answer "no gate".
@@ -2787,33 +2797,57 @@ pub fn windows_restart_script(image: &Image<'_>) -> Found<usize> {
 /// The blocked page calls the `signed_in && access(..) != 2` stub, whose first
 /// call is the read, and then the read itself. Builds since 2.0.101334 inline
 /// the stub's `!= 2` test into the page, leaving the read as the call whose
-/// result the page compares with 2; [`gate_read_by_cmp`] catches that form.
+/// result the page compares with 2; [`gate_reads_by_cmp`] catches that form.
 pub fn access_gate<'ix>(ix: &'ix Index<'ix>) -> Found<Func<'ix>> {
    const STUB: usize = 64;
 
-   let page = ix
+   if let Ok(page) = ix
       .literal(b"desktop_access_gate_blocked")
+      .one("access gate page")
+   {
+      let reads = page
+         .calls()
+         .windows(2)
+         .filter_map(|pair| {
+            let stub = ix.func(pair[0]).ok()?;
+            (stub.size() <= STUB && stub.calls().first() == Some(&pair[1]))
+               .then(|| ix.func(pair[1]).ok())
+               .flatten()
+         })
+         .collect::<Vec<Func<'ix>>>();
+
+      return crate::one("access gate read", &reads)
+         .or_else(|_| crate::one("access gate read", &gate_reads_by_cmp(ix, &page)));
+   }
+
+   // Windows 2.0.101989 renamed `desktop_access_gate_blocked` to
+   // `access gate shown blocked`. That function checks the gate read twice in
+   // a row (`!= 2`, then bit 0) before another `!= 2` call.
+   let page = ix
+      .literal(b"access gate shown blocked")
       .one("access gate page")?;
-   let reads = page
+   let reads = gate_reads_by_cmp(ix, &page);
+   if let Ok(read) = crate::one("access gate read", &reads) {
+      return Ok(read);
+   }
+   let repeated = page
       .calls()
       .windows(2)
-      .filter_map(|pair| {
-         let stub = ix.func(pair[0]).ok()?;
-         (stub.size() <= STUB && stub.calls().first() == Some(&pair[1]))
-            .then(|| ix.func(pair[1]).ok())
-            .flatten()
-      })
-      .collect::<Vec<Func<'ix>>>();
-
-   crate::one("access gate read", &reads).or_else(|_| gate_read_by_cmp(ix, &page))
+      .filter(|pair| pair[0] == pair[1])
+      .map(|pair| pair[0])
+      .collect::<Vec<_>>();
+   let narrowed = reads
+      .into_iter()
+      .filter(|func| repeated.contains(&func.start))
+      .collect::<Vec<_>>();
+   crate::one("access gate read", &narrowed)
 }
 
-/// The gate read where the `access(..) != 2` test is inlined into the page:
-/// the page's own call whose returned value the next `cmp` tests against 2. The
+/// Calls in `page` whose returned value the next `cmp` tests against 2. The
 /// read answers the gate enum in the return register, which x86-64 compares
 /// directly (`cmp al, 2`); arm64 first masks it into another register (`and w,
 /// w0, #0xff`), so [`zero_extend`] follows that register into the `cmp`.
-fn gate_read_by_cmp<'ix>(ix: &'ix Index<'ix>, page: &Func<'ix>) -> Found<Func<'ix>> {
+fn gate_reads_by_cmp<'ix>(ix: &'ix Index<'ix>, page: &Func<'ix>) -> Vec<Func<'ix>> {
    let ret = ix.isa.ret();
    let steps = page.steps();
    let mut reads = steps
@@ -2835,8 +2869,7 @@ fn gate_read_by_cmp<'ix>(ix: &'ix Index<'ix>, page: &Func<'ix>) -> Found<Func<'i
       .collect::<Vec<Func<'ix>>>();
    reads.sort_unstable_by_key(|func| func.start);
    reads.dedup_by_key(|func| func.start);
-
-   crate::one("access gate read", &reads)
+   reads
 }
 
 /// `(dst, src)` of an arm64 `and wd, wn, #0xff`, the byte zero-extension the

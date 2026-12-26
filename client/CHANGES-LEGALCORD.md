@@ -1,5 +1,11 @@
 # Legalcord
 
+## Snow Phoenix 2026.12.27 compatibility preview
+
+- Backported the 2.0.101989 access-gate anchor and settings renderer/page-writer fixes from Sunbird commit 0f6b728579fdc223132291bbc1f2907a1af2f456.
+- Restored offline resolution of settings sliders and color swatches; the color control uses its decoded SharedString calling convention. Native-only Windows restart no longer requires a removed GPUI script.
+- Kept the custom Snow Phoenix sidebar and previous-build paths. Live UI validation remains pending; 29 unrelated optional locators still fail on this build. See docs/COMPATIBILITY.md in the root source tree.
+
 ## Snow Phoenix compatibility handling
 
 - Resolve the settings section and GPUI prerequisites before exposing the Phoenix Dev page. Missing render anchors no longer trigger that visibility change. This does not add compatibility with Discord 2.0.101989.
