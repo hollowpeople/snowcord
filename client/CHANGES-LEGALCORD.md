@@ -1,5 +1,11 @@
 # Legalcord
 
+## Snow Phoenix compatibility handling
+
+- Resolve the settings section and GPUI prerequisites before exposing the Phoenix Dev page. Missing render anchors no longer trigger that visibility change. This does not add compatibility with Discord 2.0.101989.
+- Local-preview patch errors identify Snow Phoenix and the installed Discord version, and explain that reinstalling the same preview cannot fix missing hooks.
+- Refreshed usage for the five outgoing-text plugin fixes. The existing public preview binaries are unchanged.
+
 This is a changed copy of Sunbird 0.8.7 (https://github.com/sunbird-tools/sunbird), changed in December 2026.
 Sunbird's license, the EUPL-1.2, is in LICENSE and covers these changes too.
 

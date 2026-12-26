@@ -28,6 +28,8 @@ With an AI, open this folder and say: *"Read AGENTS.md, then port the next plugi
 
 ## Use
 
+The current preview has confirmed locator failures on Windows Phoenix **2.0.101989** (access gate and User Settings renderer). Its settings UI is not supported on that build. The source checkout pins 2.0.101652 and 2.0.101321; this does not establish that the Snow Phoenix preview has been live-tested on either. See [compatibility findings](docs/COMPATIBILITY.md).
+
 Install Sunbird and start Discord with it once. Download `Snow.Phoenix.Installer.exe` from the [Snow Phoenix preview releases](https://github.com/heavenlysnow/snow-phoenix/releases). This preview has passed local build and mock tests; live Discord installation and native UI validation remain pending. See [release staging](docs/RELEASE_STAGING.md):
 
 | Button             | What it does                                                         |

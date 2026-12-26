@@ -31,7 +31,7 @@ use phoenix_ui_desktop::{
 
 use crate::managed;
 
-const TITLE: &str = "Legalcord - Patch Error";
+const TITLE: &str = "Snow Phoenix - Patch Error";
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
@@ -59,15 +59,17 @@ fn run() {
       .collect::<Vec<_>>()
       .join("\n");
    if let managed::Loader::Development(path) = managed::loader() {
+      let discord = crate::discord_version::installed().unwrap_or_else(|| "unknown".to_owned());
       let from = path
          .as_ref()
          .map_or_else(String::new, |path| format!(" ({})", path.display()));
       alert(
          TITLE,
          &format!(
-            "Legalcord {VERSION} could not patch this Discord build:\n\n{failed}\n\nThis is a \
-             development build{from}, which Legalcord does not update. Build a newer one, or start \
-             Discord through the installed Legalcord launcher."
+            "Snow Phoenix {VERSION} could not patch Discord {discord}:\n\n{failed}\n\nThis is a \
+             local preview{from}. Its hooks need a compatible Discord build. Reinstalling the same \
+             preview will not update these hooks. Use a compatible Snow Phoenix runtime when available. \
+             No automatic update was attempted."
          ),
       );
       return;

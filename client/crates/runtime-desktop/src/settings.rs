@@ -322,15 +322,18 @@ pub fn hooked() -> bool {
 /// Shows page 24, hooks `host::section`, and adds the Sunbird entry, or takes
 /// page 24 over where the entry can't be added.
 pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
-   if !patch_page_visibility(image, ix) || !gpui::locate(ix) {
+   // Resolve the replacement before exposing a gated page that would otherwise stay blank.
+   let Some(section) = found(crate::located::get("locate::settings_section", || {
+      locate::settings_section(ix)
+   })) else {
+      return;
+   };
+   if !gpui::locate(ix) || !patch_page_visibility(image, ix) {
       return;
    }
    gpui::locate_select(ix);
    gpui::hosted::locate(ix);
-   let Some(page_offset) = hook_section(
-      image,
-      crate::located::get("locate::settings_section", || locate::settings_section(ix)),
-   ) else {
+   let Some(page_offset) = hook_section(image, Ok(section)) else {
       return;
    };
    if install_entry(image, ix, page_offset) {
