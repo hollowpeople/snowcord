@@ -533,7 +533,7 @@ fn off(why: String) {
 
 fn tell(title: &'static str, body: String) {
    let _ = std::thread::Builder::new().spawn(move || {
-      let notice = notices::Notice::plain("Legalcord", title, Some(&body));
+      let notice = notices::Notice::plain("Snow Phoenix", title, Some(&body));
       notices::show_when_ready(notice, Duration::from_secs(30));
    });
 }

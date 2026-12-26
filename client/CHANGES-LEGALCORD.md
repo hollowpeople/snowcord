@@ -30,3 +30,8 @@ Build: `cargo build --release -p phoenix-loader`
 - Added a resource-owned autocomplete filter for recognized custom-emoji markup inserts. Filters intersect and apply to alias rows too; unknown insert formats are preserved. Current-channel guards prevent stale current-server allowlists being applied to another composer.
 - Alias results rank exact matches before prefixes and other native rows, deduplicate custom emoji IDs, and reuse native items where possible. Removed native rows run the located item destructor. No query-time disk, network or WebAssembly callback is added.
 - NoServerEmojis has its original three modes. FavoriteEmojiFirst still lacks native favorite-store sorting and upstream emoji-target menus. Both require isolated-client validation; synthetic tests do not establish native locator compatibility.
+
+## Snow Phoenix local branding
+
+- Visible client headings and notifications use Snow Phoenix. The home card identifies the fork and its upstream credits instead of presenting the upstream donation/community banner as its own.
+- Persisted settings, capability names and installation paths remain compatible. Publishing is on hold.

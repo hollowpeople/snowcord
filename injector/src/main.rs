@@ -1,4 +1,4 @@
-//! Legalcord Installer: a window that puts Legalcord and its plugins into Discord Phoenix.
+//! Snow Phoenix Installer: a window that puts Snow Phoenix and its plugins into Discord Phoenix.
 //!
 //! With a command it does the same without a window.
 
@@ -12,14 +12,14 @@ use std::{env, path::PathBuf, process::ExitCode};
 use places::Places;
 
 const HELP: &str = "\
-Legalcord-Installer [command] [--discord <folder>]
+Snow-Phoenix-Installer [command] [--discord <folder>]
 
 Without a command it opens its window.
 
-  install    Install or update Legalcord and its plugins
+  install    Install or update Snow Phoenix and its plugins
   repair     Write everything again
   uninstall  Remove them
-  start      Start Discord with Legalcord, closing it first when it is open
+  start      Start Discord with Snow Phoenix, closing it first when it is open
   status     Show what is installed
 
 --discord takes a Discord Phoenix folder other than %LOCALAPPDATA%\\DiscordPhoenix.";

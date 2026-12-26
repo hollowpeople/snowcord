@@ -52,7 +52,7 @@ fn set(now: Fetched) {
 
 fn fetch() {
    set(Fetched::Loading);
-   let agent = vec![("User-Agent".to_owned(), "Legalcord".to_owned())];
+   let agent = vec![("User-Agent".to_owned(), "Snow Phoenix".to_owned())];
    let got = phoenix_runtime::fetch::get_with(COMMITS, agent)
       .map_err(|err| err.to_string())
       .and_then(|bytes| read(&bytes).ok_or_else(|| "GitHub's answer can't be read".to_owned()));
@@ -87,7 +87,7 @@ pub(in super::super) fn render_tab(
       b,
       root,
       "Changelog",
-      "What is new in Legalcord, and in the project most of its plugins began in.",
+      "Local build information and upstream Illegalcord changes. These upstream commits are not Snow Phoenix release notes.",
    );
    let now = FETCHED
       .lock()

@@ -585,7 +585,7 @@ fn sticky(title: &str, body: &str, actions: Vec<NoticeAction>) -> Notice {
       accent: Some(WARNING),
       duration: None,
       actions,
-      ..Notice::plain("Legalcord", title, Some(body))
+      ..Notice::plain("Snow Phoenix", title, Some(body))
    }
 }
 

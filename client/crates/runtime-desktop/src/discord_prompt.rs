@@ -196,7 +196,7 @@ pub fn changed(state: &State) {
 fn banner(title: &str, body: &str) {
    let notice = Notice {
       duration: None,
-      ..Notice::plain("Legalcord", title, Some(body))
+      ..Notice::plain("Snow Phoenix", title, Some(body))
    };
    if notices::show(notice).is_none() {
       phoenix_ui_desktop::notify(title, Some(body));

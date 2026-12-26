@@ -1873,7 +1873,7 @@ impl Platform for Desktop {
                   let hint = if loader_is_installed(version) {
                      "restart to apply"
                   } else if recovery::installs_loader() {
-                     "apply in Legalcord Settings"
+                     "apply in Snow Phoenix Settings"
                   } else {
                      "restart to update"
                   };
@@ -1906,7 +1906,7 @@ impl Platform for Desktop {
             let notice = notices::Notice {
                duration: actions.is_empty().then_some(notices::DURATION),
                actions,
-               ..notices::Notice::plain("Legalcord", "Legalcord update available", Some(&body))
+               ..notices::Notice::plain("Snow Phoenix", "Snow Phoenix update available", Some(&body))
             };
             // The startup check usually beats the overlay hook, and waiting for
             // it here would hold up the launcher refresh that follows the check.
@@ -1924,7 +1924,7 @@ impl Platform for Desktop {
                   if let Some((notice, body)) = pending
                      && notices::show(notice).is_none()
                   {
-                     phoenix_ui_desktop::notify("Legalcord update available", Some(&body));
+                     phoenix_ui_desktop::notify("Snow Phoenix update available", Some(&body));
                   }
                });
             }
@@ -2106,7 +2106,7 @@ impl Platform for Desktop {
             }
          })
          .collect();
-      let title = title.unwrap_or("Legalcord").to_owned();
+      let title = title.unwrap_or("Snow Phoenix").to_owned();
       let picked = modal::ask(title, body, items, Duration::from_secs(600));
       Ok(u32::try_from(picked).ok())
    }
@@ -2595,7 +2595,7 @@ fn dialog(body: &[u8], sheet: bool) -> remote::Reply {
          },
       );
    }
-   let title = request.title.unwrap_or_else(|| "Legalcord".to_owned());
+   let title = request.title.unwrap_or_else(|| "Snow Phoenix".to_owned());
    let index = modal::ask(title, content, options, Duration::from_secs(120));
    remote::ok_json(&DialogAnswer { index })
 }

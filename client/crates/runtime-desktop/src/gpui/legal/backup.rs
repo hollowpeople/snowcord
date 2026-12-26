@@ -102,7 +102,7 @@ fn make(parts: Parts) -> Result<Vec<u8>, String> {
       out.insert("quickCss".to_owned(), Value::String(css));
    }
    if parts.data {
-      let state = phoenix_runtime::state().ok_or("Legalcord has not started")?;
+      let state = phoenix_runtime::state().ok_or("Snow Phoenix has not started")?;
       out.insert(
          "dataStore".to_owned(),
          json!(saved(&state.home.join("storage"))),
@@ -178,10 +178,10 @@ fn apply(file: &Value, parts: Parts) -> Result<Vec<String>, String> {
    let ours = file.get("legalcord").and_then(Value::as_u64);
    let theirs = switches(file);
    if ours.is_none() && theirs.is_none() {
-      return Err("this isn't a backup from Legalcord, Illegalcord, Equicord or Vencord".to_owned());
+      return Err("this isn't a backup from Snow Phoenix, Illegalcord, Equicord or Vencord".to_owned());
    }
    if ours.is_some_and(|version| version > 1) {
-      return Err("this backup is from a newer Legalcord".to_owned());
+      return Err("this backup is from a newer Snow Phoenix".to_owned());
    }
    let mut done = Vec::new();
    if parts.plugins {
@@ -217,7 +217,7 @@ fn apply(file: &Value, parts: Parts) -> Result<Vec<String>, String> {
       && let Some(data) = file.get("dataStore").and_then(Value::as_object)
       && !data.is_empty()
    {
-      let state = phoenix_runtime::state().ok_or("Legalcord has not started")?;
+      let state = phoenix_runtime::state().ok_or("Snow Phoenix has not started")?;
       let bytes = serde_json::to_vec(data).map_err(|err| err.to_string())?;
       std::fs::write(state.home.join(WAITING), bytes).map_err(|err| err.to_string())?;
       done.push("What plugins saved comes back when Discord restarts".to_owned());
@@ -424,7 +424,7 @@ pub(in super::super) fn render_cloud(b: &Builder, mut root: RawDiv) -> RawDiv {
       root,
       "Cloud Integration",
       "Keeps your settings in step between computers, through a folder OneDrive, Dropbox or another \
-       cloud app already syncs. No account is needed, and nothing goes to a server of Legalcord's.",
+       cloud app already syncs. No account is needed, and nothing goes to a server of Snow Phoenix's.",
    );
    let own = store::load();
    let mut card = b.card(12.0, 16.0, 10.0, 0.24);

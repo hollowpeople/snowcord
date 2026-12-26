@@ -584,7 +584,7 @@ impl Tab {
 
    pub(crate) const fn title(self) -> &'static str {
       match self {
-         Self::General => "Legalcord",
+         Self::General => "Snow Phoenix",
          Self::Plugins => "Plugins",
          Self::Themes => "Themes",
          Self::Updater => "Updater",
@@ -1166,7 +1166,7 @@ fn confirm_repository(text: String) {
    let close_id = Arc::clone(&page_id);
    let body = format!(
       "Plugins from {text} run inside Discord as you: they can read your messages, send messages \
-       and change your account. Legalcord does not review them.\n\nAdd it only if you trust whoever \
+       and change your account. Snow Phoenix does not review them.\n\nAdd it only if you trust whoever \
        runs it."
    );
    let id = crate::modal::open_page(PageModalSpec {

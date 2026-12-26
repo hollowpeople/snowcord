@@ -1,5 +1,5 @@
 //! The window: which Discord to patch, and a button for each thing that can be done to it. It is
-//! laid out like Illegalcord's own installer, with the same colors, fonts and measures.
+//! Snow Phoenix uses its own navy/ice palette and a procedural snowflake mark.
 
 use std::{f32::consts::TAU, path::PathBuf, sync::mpsc, thread, time::Duration};
 
@@ -10,22 +10,21 @@ use eframe::egui::{
 
 use crate::places::{Count, PLUGINS_ID, Places, RUNTIME_ID, SUNBIRD};
 
-pub const TITLE: &str = "Legalcord Installer";
-const SUPPORT: &str = "Discord starts without the Legalcord tabs: start it from here, not from its own shortcut.\nIt takes long to open: the first start after an update can take two minutes. Don't open it again meanwhile.\nIt keeps crashing: after two bad starts it opens with every plugin off. Turn off the last ones you turned on.\nSomething is missing: press Reinstall / Repair, then restart Discord.";
-const GITHUB: &str = "https://github.com/ImHisako/Illegalcord";
-const LOGO: &[u8] = include_bytes!("../assets/logo.rgba");
+pub const TITLE: &str = "Snow Phoenix Installer";
+const SUPPORT: &str = "Discord starts without the Snow Phoenix tabs: start it from here, not from its own shortcut.\nIt takes long to open: the first start after an update can take two minutes. Don't open it again meanwhile.\nIt keeps crashing: after two bad starts it opens with every plugin off. Turn off the last ones you turned on.\nSomething is missing: press Reinstall / Repair, then restart Discord.";
+const CREDITS: &str = "Snow Phoenix is an independent fork maintained by Heavenly Snow.\nBased on Legalcord Phoenix by conciers and the Sunbird, Illegalcord, Equicord and Vencord projects.\nLicenses and original notices are retained. GitHub publishing is on hold.";
 const LOGO_SIDE: usize = 128;
 
-const LIGHT: Color32 = Color32::from_rgb(0x17, 0x17, 0x17);
-const DARK: Color32 = Color32::from_rgb(0x0A, 0x0A, 0x0A);
-const FILL: Color32 = Color32::from_rgb(0x12, 0x12, 0x12);
-const HOVER: Color32 = Color32::from_rgb(0x26, 0x26, 0x26);
-const WHITE: Color32 = Color32::WHITE;
-const TEXT: Color32 = Color32::from_rgb(0xE5, 0xE5, 0xE5);
-const SOFT: Color32 = Color32::from_rgb(0xD4, 0xD4, 0xD4);
-const FAINT: Color32 = Color32::from_rgb(0xA1, 0xA1, 0xA1);
-const LINE: Color32 = Color32::from_rgb(0x73, 0x73, 0x73);
-const EDGE: Color32 = Color32::from_rgb(0x2C, 0x2C, 0x2C);
+const LIGHT: Color32 = Color32::from_rgb(0x14, 0x25, 0x3B);
+const DARK: Color32 = Color32::from_rgb(0x08, 0x12, 0x21);
+const FILL: Color32 = Color32::from_rgb(0x10, 0x1D, 0x30);
+const HOVER: Color32 = Color32::from_rgb(0x20, 0x3B, 0x55);
+const WHITE: Color32 = Color32::from_rgb(0x99, 0xE9, 0xFF);
+const TEXT: Color32 = Color32::from_rgb(0xE5, 0xF5, 0xFF);
+const SOFT: Color32 = Color32::from_rgb(0xB9, 0xD7, 0xE9);
+const FAINT: Color32 = Color32::from_rgb(0x83, 0xA8, 0xC0);
+const LINE: Color32 = Color32::from_rgb(0x47, 0x75, 0x94);
+const EDGE: Color32 = Color32::from_rgb(0x29, 0x49, 0x65);
 const RED: Color32 = Color32::from_rgb(0xFF, 0x65, 0x68);
 const YELLOW: Color32 = Color32::from_rgb(0xFF, 0xF0, 0x85);
 const GREEN: Color32 = Color32::from_rgb(0x7B, 0xF1, 0xA8);
@@ -93,7 +92,7 @@ fn write(ui: &Ui, x: f32, y: f32, words: &str, font: FontId, color: Color32) -> 
     ui.painter().text(pos2(x, y), Align2::LEFT_CENTER, words, font, color).right()
 }
 
-/// A button as the original draws them: a white one for what matters most, dark ones otherwise.
+/// Ice-blue primary actions against navy secondary cards.
 fn button(ui: &Ui, rect: Rect, label: &str, main: bool, on: bool, size: f32) -> bool {
     let answer = ui.interact(rect, Id::unique(("button", label)), if on { Sense::click() } else { Sense::hover() });
     let over = on && answer.hovered();
@@ -173,8 +172,8 @@ impl Window {
             let restart = if *job == Job::Uninstall && places.running() { "\nRestart Discord to see the change." } else { "" };
             self.popup = Some(match (job, said) {
                 (_, Err(why)) => Popup::new("Something went wrong", RED, why),
-                (Job::Install, Ok(said)) => Popup::new("Installed!", GREEN, format!("Legalcord was successfully installed!\n{said}.")),
-                (Job::Repair, Ok(said)) => Popup::new("Repaired!", GREEN, format!("Legalcord was successfully repaired!\n{said}.")),
+                (Job::Install, Ok(said)) => Popup::new("Installed!", GREEN, format!("Snow Phoenix was successfully installed!\n{said}.")),
+                (Job::Repair, Ok(said)) => Popup::new("Repaired!", GREEN, format!("Snow Phoenix was successfully repaired!\n{said}.")),
                 (Job::Uninstall, Ok(said)) => Popup::new("Uninstalled!", GREEN, format!("{said}.{restart}")),
                 (Job::Start, Ok(said)) => Popup::new("Starting Discord", GREEN, format!("{said}.\nAfter an update the first start can take two minutes before a window shows. Don't open Discord again meanwhile.")),
             });
@@ -253,7 +252,7 @@ impl Window {
         let end = write(ui, x, y, concat!("Installer v", env!("CARGO_PKG_VERSION")), regular(15.0), SOFT);
         let end = write(ui, end + 10.0, y, PLUGINS_ID, bold(15.0), WHITE);
         separator(ui, end + 13.0, y);
-        let end = write(ui, end + 22.0, y, "Legalcord in it:", regular(15.0), SOFT);
+        let end = write(ui, end + 22.0, y, "Snow Phoenix in it:", regular(15.0), SOFT);
         let end = write(ui, end + 10.0, y, RUNTIME_ID, bold(15.0), WHITE);
         let (words, color) = match (self.count.whole(), self.count.some()) {
             (true, _) => ("(Up to date)", GREEN),
@@ -266,7 +265,7 @@ impl Window {
     /// The card under the header. Where it ends.
     fn notice(&self, ui: &Ui, all: Rect) -> f32 {
         let (left, right, top) = (all.left() + SIDE, all.right() - SIDE, all.top() + 142.0);
-        let about = "Every plugin starts switched off. Turn on the ones you want in Discord's Settings, under Legalcord Settings, Plugins.\nIf Discord is open, installing restarts it, which ends any call you're in.\nDiscord doesn't allow modified clients and can ban an account for using one.";
+        let about = "Every plugin starts switched off. Turn on the ones you want in Discord's Settings, under Snow Phoenix Settings, Plugins.\nIf Discord is open, installing restarts it, which ends any call you're in.\nDiscord doesn't allow modified clients and can ban an account for using one.";
         let text = ui.painter().layout(about.to_owned(), regular(16.5), SOFT, right - left - 36.0);
         let bottom = top + 42.0 + text.size().y + 14.0;
         ui.painter().rect(Rect::from_min_max(pos2(left, top), pos2(right, bottom)), CornerRadius::same(12), LIGHT, Stroke::new(1.0, EDGE), StrokeKind::Inside);
@@ -349,9 +348,9 @@ impl Window {
         let (words, color) = if !places.has_sunbird() {
             ("[Sunbird Missing]", YELLOW)
         } else if self.count.whole() {
-            ("[Legalcord Installed]", GREEN)
+            ("[Snow Phoenix Installed]", GREEN)
         } else if self.count.some() {
-            ("[Legalcord Outdated]", YELLOW)
+            ("[Snow Phoenix Outdated]", YELLOW)
         } else {
             return x - 10.0;
         };
@@ -375,7 +374,7 @@ impl Window {
                 continue;
             }
             if job != Job::Uninstall && !places.has_sunbird() {
-                let mut popup = Popup::new("Sunbird is missing", YELLOW, "Sunbird's launcher is what starts Legalcord. Install it and start Discord with it once, then come back.");
+                let mut popup = Popup::new("Sunbird is missing", YELLOW, "Sunbird's launcher is what starts Snow Phoenix. Install it and start Discord with it once, then come back.");
                 popup.buttons = vec![("Take me there!", Press::Sunbird), ("Cancel", Press::Close)];
                 self.popup = Some(popup);
             } else if job == Job::Start && running {
@@ -388,7 +387,7 @@ impl Window {
         }
         let y = top + 73.0;
         let mut x = all.left() + SIDE + 6.0;
-        for (nth, words) in ["Support", "GitHub", "Custom Install Location"].into_iter().enumerate() {
+        for (nth, words) in ["Support", "Credits", "Custom Install Location"].into_iter().enumerate() {
             if nth == 2 && self.offered {
                 break;
             }
@@ -401,7 +400,7 @@ impl Window {
             match nth {
                 _ if !pressed => {}
                 0 => self.popup = Some(Popup::new("Support", WHITE, SUPPORT)),
-                1 => ui.ctx().open_url(egui::OpenUrl::new_tab(GITHUB)),
+                1 => self.popup = Some(Popup::new("About Snow Phoenix", WHITE, CREDITS)),
                 _ => (self.offered, self.elsewhere) = (true, true),
             }
         }
@@ -522,7 +521,7 @@ fn fonts() -> FontDefinitions {
 
 pub fn open() -> Result<(), String> {
     let usual = Places::new(None)?;
-    let icon = IconData { rgba: LOGO.to_vec(), width: LOGO_SIDE as u32, height: LOGO_SIDE as u32 };
+    let icon = IconData { rgba: snow_mark(), width: LOGO_SIDE as u32, height: LOGO_SIDE as u32 };
     let viewport = ViewportBuilder::default().with_inner_size([1200.0, 800.0]).with_min_inner_size([800.0, 580.0]).with_decorations(false).with_icon(icon);
     let options = eframe::NativeOptions { viewport, centered: true, persist_window: false, ..Default::default() };
     eframe::run_native(
@@ -531,10 +530,39 @@ pub fn open() -> Result<(), String> {
         Box::new(move |cc| {
             cc.egui_ctx.set_fonts(fonts());
             cc.egui_ctx.set_theme(egui::Theme::Dark);
-            let picture = egui::ColorImage::from_rgba_unmultiplied([LOGO_SIDE; 2], LOGO);
+            let picture = egui::ColorImage::from_rgba_unmultiplied([LOGO_SIDE; 2], &snow_mark());
             let logo = cc.egui_ctx.load_texture("logo", picture, egui::TextureOptions::LINEAR);
             Ok(Box::new(Window { logo, usual, elsewhere: false, offered: false, typed: String::new(), count: Count::default(), counted: None, busy: None, popup: None }))
         }),
     )
     .map_err(|why| why.to_string())
+}
+
+/// An original snowflake mark, rendered without borrowing upstream logo artwork.
+fn snow_mark() -> Vec<u8> {
+    let mut rgba = vec![0; LOGO_SIDE * LOGO_SIDE * 4];
+    let segment = |x: f32, y: f32, ax: f32, ay: f32, bx: f32, by: f32| {
+        let (dx, dy) = (bx - ax, by - ay);
+        let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+        ((x - ax - t * dx).powi(2) + (y - ay - t * dy).powi(2)).sqrt()
+    };
+    for y in 0..LOGO_SIDE {
+        for x in 0..LOGO_SIDE {
+            let (px, py) = (x as f32 - 63.5, y as f32 - 63.5);
+            let mut ink = false;
+            for i in 0..6 {
+                let a = TAU * i as f32 / 6.0;
+                let (dx, dy) = (a.cos(), a.sin());
+                ink |= segment(px, py, 0.0, 0.0, dx * 43.0, dy * 43.0) < 2.4;
+                for side in [-1.0, 1.0] {
+                    let b = a + side * TAU / 6.0;
+                    ink |= segment(px, py, dx * 26.0, dy * 26.0, dx * 26.0 - b.cos() * 14.0, dy * 26.0 - b.sin() * 14.0) < 2.1;
+                }
+            }
+            let at = (y * LOGO_SIDE + x) * 4;
+            let color = if ink { [153, 233, 255, 255] } else if px * px + py * py < 58.0 * 58.0 { [20, 37, 59, 255] } else { [0, 0, 0, 0] };
+            rgba[at..at + 4].copy_from_slice(&color);
+        }
+    }
+    rgba
 }

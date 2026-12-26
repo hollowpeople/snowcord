@@ -15,13 +15,11 @@ Most plugins need only the first row.
 ## 2. Set it up once
 
 ```bash
-git clone https://github.com/conciers/legalcord-phoenix
-cd legalcord-phoenix
+# From the local Snow Phoenix source checkout:
 bash scripts/setup.sh
 ```
 
-Then download `legalcord-dist.zip` from the [latest release](https://github.com/conciers/legalcord-phoenix/releases/latest)
-and unpack it so that you have:
+Use the locally staged `snow-phoenix-dist.zip` described in [RELEASE_STAGING.md](RELEASE_STAGING.md). Publishing is on hold. Unpack it so that you have:
 
 ```
 dist/phoenix.dll       the built client
@@ -39,7 +37,7 @@ dist/sunbird/*.wasm    58 of Sunbird's own plugins, set to start off
 | `bash scripts/plugins.sh FileUpload` | Builds that plugin into `dist/plugins`. Without a name, all of them |
 | `ONLY=apps bash scripts/test-plugins.sh` | The newest plugins' tests, against a made-up Discord |
 | `bash scripts/test-plugins.sh` | Every plugin's tests. Run it before you push |
-| `bash scripts/installer.sh check`, `test` or `build` | The installer. `build` makes `dist/Legalcord Installer.exe` |
+| `bash scripts/installer.sh check`, `test` or `build` | The installer. `build` makes `dist/Snow Phoenix Installer.exe` |
 | `bash scripts/client.sh check-desktop` | Checks the desktop runtime package without building the APK patcher |
 | `bash scripts/test-autocomplete.sh` | Isolated native autocomplete ownership/registration tests and core tests |
 | `bash scripts/client.sh check`, `test` or `build` | The client. `build` replaces `dist/phoenix.dll` and `dist/source.tar.gz` |
@@ -48,7 +46,7 @@ For the client, say where Zig is first, and give the build a version:
 
 ```bash
 export ZIG_EXE=C:/tools/zig-x86_64-windows-0.17.1/zig.exe
-LEGALCORD_VERSION=2027.01.05.0001-legalcord bash scripts/client.sh build
+LEGALCORD_VERSION=2026.12.26.0002-snow-phoenix-preview bash scripts/client.sh build
 ```
 
 Settings, all optional: `J` is how many jobs Cargo runs, `JOBS` how many plugins build at once,
@@ -60,7 +58,7 @@ On a computer with 8 GB of memory, don't run two builds at once.
 ## 4. Try it in Discord
 
 1. Build the plugin, then `bash scripts/installer.sh build`.
-2. Open `dist/Legalcord Installer.exe` and press Install. It restarts Discord, which ends a call.
+2. Open `dist/Snow Phoenix Installer.exe` and press Install. It restarts Discord, which ends a call.
 3. In Discord: Settings, Plugins under Legalcord Settings, and turn your plugin on.
 
 Sunbird must be installed and have started Discord once, since its launcher does the injecting.
@@ -86,5 +84,5 @@ Sunbird must be installed and have started Discord once, since its launcher does
 
 1. Change `client/CHANGES-LEGALCORD.md` if you changed the client.
 2. Run the tests, build the installer, and commit.
-3. Make a GitHub release with `dist/Legalcord Installer.exe`, and `legalcord-dist.zip` holding
+3. Make a GitHub release with `dist/Snow Phoenix Installer.exe`, and `legalcord-dist.zip` holding
    `phoenix.dll`, `source.tar.gz`, `plugins/` and `sunbird/`.

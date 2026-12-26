@@ -60,8 +60,8 @@ pub fn started() {
    if !own.seen.is_empty() && !own.quiet_updates {
       std::thread::spawn(move || {
          let notice = crate::notices::Notice::plain(
-            "Legalcord",
-            "Legalcord was updated",
+            "Snow Phoenix",
+            "Snow Phoenix was updated",
             Some(&format!("Version {now} is running. See the Changelog tab for what's new.")),
          );
          crate::notices::show_when_ready(notice, std::time::Duration::from_secs(120));

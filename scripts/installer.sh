@@ -9,6 +9,6 @@ case $1 in
           cargo rustc -q --profile window $J -p legalcord-installer --bin legalcord-installer -- --test $LINK &&
         "$BUILD/target-test/window/legalcord-installer.exe" ;;
   build) cargo rustc -q --profile window $J -p legalcord-installer --bin legalcord-installer -- $LINK &&
-        cp "$CARGO_TARGET_DIR/window/legalcord-installer.exe" "dist/Legalcord Installer.exe" && ls -la dist ;;
+        cp "$CARGO_TARGET_DIR/window/legalcord-installer.exe" "dist/Snow Phoenix Installer.exe" && ls -la dist ;;
   *) sed -n 2p "$0"; exit 1 ;;
 esac

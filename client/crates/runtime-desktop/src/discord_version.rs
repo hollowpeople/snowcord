@@ -94,7 +94,7 @@ pub fn check() {
    let actions = actions(prerelease, installable.as_ref(), supported);
    // Stays until closed, and comes back each start until it is dismissed.
    let notice = Notice {
-      source: "Legalcord".to_owned(),
+      source: "Snow Phoenix".to_owned(),
       title: title.to_owned(),
       body: Some(body.clone()),
       accent: Some(WARNING),

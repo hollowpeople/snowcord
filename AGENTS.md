@@ -1,6 +1,6 @@
 # AGENTS.md
 
-For an AI working on Legalcord for Discord Phoenix. Read all of it before changing anything. It is how
+For an AI working on Snow Phoenix (formerly Legalcord Phoenix). Read all of it before changing anything. It is how
 the AI that made this worked, and what it got wrong on the way.
 
 ## What this is
@@ -11,7 +11,7 @@ Rust client. Phoenix has no JavaScript, so nothing from those mods runs as it is
 ```
 Discord.exe  <- sunbird.exe injects  phoenix.dll (client/, a changed Sunbird 0.8.7)
                                        └ loads  <Plugin>.wasm (features/ and plugin/)
-dist/Legalcord Installer.exe (injector/) puts both in place and restarts Discord
+dist/Snow Phoenix Installer.exe (injector/) puts both in place and restarts Discord
 ```
 
 Read next: [docs/PORTING.md](docs/PORTING.md) for a worked example and the table of where things go,

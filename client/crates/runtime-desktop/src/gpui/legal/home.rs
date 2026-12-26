@@ -14,7 +14,6 @@ use super::{
       RawDiv,
       general,
       gpui_px,
-      image_any,
    },
    buttons,
    flip,
@@ -22,7 +21,6 @@ use super::{
    info,
    job,
    link,
-   push_icon,
    quick,
    section,
    store,
@@ -36,9 +34,6 @@ use crate::{
 };
 
 const ILLEGALCORD: &str = "https://github.com/ImHisako/Illegalcord";
-const INVITE: &str = "https://discord.gg/wKgT9j2xfN";
-/// The picture on Illegalcord's banner.
-const LOGO: &str = "https://cdn.discordapp.com/emojis/1026533090627174460.png";
 
 /// The theme file QuickCSS is kept in.
 pub(super) const QUICK_CSS: &str = "QuickCSS.css";
@@ -63,7 +58,7 @@ pub(in super::super) fn render_tab(
          (icons::BRUSH, "Edit QuickCSS", job(edit_quick_css)),
          (icons::RESTART, "Relaunch Discord", Action::RestartSunbird),
          (icons::FOLDER, "Open Settings Folder", job(open_home)),
-         (icons::GITHUB, "View Source Code", link(ILLEGALCORD)),
+         (icons::GITHUB, "Upstream Credits", link(ILLEGALCORD)),
       ]),
    );
    root = b.push_div(root, b.divider());
@@ -71,7 +66,7 @@ pub(in super::super) fn render_tab(
       b,
       root,
       "Client Settings",
-      "Configure how Legalcord behaves and integrates with Discord. These settings affect the \
+      "Configure how Snow Phoenix behaves and integrates with Discord. These settings affect the \
        Discord client's appearance and behavior.",
    );
    root = b.push_div(
@@ -84,14 +79,14 @@ pub(in super::super) fn render_tab(
       b,
       root,
       "Notifications",
-      "Settings for Notifications sent by Legalcord. This does NOT include Discord notifications \
+      "Settings for Notifications sent by Snow Phoenix. This does NOT include Discord notifications \
        (messages, etc)",
    );
    root = b.push_div(
       root,
       b.switch_row(
          "legal-popups",
-         "Show Legalcord's notifications",
+         "Show Snow Phoenix's notifications",
          Some("While this is off, they only go to the Notification Log."),
          !store::load().quiet,
          flip(|on| store::update(|own| own.quiet = !on)),
@@ -129,55 +124,21 @@ pub(in super::super) fn render_tab(
 
 /// Illegalcord's black banner with its two buttons and its logo.
 fn support(b: &Builder) -> RawDiv {
-   const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
-   const WHITE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
-   const PINK: [f32; 4] = [0.908, 0.63, 0.62, 1.0];
+   const NAVY: [f32; 4] = [0.60, 0.45, 0.12, 1.0];
+   const ICE: [f32; 4] = [0.54, 0.90, 0.77, 1.0];
    let mut banner = b.h_row(16.0, true);
    b.style_div(&mut banner, |s| {
-      s.pad_xy(24.0, 18.0);
-      s.lengths(&s.at.corner_radii, gpui_px(6.0));
-      s.solid_background(BLACK);
+      s.pad_xy(24.0, 20.0);
+      s.lengths(&s.at.corner_radii, gpui_px(14.0));
+      s.solid_background(NAVY);
    });
-   let mut words = b.v_stack(12.0);
-   b.style_div(&mut words, |s| s.length(s.at.min_size[0], gpui_px(0.0)));
-   for (text, weight) in [
-      ("Support the Project", 700.0),
-      ("Please consider supporting the development of Illegalcord by sharing it!", 500.0),
-   ] {
-      if let Some(line) = b.text_line_weighted(text, WHITE, 15.0, Some(weight)) {
-         words = b.push_div(words, line);
-      }
-   }
-   let mut row = b.h_row(16.0, false);
-   for (label, icon, color, first, url) in [
-      ("Donate", icons::HEART, PINK, true, ILLEGALCORD),
-      ("Invite", icons::EXTERNAL, WHITE, false, INVITE),
-   ] {
-      let mut cell = b.h_row(8.0, false);
-      b.style_div(&mut cell, |s| {
-         s.pad_xy(16.0, 9.0);
-         s.lengths(&s.at.corner_radii, gpui_px(8.0));
-         s.solid_background([0.0, 0.0, 1.0, 0.16]);
-      });
-      if first {
-         push_icon(b, &mut cell, icon, 16.0, color);
-      }
-      if let Some(line) = b.text_line_weighted(label, WHITE, 15.0, Some(600.0)) {
-         cell = b.push_div(cell, line);
-      }
-      if !first {
-         push_icon(b, &mut cell, icon, 16.0, color);
-      }
-      row = b.push_div(row, b.clickable(cell, link(url)));
-   }
-   words = b.push_div(words, row);
+   let mut words = b.v_stack(10.0);
+   words = b.push_div(words, b.text_block("Snow Phoenix", "An independent Phoenix plugin build. Local preview; publishing is on hold."));
+   words = b.push_div(words, b.text_block("Credits", "Based on Legalcord Phoenix by conciers, Sunbird and the Illegalcord / Equicord / Vencord plugin projects."));
+   let mut mark = b.v_stack(4.0);
+   if let Some(line) = b.text_line_weighted("SP", ICE, 32.0, Some(700.0)) { mark = b.push_div(mark, line); }
    banner = b.push_div(banner, words);
-   let mut side = b.raw_div();
-   b.style_div(&mut side, |s| s.float(s.at.flex_shrink, 0.0));
-   if let Some(mut picture) = image_any(LOGO, 64.0, 64.0, 0.0) {
-      b.push_any(&mut side, &mut picture);
-   }
-   b.push_div(banner, side)
+   b.push_div(banner, mark)
 }
 
 /// Switches backed by a theme file, by Windows or by a plugin of Sunbird's, in Illegalcord's order.
@@ -275,7 +236,7 @@ pub(in super::super) fn quick_css_row(b: &Builder) -> RawDiv {
 
 /// Where QuickCSS is, made first if there is none.
 fn quick_css() -> Result<PathBuf, String> {
-   const START: &str = "/**\n * @name QuickCSS\n * @description Your own colors, from Legalcord's \
+   const START: &str = "/**\n * @name QuickCSS\n * @description Your own colors, from Snow Phoenix's \
                         settings\n */\n:root {\n}\n";
    let dir = looks::themes_dir();
    let path = dir.join(QUICK_CSS);

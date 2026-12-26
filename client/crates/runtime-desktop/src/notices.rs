@@ -154,7 +154,7 @@ pub fn enable(native_animation: bool) {
    READY_WAKE.notify_all();
    std::thread::spawn(move || expire(native_animation));
    phoenix_ui_desktop::show_in_app(|title, body| {
-      show(Notice::plain("Legalcord", title, body)).is_some()
+      show(Notice::plain("Snow Phoenix", title, body)).is_some()
    });
 }
 
@@ -203,7 +203,7 @@ pub fn show(notice: Notice) -> Option<u64> {
    static NEXT: AtomicU64 = AtomicU64::new(1);
 
    note(&notice);
-   if notice.source == "Legalcord" && crate::gpui::legal::store::load().quiet {
+   if notice.source == "Snow Phoenix" && crate::gpui::legal::store::load().quiet {
       return None;
    }
    if !READY.load(Ordering::Acquire) {
