@@ -1,4 +1,4 @@
-# Snow Phoenix (EVERYTHING IS SUBJECT TO CHANGE - VERY ALPHA VERSION)
+# Snow Phoenix
 
 Snow Phoenix is an independent plugin build for Discord Phoenix, based on Legalcord Phoenix and
 Sunbird. It carries 205 standalone ports of Illegalcord, Equicord and Vencord plugins, each with its
