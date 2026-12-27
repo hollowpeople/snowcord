@@ -294,6 +294,15 @@ fn client(b: &Builder, mut root: RawDiv, plugins: &[PluginInfo]) -> RawDiv {
          ("Running for", span(now.running), text),
       ]),
    );
+   root = b.push_div(
+      root,
+      b.text_block(
+         "About these memory numbers",
+         "Memory is the whole Discord process's working set, including shared memory, not just \
+          Snowcord or plugins. It can differ from Task Manager's default memory column. Most \
+          memory is the peak working set since Discord started.",
+      ),
+   );
    let all = meter::snapshot();
    let cpu = all.values().map(|used| used.cpu).sum();
    let slow: u64 = all.values().map(|used| used.slow).sum();

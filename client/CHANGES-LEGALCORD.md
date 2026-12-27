@@ -1,5 +1,9 @@
 # Snowcord
 
+## Snowcord 2026.12.27.0004 diagnostics note
+
+- Added a note below the diagnostics memory counters explaining whole-process working-set memory, shared pages, Task Manager differences and peak usage. The measurements and labels are unchanged.
+
 ## Snowcord 2026.12.27.0003 integrated compatibility preview
 
 - Integrated conciers' newer Sunbird 0.8.8 client, its additional native hooks and settings-card layout fix. Retained the custom emoji filters, item ownership and regression tests.
