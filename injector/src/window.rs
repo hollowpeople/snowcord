@@ -1,6 +1,6 @@
 //! Snowcord installer: restrained charcoal panels, clear actions and a small ice-blue mark.
 
-use std::{f32::consts::TAU, path::PathBuf, sync::mpsc, thread, time::Duration};
+use std::{f32::consts::TAU, path::PathBuf, sync::mpsc, thread, time::{Duration, Instant}};
 
 use eframe::egui::{
     self, Align2, CentralPanel, Color32, CornerRadius, CursorIcon, FontData, FontDefinitions, FontFamily, FontId, Frame, Id, LayerId, Order, Rect, ResizeDirection, Sense, Stroke, StrokeKind, TextEdit,
@@ -9,9 +9,9 @@ use eframe::egui::{
 
 use crate::places::{Count, PLUGINS_ID, Places, RUNTIME_ID, SUNBIRD};
 
-pub const TITLE: &str = "Snowcord Installer";
+pub const TITLE: &str = if cfg!(feature = "launcher") { "Snowcord Launcher" } else { "Snowcord Installer" };
 const SUPPORT: &str = "Discord starts without the Snowcord tabs: start it from here, not from its own shortcut.\nIt takes long to open: the first start after an update can take two minutes. Don't open it again meanwhile.\nIt keeps crashing: after two bad starts it opens with every plugin off. Turn off the last ones you turned on.\nSomething is missing: press Reinstall / Repair, then restart Discord.";
-const CREDITS: &str = "Snowcord is an independent fork maintained by heavenlysnow.\nBased on Legalcord Phoenix by conciers and the Sunbird, Illegalcord, Equicord and Vencord projects.\nLicenses and original notices are retained. Releases: github.com/heavenlysnow/snow-phoenix.";
+const CREDITS: &str = "Snowcord is an independent fork maintained by blurryelement. ChatGPT and Claude assisted with development.\nBased on Legalcord Phoenix by conciers and the Sunbird, Illegalcord, Equicord and Vencord projects.\nLicenses and original notices are retained. Releases: github.com/blurryelement/snowcord.";
 const ACCENT: Color32 = Color32::from_rgb(0x8B, 0xC8, 0xFF);
 
 const LIGHT: Color32 = Color32::from_rgb(0x2B, 0x2D, 0x31);
@@ -77,6 +77,11 @@ struct Window {
     /// What is being done, and where its outcome comes from.
     busy: Option<(Job, mpsc::Receiver<Result<String, String>>)>,
     popup: Option<Popup>,
+    checked: Option<PathBuf>,
+    last_check: Option<Instant>,
+    checking: Option<mpsc::Receiver<Result<crate::updates::Available, String>>>,
+    available: crate::updates::Available,
+    update_status: String,
 }
 
 fn regular(size: f32) -> FontId {
@@ -158,6 +163,8 @@ impl Window {
         let (tell, told) = mpsc::channel();
         thread::spawn(move || {
             let _ = tell.send(match job {
+                Job::Install if cfg!(feature = "launcher") => crate::updates::apply(&places, false),
+                Job::Repair if cfg!(feature = "launcher") => crate::updates::apply(&places, true),
                 Job::Install => places.install(false).map(|said| said + &restart(&places)),
                 Job::Repair => places.install(true).map(|said| said + &restart(&places)),
                 Job::Uninstall => places.uninstall(),
@@ -183,10 +190,73 @@ impl Window {
                 (Job::Start, Ok(said)) => Popup::new("Starting Discord", GREEN, format!("{said}.\nAfter an update the first start can take two minutes before a window shows. Don't open Discord again meanwhile.")),
             });
             (self.busy, self.counted) = (None, None);
+            if cfg!(feature = "launcher") { self.checked = None; }
         }
         if self.busy.is_none() && self.counted.as_ref() != Some(&places.discord) {
             self.count = places.count();
             self.counted = Some(places.discord.clone());
+        }
+    }
+
+    fn poll_updates(&mut self, places: &Places, ctx: &egui::Context) {
+        if self.preview { return; }
+        if let Some(told) = &self.checking {
+            match told.try_recv() {
+                Ok(result) => {
+                    match result {
+                        Ok(available) => {
+                            self.update_status = match &available.client {
+                                Some(release) if available.installed => format!("Up to date: {}", release.tag),
+                                Some(release) => format!("Stable release available: {}", release.tag),
+                                None => "No stable Snowcord release yet. Preview builds are skipped.".into(),
+                            };
+                            self.available = available;
+                        }
+                        Err(why) => self.update_status = format!("Update check failed. {why}"),
+                    }
+                    self.checking = None;
+                }
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.checking = None;
+                    self.update_status = "Update check stopped. Press Check updates to retry.".into();
+                }
+                _ => {}
+            }
+        }
+        if self.checking.is_none() && self.busy.is_none() && (self.checked.as_ref() != Some(&places.discord)
+            || self.last_check.is_some_and(|time| time.elapsed() >= Duration::from_secs(1800))) {
+            let (tell, told) = mpsc::channel();
+            let (folder, ctx) = (places.discord.clone(), ctx.clone());
+            self.checked = Some(folder.clone());
+            self.last_check = Some(Instant::now());
+            self.available = crate::updates::Available::default();
+            self.update_status = "Checking for stable updates...".into();
+            thread::spawn(move || { let _ = tell.send(crate::updates::check(&folder)); ctx.request_repaint(); });
+            self.checking = Some(told);
+        }
+    }
+
+    fn update_card(&mut self, ui: &Ui, all: Rect) {
+        let left = all.left() + SIDE;
+        let top = all.top() + 176.0;
+        let right = all.right() - SIDE;
+        let card = Rect::from_min_max(pos2(left, top), pos2(right, top + 104.0));
+        ui.painter().rect(card, CornerRadius::same(8), LIGHT, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+        write(ui, left + 20.0, top + 22.0, "Snowcord updates", bold(15.0), TEXT);
+        let status = if self.preview { "A new stable release will appear here when available." } else { &self.update_status };
+        let status: String = status.chars().take(170).collect();
+        let text = ui.painter().layout(status, regular(12.0), SOFT, right - left - 194.0);
+        ui.painter().galley(pos2(left + 20.0, top + 40.0), text, SOFT);
+        if button(ui, Rect::from_min_size(pos2(right - 150.0, top + 16.0), vec2(132.0, 32.0)), "Check updates", false, self.checking.is_none() && self.busy.is_none(), 12.0) {
+            if self.preview { self.popup = Some(Popup::new("Design preview", ACCENT, "This preview does not contact GitHub or install updates.")); }
+            else { self.checked = None; }
+        }
+        if let Some((tag, url)) = &self.available.launcher {
+            if link(ui, left + 20.0, top + 86.0, &format!("Launcher update: {tag} - download manually")).1 {
+                ui.ctx().open_url(egui::OpenUrl::new_tab(url.clone()));
+            }
+        } else {
+            write(ui, left + 20.0, top + 86.0, "Client updates stay here. Launcher visual updates are manual.", regular(11.5), FAINT);
         }
     }
 
@@ -258,21 +328,26 @@ impl Window {
         write(ui, left + 74.0, top + 116.0, "Plugins and personalisation for Discord Phoenix.", regular(14.0), SOFT);
         let pill = Rect::from_min_size(pos2(right - 123.0, top + 66.0), vec2(123.0, 28.0));
         ui.painter().rect(pill, CornerRadius::same(6), HOVER, Stroke::new(1.0, EDGE), StrokeKind::Inside);
-        ui.painter().text(pill.center(), Align2::CENTER_CENTER, if self.preview { "DESIGN PREVIEW" } else { "PREVIEW BUILD" }, bold(10.5), ACCENT);
-        let (words, color) = match (self.count.whole(), self.count.some()) {
+        ui.painter().text(pill.center(), Align2::CENTER_CENTER, if self.preview { "DESIGN PREVIEW" } else if cfg!(feature = "launcher") { "STABLE CHANNEL" } else { "RELEASE BUILD" }, bold(10.5), ACCENT);
+        let (words, color) = if cfg!(feature = "launcher") {
+            if self.checking.is_some() { ("Checking updates", SOFT) }
+            else if self.available.installed { ("Up to date", GREEN) }
+            else if self.available.client.is_some() { ("Update available", YELLOW) }
+            else { ("Stable channel", SOFT) }
+        } else { match (self.count.whole(), self.count.some()) {
             (true, _) => ("Up to date", GREEN),
             (_, true) => ("Update available", YELLOW),
             _ => ("Ready to install", SOFT),
-        };
+        }};
         let state = ui.painter().layout_no_wrap(words.to_owned(), regular(12.0), color);
         ui.painter().galley(pos2(right - state.size().x, top + 108.0), state, color);
-        write(ui, left, top + 151.0, &format!("{} plugins included  ·  Installer {}", crate::places::PLUGINS.len(), env!("CARGO_PKG_VERSION")), regular(12.0), FAINT);
+        write(ui, left, top + 151.0, &format!("{} plugins included  ·  {} {}", crate::places::PLUGINS.len(), if cfg!(feature = "launcher") { "Launcher" } else { "Installer" }, env!("CARGO_PKG_VERSION")), regular(12.0), FAINT);
     }
 
     /// The card under the header. Where it ends.
     fn notice(&self, ui: &Ui, all: Rect) -> f32 {
         let (left, right, top) = (all.left() + SIDE, all.right() - SIDE, all.top() + 176.0);
-        let about = "Plugins start switched off. Enable them in Discord's Snowcord settings.\nInstalling while Discord is open restarts it and ends any active call.\nClient modifications are unofficial and may put your Discord account at risk.";
+        let about = if cfg!(feature = "launcher") { "Stable updates are downloaded only when you choose Install / Update.\nClose Discord before updating; your settings are retained.\nLauncher visual updates are manual and announced separately." } else { "Plugins start switched off. Enable them in Discord's Snowcord settings.\nInstalling while Discord is open restarts it and ends any active call.\nClient modifications are unofficial and may put your Discord account at risk." };
         let text = ui.painter().layout(about.to_owned(), regular(14.0), SOFT, right - left - 40.0);
         let bottom = top + 44.0 + text.size().y + 18.0;
         ui.painter().rect(Rect::from_min_max(pos2(left, top), pos2(right, bottom)), CornerRadius::same(8), LIGHT, Stroke::new(1.0, EDGE), StrokeKind::Inside);
@@ -348,6 +423,8 @@ impl Window {
     fn badge(&self, ui: &Ui, x: f32, y: f32, places: &Places) -> f32 {
         let (words, color) = if !self.preview && !places.has_sunbird() {
             ("Launcher missing", YELLOW)
+        } else if cfg!(feature = "launcher") && self.count.some() {
+            ("Installed", GREEN)
         } else if self.count.whole() { ("Installed", GREEN) }
         else if self.count.some() { ("Update available", YELLOW) }
         else { ("Not installed", FAINT) };
@@ -360,7 +437,7 @@ impl Window {
         let running = !self.preview && places.running();
         let width = ((all.width() - 2.0 * SIDE - 3.0 * GAP) / 4.0).floor();
         let rows = [
-            (Job::Install, "Install Snowcord", free),
+            (Job::Install, if cfg!(feature = "launcher") { "Install / Update" } else { "Install Snowcord" }, free),
             (Job::Repair, "Repair", free),
             (Job::Start, if running { "Restart Discord" } else { "Start Discord" }, free),
             (Job::Uninstall, "Uninstall", free && self.count.some()),
@@ -412,7 +489,7 @@ impl Window {
             Job::Start => "Starting Discord...",
         });
         let (title, color, text, buttons) = match (&self.popup, busy) {
-            (_, Some(words)) => (words.to_owned(), WHITE, "This takes a few seconds, or a minute if Discord has only just started.".to_owned(), vec![]),
+            (_, Some(words)) => (words.to_owned(), WHITE, if cfg!(feature = "launcher") { "Downloading and verifying the stable release. This may take a few minutes. Discord will not be restarted automatically.".to_owned() } else { "This takes a few seconds, or a minute if Discord has only just started.".to_owned() }, vec![]),
             (Some(popup), _) => (popup.title.clone(), popup.color, popup.text.clone(), popup.buttons.clone()),
             _ => return,
         };
@@ -471,6 +548,7 @@ impl eframe::App for Window {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let places = self.places();
         self.catch_up(&places);
+        if cfg!(feature = "launcher") { self.poll_updates(&places, ui.ctx()); }
         // Discord may open, close or update meanwhile.
         ui.ctx().request_repaint_after(Duration::from_millis(33));
         CentralPanel::default().frame(Frame::NONE).show(ui, |ui| {
@@ -482,7 +560,8 @@ impl eframe::App for Window {
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     let start = ui.cursor().min.y;
                     let content = Rect::from_min_max(pos2(ui.max_rect().left(), start - 176.0), pos2(ui.max_rect().right(), all.bottom()));
-                    let end = self.notice(ui, content);
+                    let offset = if cfg!(feature = "launcher") { self.update_card(ui, content); 120.0 } else { 0.0 };
+                    let end = self.notice(ui, content.translate(vec2(0.0, offset)));
                     let end = self.installs(ui, content, end);
                     self.buttons(ui, content, end, &places);
                     ui.allocate_space(vec2(ui.available_width(), end + 102.0 - start));
@@ -492,9 +571,20 @@ impl eframe::App for Window {
                 if self.preview { "Read-only design preview · No installation actions are performed." }
                 else { "Snowcord · An independent Discord Phoenix client" }, regular(12.0), FAINT);
             winter(ui, all);
+            if cfg!(feature = "launcher") { cursor_glow(ui, all); }
             self.popup(ui, all);
             self.frame(ui, all);
         });
+    }
+}
+
+fn cursor_glow(ui: &Ui, all: Rect) {
+    let content = Rect::from_min_max(pos2(all.left(), all.top() + BAR), all.max);
+    if let Some(at) = ui.ctx().pointer_hover_pos().filter(|at| content.contains(*at)) {
+        let painter = ui.painter().with_clip_rect(content);
+        for ring in (1..=24).rev() {
+            painter.circle_filled(at, ring as f32 * 1.65, Color32::from_rgba_unmultiplied(90, 185, 255, 3));
+        }
     }
 }
 
@@ -537,7 +627,7 @@ pub fn open() -> Result<(), String> {
     let usual = if preview { Places::preview() } else { Places::new(None)? };
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/snowcord-mark.png")).map_err(|why| format!("Could not load the Snowcord mark: {why}"))?;
     let picture = egui::ColorImage::from_rgba_unmultiplied([icon.width as usize, icon.height as usize], &icon.rgba);
-    let viewport = ViewportBuilder::default().with_inner_size([940.0, 680.0]).with_min_inner_size([840.0, 640.0]).with_decorations(false).with_icon(icon);
+    let viewport = ViewportBuilder::default().with_inner_size([940.0, if cfg!(feature = "launcher") { 800.0 } else { 680.0 }]).with_min_inner_size([840.0, 640.0]).with_decorations(false).with_icon(icon);
     let options = eframe::NativeOptions { viewport, centered: true, persist_window: false, ..Default::default() };
     eframe::run_native(
         TITLE,
@@ -551,7 +641,7 @@ pub fn open() -> Result<(), String> {
             visuals.widgets.active.bg_stroke = Stroke::new(1.0, ACCENT);
             cc.egui_ctx.set_visuals(visuals);
             let logo = cc.egui_ctx.load_texture("logo", picture, egui::TextureOptions::LINEAR);
-            Ok(Box::new(Window { preview, logo, usual, elsewhere: false, offered: false, typed: String::new(), count: Count::default(), counted: None, busy: None, popup: None }))
+            Ok(Box::new(Window { preview, logo, usual, elsewhere: false, offered: false, typed: String::new(), count: Count::default(), counted: None, busy: None, popup: None, checked: None, last_check: None, checking: None, available: crate::updates::Available::default(), update_status: "Checking for stable updates...".into() }))
         }),
     )
     .map_err(|why| why.to_string())
@@ -566,7 +656,7 @@ mod tests {
         let ctx = egui::Context::default();
         let logo = ctx.load_texture("preview-test", egui::ColorImage::from_rgba_unmultiplied([1, 1], &[255; 4]), egui::TextureOptions::LINEAR);
         let mut window = Window { preview: true, logo, usual: Places::preview(), elsewhere: false,
-            offered: false, typed: String::new(), count: Count::default(), counted: None, busy: None, popup: None };
+            offered: false, typed: String::new(), count: Count::default(), counted: None, busy: None, popup: None, checked: None, last_check: None, checking: None, available: crate::updates::Available::default(), update_status: "Checking for stable updates...".into() };
         for job in [Job::Install, Job::Repair, Job::Uninstall, Job::Start] {
             window.start(job, &ctx);
             assert!(window.busy.is_none());

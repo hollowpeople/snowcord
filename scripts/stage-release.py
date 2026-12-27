@@ -68,6 +68,11 @@ def stage(args):
             tarred.add(path, arcname=label, recursive=False)
     copied = output / "Snowcord.Installer.exe"
     shutil.copyfile(installer, copied)
+    launcher_assets = []
+    if args.launcher:
+        launcher = output / "Snowcord.Launcher.exe"
+        shutil.copyfile(dist / "Snowcord Launcher.exe", launcher)
+        launcher_assets.append(launcher)
     plugins = sorted((dist / "plugins").glob("*.wasm"))
     sunbird = sorted((dist / "sunbird").glob("*.wasm"))
     known = set(re.findall(r'^        (\w+) "', (ROOT / "features/src/catalog.rs").read_text(encoding="utf-8"), re.M)) | {"MoreCommands"}
@@ -80,6 +85,8 @@ def stage(args):
         for path in [dist / "phoenix.dll", dist / "source.tar.gz", *plugins, *sunbird]:
             archive.write(path, path.relative_to(dist).as_posix())
         archive.write(copied, copied.name)
+        for launcher in launcher_assets:
+            archive.write(launcher, launcher.name)
         for name in ["LICENSE", "CONTRIBUTORS.md", "docs/BRANDING.md"]:
             archive.write(ROOT / name, name)
         archive.write(ROOT / "client/LICENSE", "LICENSES/Sunbird-EUPL-1.2.txt")
@@ -88,9 +95,10 @@ def stage(args):
     for name in INPUTS:
         path = args.inputs / name
         origin.append({"name": name, "bytes": path.stat().st_size, "sha256": sha(path), "disposition": "Retained untouched as a local input; rebuilt clean assets replace it"})
-    assets = [copied, distro, tar_path, zip_path]
+    assets = [copied, *launcher_assets, distro, tar_path, zip_path]
     manifest = {
         "project": NAME, "version": args.version, "published": False,
+        "release_version": args.release_version,
         "source_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
         "source_has_working_tree_changes": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT)),
         "inputs": origin,
@@ -117,4 +125,6 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--date", required=True)
     parser.add_argument("--version", required=True)
+    parser.add_argument("--release-version", help="Public distribution version, separate from the unchanged runtime build ID")
+    parser.add_argument("--launcher", action="store_true", help="Include the separately built stable-update launcher")
     stage(parser.parse_args())

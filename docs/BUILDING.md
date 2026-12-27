@@ -19,7 +19,7 @@ Most plugins need only the first row.
 bash scripts/setup.sh
 ```
 
-Use the locally staged `snow-phoenix-dist.zip` described in [RELEASE_STAGING.md](RELEASE_STAGING.md). Preview releases are published at github.com/heavenlysnow/snow-phoenix/releases. Unpack it so that you have:
+Use the locally staged `snow-phoenix-dist.zip` described in [RELEASE_STAGING.md](RELEASE_STAGING.md). Preview releases are published at github.com/blurryelement/snowcord/releases. Unpack it so that you have:
 
 ```
 dist/phoenix.dll       the built client
@@ -86,3 +86,5 @@ Sunbird must be installed and have started Discord once, since its launcher does
 2. Run the tests, build the installer, and commit.
 3. Make a GitHub release with `dist/Snowcord Installer.exe`, and `snowcord-dist.zip` holding
    `phoenix.dll`, `source.tar.gz`, `plugins/` and `sunbird/`.
+
+The updating launcher is a separate build: `bash scripts/installer.sh launcher`. See [LAUNCHER.md](LAUNCHER.md) for stable client releases and manual launcher updates.

@@ -30,7 +30,7 @@ With an AI, open this folder and say: *"Read AGENTS.md, then port the next plugi
 
 The **Snowcord hook compatibility preview** supports Windows Phoenix **2.0.101989**: the offline check finds all 188 registered locators, including the previous 29 misses and native autocomplete. The Sunbird 0.8.8 client and updated settings card are retained. Live UI validation and plugin-specific parity gaps remain pending. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
-Install Sunbird and start Discord with it once. Download `Snowcord.Installer.exe` from the [Snowcord preview releases](https://github.com/heavenlysnow/snow-phoenix/releases). This preview has passed local build and mock tests; live Discord installation and native UI validation remain pending. See [release staging](docs/RELEASE_STAGING.md):
+Install Sunbird and start Discord with it once. Download `Snowcord.Installer.exe` from the [Snowcord preview releases](https://github.com/blurryelement/snowcord/releases). This preview has passed local build and mock tests; live Discord installation and native UI validation remain pending. See [release staging](docs/RELEASE_STAGING.md):
 
 | Button             | What it does                                                         |
 | ------------------ | -------------------------------------------------------------------- |
@@ -47,6 +47,13 @@ Every plugin starts switched off. In Discord, open Settings and turn on what you
 under Snowcord Settings. A plugin that is off isn't loaded at all. The installer also carries 58 of
 Sunbird's own plugins, off as well.
 
+## Updating launcher
+
+The locally built **Snowcord Launcher.exe** checks for stable releases and offers an in-window
+**Install / Update** action. Keep one launcher; client updates come from GitHub Releases.
+Launcher visual updates are announced separately and downloaded manually. Preview client
+releases are skipped. See [launcher usage and publishing](docs/LAUNCHER.md).
+
 ## Settings tabs
 
 | Tab                 | What it has                                                                     |
@@ -54,7 +61,7 @@ Sunbird's own plugins, off as well.
 | Snowcord           | Quick actions, the notification log, and switches for the client                |
 | Plugins             | All plugins, each with the icon of the mod it comes from                        |
 | Themes              | Your themes and icon packs, QuickCSS, and importing from a link or a file       |
-| Updater             | Plugin updates. Snowcord itself has no update server, so it updates by hand     |
+| Updater             | Plugin updates. Client updates use the separate Snowcord Launcher; this tab manages plugins     |
 | Changelog           | What changed in Illegalcord, and which plugins are new here                     |
 | Cloud               | Keeps your settings in step through a folder you pick, like one in OneDrive     |
 | Backup & Restore    | Exports to one file, and imports it or one from Illegalcord, Equicord or Vencord |
@@ -142,4 +149,4 @@ the changed build of it, is EUPL-1.2. Its source is in `client/`, and the instal
 the runtime. `tools/fiber` is from wasmtime, Apache-2.0 with the LLVM exception.
 
 The window uses the Inter font, under the SIL Open Font License in `injector/assets/Inter-LICENSE.txt`.
-The installer derives from the GPL-3.0 Illegalcord installer. Snowcord adds its own navy/ice palette and procedural snowflake mark; original copyright and license notices are retained.
+The installer derives from the GPL-3.0 Illegalcord installer. Snowcord adds its own charcoal layout, icy-blue S mark and animated falling snow; original copyright and license notices are retained.

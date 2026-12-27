@@ -1,16 +1,19 @@
 [package]
 name    = "legalcord-installer"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
 
 [features]
 installer-preview = []
+launcher = []
 
 [dependencies]
 eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow"] }
 miniz_oxide = "0.8"
+serde_json = "1.0"
+sha2 = "0.10"
 rfd    = { version = "0.18", default-features = false }
 
 [build-dependencies]

@@ -6,6 +6,7 @@
 
 mod places;
 mod window;
+mod updates;
 
 use std::{env, path::PathBuf, process::ExitCode};
 
@@ -21,6 +22,7 @@ Without a command it opens its window.
   uninstall  Remove them
   start      Start Discord with Snowcord, closing it first when it is open
   status     Show what is installed
+  check-updates  Check stable GitHub releases without installing (launcher only)
 
 --discord takes a Discord Phoenix folder other than %LOCALAPPDATA%\\DiscordPhoenix.";
 
@@ -36,6 +38,14 @@ fn run(args: impl Iterator<Item = String>) -> Result<String, String> {
     }
     let places = Places::new(discord)?;
     match action.as_deref().unwrap_or("status") {
+        "check-updates" if cfg!(feature = "launcher") => {
+            let available = updates::check(&places.discord)?;
+            Ok(format!("Stable client release: {}\nManual launcher update: {}",
+                available.client.map(|r| r.tag).unwrap_or_else(|| "none (preview releases are skipped)".into()),
+                available.launcher.map(|(tag, _)| tag).unwrap_or_else(|| "none".into())))
+        }
+        "install" if cfg!(feature = "launcher") => updates::apply(&places, false),
+        "repair" if cfg!(feature = "launcher") => updates::apply(&places, true),
         "install" => places.install(false),
         "repair" => places.install(true),
         "uninstall" => places.uninstall(),

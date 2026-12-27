@@ -1,0 +1,62 @@
+# Snowcord Launcher
+
+Keep one copy of **Snowcord Launcher.exe** somewhere permanent, such as a folder on your desktop.
+The approved charcoal layout includes falling snow and a soft icy-blue glow that follows the cursor inside the launcher.
+It is a portable Windows launcher; it does not need administrator access or replace itself.
+Sunbird and Discord Phoenix must already be installed.
+
+The launcher checks public releases from **blurryelement/snowcord** on startup, every 30 minutes
+while open, and when you press **Check updates**. No GitHub login is needed.
+It shows the latest stable client release in the update card. Press **Install / Update** to
+download, verify and apply it, or **Repair** to reapply it. Close Discord first, then press
+**Start Discord** when the update finishes. Downloading never restarts Discord automatically.
+Existing plugin settings stay in their existing locations.
+
+Only published, non-draft, non-prerelease releases are considered. If the repository contains
+only previews, the launcher explicitly says there is no stable release yet. It does not
+silently install a preview or fall back to its bundled older client. During an outage, an
+already-installed client can still be started. Client updates and repairs require GitHub.
+
+## Publishing client updates
+
+Build the normal installer with `bash scripts/installer.sh build` and attach it as
+**Snowcord.Installer.exe** to a stable GitHub release. Do not upload the launcher binary
+under that name: the updater runs the installer CLI, not a second launcher.
+The installer must accept `install` and `repair`, followed by `--discord <folder>`.
+
+GitHub's asset SHA-256 digest is used when available. Otherwise attach **SHA256SUMS.txt**
+with one line containing the installer SHA-256, two spaces, and `Snowcord.Installer.exe`.
+Downloads use HTTPS and bounded sizes/timeouts; the complete payload size and SHA-256
+must match before any downloaded executable can run. These checks trust the repository
+publisher and GitHub; they are integrity checks, not a separate code-signing identity.
+Installers must remain compatible with this CLI contract as the launcher is kept long term.
+
+The launcher downloads into an isolated temporary folder under
+`%LOCALAPPDATA%\Snowcord\updates`. It records the installed release only after a successful
+installer exit. Failed downloads are not applied, concurrent applications are blocked,
+and a release older than the recorded installation date is refused. The existing installer
+writes files individually; a disk or installer failure can leave a partial update. Repair
+can retry it. This is not a full transactional rollback mechanism.
+
+## Manual launcher updates
+
+Build with `bash scripts/installer.sh launcher`. Publish a separate stable release with
+a tag such as **launcher-v0.5.0** and attach **Snowcord.Launcher.exe**. Use release notes
+and your normal announcement channel for the special launcher-update message.
+Older launchers display **Launcher update: launcher-v0.5.0 - download manually** with
+a link to that release. They never download, execute or replace the launcher themselves.
+The client-update channel ignores these launcher releases.
+
+## Local checks and preview
+
+- `bash scripts/installer.sh check`: compile the normal installer.
+- `bash scripts/installer.sh test`: installer and updater unit/mock tests.
+- `bash scripts/installer.sh test-launcher`: the same tests with launcher behavior enabled.
+- `bash scripts/installer.sh launcher`: produce `dist/Snowcord Launcher.exe`.
+- `bash scripts/installer.sh preview-launcher`: build a read-only launcher visual preview.
+- `"Snowcord Launcher.exe" check-updates --discord C:\Apps\DiscordPhoenix`: check public
+  release metadata without installing or starting Discord; use a dummy folder for testing.
+
+The read-only preview makes no network requests and disables installation commands/actions.
+The updater tests use made-up releases, payloads, directories and installer outcomes.
+The public GitHub release check was tested with a dummy Discord path. Live Discord installation and future launcher-notice delivery need separate validation.
