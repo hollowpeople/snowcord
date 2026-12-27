@@ -9,7 +9,7 @@ Illegalcord (456 plugins: Vencord's, Equicord's and its own) ported to Discord P
 Rust client. Phoenix has no JavaScript, so nothing from those mods runs as it is.
 
 ```
-Discord.exe  <- sunbird.exe injects  phoenix.dll (client/, a changed Sunbird 0.8.7)
+Discord.exe  <- sunbird.exe injects  phoenix.dll (client/, a changed Sunbird 0.8.8)
                                        └ loads  <Plugin>.wasm (features/ and plugin/)
 dist/Snow Phoenix Installer.exe (injector/) puts both in place and restarts Discord
 ```

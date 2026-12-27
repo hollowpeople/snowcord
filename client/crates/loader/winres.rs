@@ -37,11 +37,11 @@ pub fn embed(kind: Kind, file_name: &str, description: &str, manifest: Option<&s
    }
    let version = format!("{}.{}.{}.{}", parts[0], parts[1], parts[2], parts[3]);
    let info = version_info(kind, parts, &[
-      ("CompanyName", "Sunbird"),
+      ("CompanyName", "Snowcord"),
       ("FileDescription", description),
       ("FileVersion", &version),
       ("OriginalFilename", file_name),
-      ("ProductName", "Sunbird"),
+      ("ProductName", "Snowcord"),
       ("ProductVersion", &version),
    ]);
 

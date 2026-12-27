@@ -28,7 +28,7 @@ With an AI, open this folder and say: *"Read AGENTS.md, then port the next plugi
 
 ## Use
 
-The **Snowcord hook compatibility preview** resolves all **184 registered native locators** for Windows Phoenix **2.0.101989**, including the previous 29 misses and autocomplete, verified offline. Runtime bridges use the updated calling conventions. Live UI validation and plugin-specific parity gaps remain pending. Older Snow Phoenix previews do not contain this complete hook backport. See [compatibility findings and validation limits](docs/COMPATIBILITY.md).
+The **Snowcord hook compatibility preview** supports Windows Phoenix **2.0.101989**: the offline check finds all 188 registered locators, including the previous 29 misses and native autocomplete. The Sunbird 0.8.8 client and updated settings card are retained. Live UI validation and plugin-specific parity gaps remain pending. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 Install Sunbird and start Discord with it once. Download `Snowcord.Installer.exe` from the [Snowcord preview releases](https://github.com/heavenlysnow/snow-phoenix/releases). This preview has passed local build and mock tests; live Discord installation and native UI validation remain pending. See [release staging](docs/RELEASE_STAGING.md):
 

@@ -8,12 +8,14 @@ use iced_x86::{
    DecoderOptions,
    Mnemonic,
 };
+use phoenix_hook::arm64::Insn;
 
 use crate::{
    Found,
    index::{
       Func,
       Index,
+      Isa,
       Native,
       Op,
       Reg,
@@ -27,6 +29,7 @@ use crate::{
    locate::{
       ARG,
       arg_offset,
+      entry_hookable,
       framed_steps,
       profiles::unthunk,
       regs_of,
@@ -35,6 +38,13 @@ use crate::{
       stack_arg,
    },
    only,
+};
+
+mod arm64;
+
+pub use arm64::{
+   MentionRuns,
+   mention_runs,
 };
 
 /// The most the search for the run at a position spans.
@@ -350,6 +360,9 @@ pub fn member_group(ix: &Index<'_>, text_color: usize) -> Found<MemberGroup> {
          arg_offset(value) == Some(0)
             || matches!(value, Val::Spilled { slot, bias: 0 } if spills.contains(&slot))
       };
+      if let Native::Arm64(Insn::Cbz { rt, .. }) = step.native {
+         return held(rt);
+      }
       match step.op {
          Op::Cmp { reg, value: 0 } => held(reg),
          Op::Test {
@@ -392,11 +405,15 @@ pub fn member_group(ix: &Index<'_>, text_color: usize) -> Found<MemberGroup> {
             .and_then(|func| func.call(0))
             .is_ok_and(|first| first.start == convert)
       })
-      .map(|(site, _)| site)
       .collect();
+   let (color, setter) = only(colors, "the role header's text color")?;
+   if ix.isa == Isa::Aarch64 {
+      entry_hookable(ix, header.start)?;
+      arm64::hookable_call(ix, color, setter)?;
+   }
    Ok(MemberGroup {
       header: header.start,
-      color:  only(colors, "the role header's text color")?,
+      color,
    })
 }
 
@@ -568,7 +585,7 @@ pub struct VoiceName {
    /// The row's call of `fn(out, node, &State) -> out` that picks one, where
    /// a state opens with a `&bool` for the slot's color and that slot's
    /// address. The rest are offsets of the row's slots from
-   /// [`super::Frame::of`].
+   /// [`super::Frame::of`], or on arm64 from the state.
    pub site:   usize,
    /// The color, `0xRRGGBBAA`.
    pub color:  isize,
@@ -584,6 +601,9 @@ const VOICE_NAME: &[u8] = b"voice-user-name-leaf";
 /// [`VoiceName`], from the row's call that hands the person and the color on
 /// and the call before it that takes the color's address.
 pub fn voice_name(ix: &Index<'_>) -> Found<VoiceName> {
+   if ix.isa == Isa::Aarch64 {
+      return arm64::voice_name(ix);
+   }
    // More than one view can use this element ID. Require a single row
    // with the matching user, server and name color layout.
    crate::locate::one_decoded("the voice user row", ix.literal(VOICE_NAME), |row| {
@@ -752,7 +772,9 @@ fn picks_color(ix: &Index<'_>, func: usize) -> bool {
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct DialogName {
    pub avatar: usize,
-   pub user:   isize,
+   /// Where the person `avatar` takes keeps the user's id, or `None` when it
+   /// takes the id itself.
+   pub user:   Option<isize>,
    pub site:   usize,
 }
 
@@ -832,11 +854,18 @@ fn dialog_name(ix: &Index<'_>, poll: bool) -> Found<DialogName> {
       )?;
       Ok::<_, String>(DialogName {
          avatar,
-         user,
+         user: Some(user),
          site,
       })
    };
    let found = row(if poll { voter } else { reactor })?;
+   if ix.isa == Isa::Aarch64 {
+      arm64::hookable_call(ix, found.site, line)?;
+      if poll {
+         return arm64::member_avatar(ix, &voter, &found);
+      }
+      arm64::hookable_call(ix, found.avatar, avatar)?;
+   }
    Ok(found)
 }
 

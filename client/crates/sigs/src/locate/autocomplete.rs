@@ -102,9 +102,8 @@ fn copies_returned(ix: &Index<'_>, steps: &[Step], at: usize) -> bool {
          .any(|step| step.op == Op::Move { dst: ret, src: slot })
 }
 
-/// Both x64 builders take twelve integer-class words, including the return
-/// slot. The original slot is saved in the prologue and receives the final
-/// state copy.
+/// The x64 builder takes twelve words, or fourteen on Windows 2.0.101989.
+/// The original return slot must still receive the final state copy.
 pub fn autocomplete(ix: &Index<'_>) -> Found<Autocomplete> {
    let func = builder(ix)?;
    let build = func.start;

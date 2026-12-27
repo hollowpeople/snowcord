@@ -1,11 +1,14 @@
-//! Deleting messages without Discord's confirmation, preserving both
-//! the separate and grouped command context calling conventions.
+//! Discord passes Shift to its message commands to skip the delete
+//! confirmation or turn off a reply's mention.
 
-use std::sync::{
-   OnceLock,
-   atomic::{
-      AtomicBool,
-      Ordering,
+use std::{
+   cell::Cell,
+   sync::{
+      OnceLock,
+      atomic::{
+         AtomicBool,
+         Ordering,
+      },
    },
 };
 
@@ -26,6 +29,22 @@ struct Runner<F> {
 static RUNNER: OnceLock<Runner<RunFn>> = OnceLock::new();
 static GROUPED: OnceLock<Runner<GroupedFn>> = OnceLock::new();
 static SKIP: AtomicBool = AtomicBool::new(false);
+thread_local! {
+   static SHIFT_REPLY: Cell<Option<u64>> = const { Cell::new(None) };
+}
+
+/// A tap that requires Shift has already used it. Scope that decision to the
+/// synchronous command so the next click on Discord's Reply still sees Shift.
+pub fn with_reply<T>(message: Option<u64>, run: impl FnOnce() -> T) -> T {
+   struct Guard(Option<u64>);
+   impl Drop for Guard {
+      fn drop(&mut self) {
+         SHIFT_REPLY.set(self.0);
+      }
+   }
+   let _guard = Guard(SHIFT_REPLY.replace(message));
+   run()
+}
 
 pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
    const LABEL: &str = "message commands: hook failed";
@@ -63,14 +82,17 @@ pub fn skip(on: bool) {
 }
 
 impl<F> Runner<F> {
-   fn modifier(&self, command: u8, held: bool) -> bool {
+   fn modifier(&self, command: u8, message: u64, held: bool) -> bool {
+      if command == phoenix_sigs::locate::chat::REPLY && SHIFT_REPLY.get() == Some(message) {
+         return false;
+      }
       held || command == self.delete && SKIP.load(Ordering::Relaxed)
    }
 }
 
 unsafe extern "C" fn grouped(context: usize, command: u8, message: u64, skip: bool) {
    let runner = GROUPED.wait();
-   let skip = runner.modifier(command, skip);
+   let skip = runner.modifier(command, message, skip);
    // SAFETY: forwards the borrowed context unchanged, on the same stack.
    unsafe { (runner.run)(context, command, message, skip) };
 }
@@ -84,7 +106,31 @@ unsafe extern "C" fn run_detour(
    app: usize,
 ) {
    let runner = RUNNER.wait();
-   let skip = runner.modifier(command, skip);
+   let skip = runner.modifier(command, message, skip);
    // SAFETY: forwards the runner's own arguments, `skip` as Shift sets it.
    unsafe { (runner.run)(pane, command, message, skip, window, app) };
+}
+
+#[cfg(test)]
+mod tests {
+   #[test]
+   fn only_the_shift_bound_reply_ignores_shift() {
+      let runner = super::Runner {
+         run:    (),
+         delete: 12,
+      };
+      for command in [0, 1, runner.delete] {
+         assert!(!runner.modifier(command, 42, false));
+         assert!(runner.modifier(command, 42, true));
+      }
+      super::with_reply(Some(42), || {
+         assert!(!runner.modifier(0, 42, true));
+         assert!(runner.modifier(0, 43, true));
+         assert!(runner.modifier(1, 42, true));
+         assert!(runner.modifier(runner.delete, 42, true));
+         super::with_reply(None, || assert!(runner.modifier(0, 42, true)));
+         assert!(!runner.modifier(0, 42, true));
+      });
+      assert!(runner.modifier(0, 42, true));
+   }
 }

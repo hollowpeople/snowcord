@@ -106,6 +106,10 @@ pub(in super::super) fn render_tab(
    root = b.push_div(root, general::developer_card(b));
    root = section(b, root, "Startup", "");
    root = b.push_div(root, general::startup_card(b));
+   root = b.push_div(root, general::appearance_card(b));
+   if let Some(card) = general::chat_card(b) {
+      root = b.push_div(root, card);
+   }
 
    let mut about = b.card(6.0, 16.0, 10.0, 0.24);
    about = b.push_div(
@@ -122,23 +126,32 @@ pub(in super::super) fn render_tab(
    b.push_div(root, about)
 }
 
-/// Illegalcord's black banner with its two buttons and its logo.
+/// What Snowcord is and whose work it builds on. A column, so that long
+/// lines wrap inside the card.
 fn support(b: &Builder) -> RawDiv {
    const NAVY: [f32; 4] = [0.60, 0.45, 0.12, 1.0];
-   const ICE: [f32; 4] = [0.54, 0.90, 0.77, 1.0];
-   let mut banner = b.h_row(16.0, true);
+   let mut banner = b.v_stack(10.0);
    b.style_div(&mut banner, |s| {
       s.pad_xy(24.0, 20.0);
       s.lengths(&s.at.corner_radii, gpui_px(14.0));
       s.solid_background(NAVY);
    });
-   let mut words = b.v_stack(10.0);
-   words = b.push_div(words, b.text_block("Snowcord", "An independent Phoenix plugin build. Preview releases and updates are available from heavenlysnow/snow-phoenix."));
-   words = b.push_div(words, b.text_block("Credits", "Based on Legalcord Phoenix by conciers, Sunbird and the Illegalcord / Equicord / Vencord plugin projects."));
-   let mut mark = b.v_stack(4.0);
-   if let Some(line) = b.text_line_weighted("SC", ICE, 32.0, Some(700.0)) { mark = b.push_div(mark, line); }
-   banner = b.push_div(banner, words);
-   b.push_div(banner, mark)
+   banner = b.push_div(
+      banner,
+      b.text_block(
+         "Snowcord",
+         "An independent Phoenix plugin build. Preview releases and updates are available from \
+          heavenlysnow/snow-phoenix.",
+      ),
+   );
+   b.push_div(
+      banner,
+      b.text_block(
+         "Credits",
+         "Based on Legalcord Phoenix by conciers, Sunbird and the Illegalcord / Equicord / Vencord \
+          plugin projects.",
+      ),
+   )
 }
 
 /// Switches backed by a theme file, by Windows or by a plugin of Sunbird's, in Illegalcord's order.
