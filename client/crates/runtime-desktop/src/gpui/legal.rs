@@ -1,4 +1,4 @@
-//! What Legalcord adds to the settings pages: its main page, the mod a plugin
+//! What Snowcord adds to the settings pages: its main page, the mod a plugin
 //! comes from, and the Changelog, Cloud, Backup & Restore, Client diagnostics
 //! and plugin-made tabs.
 
@@ -60,8 +60,8 @@ pub fn started() {
    if !own.seen.is_empty() && !own.quiet_updates {
       std::thread::spawn(move || {
          let notice = crate::notices::Notice::plain(
-            "Snow Phoenix",
-            "Snow Phoenix was updated",
+            "Snowcord",
+            "Snowcord was updated",
             Some(&format!("Version {now} is running. See the Changelog tab for what's new.")),
          );
          crate::notices::show_when_ready(notice, std::time::Duration::from_secs(120));
@@ -155,7 +155,7 @@ pub(super) fn link(url: impl Into<String>) -> Action {
    let url = url.into();
    job(move || {
       if let Err(err) = phoenix_ui_desktop::open_url(&url) {
-         log::warn!("legalcord: open {url}: {err}");
+         log::warn!("snowcord: open {url}: {err}");
       }
    })
 }

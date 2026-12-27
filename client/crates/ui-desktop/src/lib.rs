@@ -143,7 +143,7 @@ impl TrayAction {
          Self::CopyUrl => {
             let url = (config.devtools_url)();
             if copy(&url).is_ok() {
-               Os::notify("Legalcord", &format!("Copied {url}"));
+               Os::notify("Snowcord", &format!("Copied {url}"));
             }
          },
          Self::OpenPlugins => {
@@ -413,17 +413,17 @@ pub struct Pick {
 
 impl Pick {
    pub const PLUGIN: Self = Self {
-      title:      "Install Legalcord Plugin (.js, .wasm)",
-      label:      "Legalcord Plugins",
+      title:      "Install Snowcord Plugin (.js, .wasm)",
+      label:      "Snowcord Plugins",
       extensions: &["js", "wasm"],
    };
    pub const THEME: Self = Self {
-      title:      "Import Legalcord Theme (.css, .json)",
+      title:      "Import Snowcord Theme (.css, .json)",
       label:      "Themes",
       extensions: &["css", "json"],
    };
    pub const PLUGIN_LIST: Self = Self {
-      title:      "Import Legalcord Plugin List (.json)",
+      title:      "Import Snowcord Plugin List (.json)",
       label:      "Plugin Lists",
       extensions: &["json"],
    };
@@ -625,7 +625,7 @@ pub fn progress(progress: &Progress<'_>) -> bool {
 pub fn toast(message: &str) {
    log::info!("[toast] {message}");
    if !in_app(message, None) {
-      Os::notify("Legalcord", message);
+      Os::notify("Snowcord", message);
    }
 }
 
@@ -641,7 +641,7 @@ pub fn notify(title: &str, body: Option<&str>) {
       _ => {
          log::info!("[notify] {title}");
          if !in_app(title, None) {
-            Os::notify("Legalcord", title);
+            Os::notify("Snowcord", title);
          }
       },
    }

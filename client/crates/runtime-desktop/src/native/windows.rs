@@ -232,7 +232,7 @@ impl Icons {
       // SAFETY: a string that ends with a zero and lives through the call.
       let sizes = [16, 48].map(|side| unsafe { LoadImageW(std::ptr::null_mut(), path.as_ptr(), IMAGE_ICON, side, side, LR_LOADFROMFILE) });
       if sizes.iter().any(|icon| icon.is_null()) {
-         log::warn!("legalcord: that icon file can't be read");
+         log::warn!("snowcord: that icon file can't be read");
       }
       Self { file, sizes, worn: Vec::new() }
    }
@@ -272,7 +272,7 @@ fn set_icon(window: HWND, which: u32, icon: isize) -> isize {
    before as isize
 }
 
-/// Square corners and full speed in the background, as the Legalcord tab was set.
+/// Square corners and full speed in the background, as the Snowcord tab was set.
 fn prefer(windows: &[HWND], square: bool, awake: bool) {
    const DONT_ROUND: u32 = 1;
    let corners: u32 = if square { DONT_ROUND } else { 0 };
@@ -393,7 +393,7 @@ impl Kept {
          // a thread of this process needs no module.
          let hook = unsafe { SetWindowsHookExW(WH_KEYBOARD, Some(on_key), std::ptr::null_mut(), thread) };
          if hook.is_null() {
-            log::warn!("legalcord: no keyboard sounds, Windows refused the hook");
+            log::warn!("snowcord: no keyboard sounds, Windows refused the hook");
          }
          self.hook = Some((hook, thread));
       }

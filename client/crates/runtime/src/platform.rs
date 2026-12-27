@@ -1203,7 +1203,7 @@ pub enum Holding {
    StreamCodecs(u64),
    Tweak(u64),
    Hidden(u64),
-   /// One of Legalcord's own, from [`Platform::take_legal`].
+   /// One of Snowcord's own, from [`Platform::take_legal`].
    Legal(u64),
 }
 
@@ -1443,7 +1443,7 @@ pub trait Platform: Sync {
    /// How the user gets a newer loader when [`Self::loader_updates`] is
    /// [`LoaderUpdates::ByHand`].
    fn loader_update_hint(&self) -> &'static str {
-      "restart Legalcord to update"
+      "restart Snowcord to update"
    }
 
    /// Installs the site's loader `version`, with `update`'s plugins, and
@@ -1617,7 +1617,7 @@ pub trait Platform: Sync {
       Err(UiRefusal::NotOnThisPlatform)
    }
 
-   /// Does what `name`, one of Legalcord's own switches, asks for, until it is
+   /// Does what `name`, one of Snowcord's own switches, asks for, until it is
    /// let go.
    fn take_legal(&self, _name: &str) -> Result<Holding, UiRefusal> {
       Err(UiRefusal::NotFoundInThisBuild)

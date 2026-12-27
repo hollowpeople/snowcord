@@ -1,4 +1,4 @@
-//! The Legalcord tab: links, quick actions and the switches people look for
+//! The Snowcord tab: links, quick actions and the switches people look for
 //! first.
 
 use std::path::PathBuf;
@@ -66,7 +66,7 @@ pub(in super::super) fn render_tab(
       b,
       root,
       "Client Settings",
-      "Configure how Snow Phoenix behaves and integrates with Discord. These settings affect the \
+      "Configure how Snowcord behaves and integrates with Discord. These settings affect the \
        Discord client's appearance and behavior.",
    );
    root = b.push_div(
@@ -79,14 +79,14 @@ pub(in super::super) fn render_tab(
       b,
       root,
       "Notifications",
-      "Settings for Notifications sent by Snow Phoenix. This does NOT include Discord notifications \
+      "Settings for Notifications sent by Snowcord. This does NOT include Discord notifications \
        (messages, etc)",
    );
    root = b.push_div(
       root,
       b.switch_row(
          "legal-popups",
-         "Show Snow Phoenix's notifications",
+         "Show Snowcord's notifications",
          Some("While this is off, they only go to the Notification Log."),
          !store::load().quiet,
          flip(|on| store::update(|own| own.quiet = !on)),
@@ -113,8 +113,8 @@ pub(in super::super) fn render_tab(
       b.text_block(
          "About",
          &format!(
-            "Legalcord {} is a changed copy of Sunbird {RELEASE}, under the EUPL-1.2. The changed \
-             source is in source.tar.gz beside Legalcord's phoenix.dll.",
+            "Snowcord {} is a changed copy of Sunbird {RELEASE}, under the EUPL-1.2. The changed \
+             source is in source.tar.gz beside Snowcord's phoenix.dll.",
             phoenix_runtime::update::VERSION
          ),
       ),
@@ -133,10 +133,10 @@ fn support(b: &Builder) -> RawDiv {
       s.solid_background(NAVY);
    });
    let mut words = b.v_stack(10.0);
-   words = b.push_div(words, b.text_block("Snow Phoenix", "An independent Phoenix plugin build. Preview releases and updates are available from heavenlysnow/snow-phoenix."));
+   words = b.push_div(words, b.text_block("Snowcord", "An independent Phoenix plugin build. Preview releases and updates are available from heavenlysnow/snow-phoenix."));
    words = b.push_div(words, b.text_block("Credits", "Based on Legalcord Phoenix by conciers, Sunbird and the Illegalcord / Equicord / Vencord plugin projects."));
    let mut mark = b.v_stack(4.0);
-   if let Some(line) = b.text_line_weighted("SP", ICE, 32.0, Some(700.0)) { mark = b.push_div(mark, line); }
+   if let Some(line) = b.text_line_weighted("SC", ICE, 32.0, Some(700.0)) { mark = b.push_div(mark, line); }
    banner = b.push_div(banner, words);
    b.push_div(banner, mark)
 }
@@ -227,7 +227,7 @@ pub(in super::super) fn quick_css_row(b: &Builder) -> RawDiv {
             Ok(())
          };
          if let Err(err) = done {
-            log::warn!("legalcord: QuickCSS: {err}");
+            log::warn!("snowcord: QuickCSS: {err}");
             phoenix_ui_desktop::toast(&format!("QuickCSS can't be shown: {err}"));
          }
       }),
@@ -236,7 +236,7 @@ pub(in super::super) fn quick_css_row(b: &Builder) -> RawDiv {
 
 /// Where QuickCSS is, made first if there is none.
 fn quick_css() -> Result<PathBuf, String> {
-   const START: &str = "/**\n * @name QuickCSS\n * @description Your own colors, from Snow Phoenix's \
+   const START: &str = "/**\n * @name QuickCSS\n * @description Your own colors, from Snowcord's \
                         settings\n */\n:root {\n}\n";
    let dir = looks::themes_dir();
    let path = dir.join(QUICK_CSS);

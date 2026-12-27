@@ -1,5 +1,5 @@
 //! How much CPU time each wasm plugin has used since Discord started, for
-//! Legalcord's Client diagnostics tab.
+//! Snowcord's Client diagnostics tab.
 
 use std::{
    collections::BTreeMap,

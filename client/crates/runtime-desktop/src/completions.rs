@@ -46,6 +46,23 @@ type BuildFn = unsafe extern "C" fn(
    Word,
 ) -> *mut u8;
 
+type WideBuildFn = unsafe extern "C" fn(
+   *mut u8,
+   Word,
+   Word,
+   Word,
+   Word,
+   Word,
+   Word,
+   Word,
+   Word,
+   Word,
+   Word,
+   Word,
+   Word,
+   Word,
+) -> *mut u8;
+
 struct Registration {
    id:     u64,
    plugin: String,
@@ -56,6 +73,7 @@ struct Registration {
 
 static FOUND: OnceLock<Autocomplete> = OnceLock::new();
 static BUILD: OnceLock<BuildFn> = OnceLock::new();
+static WIDE_BUILD: OnceLock<WideBuildFn> = OnceLock::new();
 static ROWS: RwLock<Vec<Registration>> = RwLock::new(Vec::new());
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 
@@ -73,28 +91,41 @@ pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
       },
    };
    let target = found.build;
+   let args = found.args;
    let _ = FOUND.set(found);
-   // SAFETY: the x64 locator verifies the first argument is the return slot and
-   // exactly twelve integer words include it. The native C ABI forwards the
-   // Win64 shadow space and eight stack arguments, or the six SysV stack
-   // arguments, before inspecting out.
-   let Some(orig) = (unsafe {
-      crate::hook::<BuildFn>(
-         image,
-         target,
-         build as *const () as usize,
-         "autocomplete: hook failed",
-      )
-   }) else {
-      return;
+   // SAFETY: the locator checks the return slot and the exact number of
+   // integer words. Keep separate signatures for both versions.
+   let installed = unsafe {
+      match args {
+         12 => {
+            crate::hook::<BuildFn>(
+               image,
+               target,
+               build as *const () as usize,
+               "autocomplete: hook failed",
+            )
+            .is_some_and(|orig| BUILD.set(orig).is_ok())
+         },
+         14 if cfg!(windows) => {
+            crate::hook::<WideBuildFn>(
+               image,
+               target,
+               build_wide as *const () as usize,
+               "autocomplete: hook failed",
+            )
+            .is_some_and(|orig| WIDE_BUILD.set(orig).is_ok())
+         },
+         _ => false,
+      }
    };
-   let _ = BUILD.set(orig);
-   log::info!("autocomplete: hooked {target:#x}");
+   if installed {
+      log::info!("autocomplete: hooked {target:#x}");
+   }
 }
 
 pub fn added(completions: WasmCompletions) -> Result<(), UiRefusal> {
    let (alloc, dealloc) = crate::discord::host_allocator();
-   if BUILD.get().is_none() || alloc.is_none() || dealloc.is_none() || (completions.filter.as_ref().is_some_and(|(channel, _)| channel.is_some()) && !crate::composer::input::tracks_channel()) {
+   if (BUILD.get().is_none() && WIDE_BUILD.get().is_none()) || alloc.is_none() || dealloc.is_none() || (completions.filter.as_ref().is_some_and(|(channel, _)| channel.is_some()) && !crate::composer::input::tracks_channel()) {
       return Err(UiRefusal::NotFoundInThisBuild);
    }
    let rows: Vec<_> = completions
@@ -160,6 +191,37 @@ unsafe extern "C" fn build(
    let original = *BUILD.wait();
    // SAFETY: forwards Discord's arguments to the original builder.
    let ret = unsafe { original(out, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11) };
+   // SAFETY: the original builder has initialized the state.
+   unsafe { after_build(out) };
+   ret
+}
+
+unsafe extern "C" fn build_wide(
+   out: *mut u8,
+   a1: Word,
+   a2: Word,
+   a3: Word,
+   a4: Word,
+   a5: Word,
+   a6: Word,
+   a7: Word,
+   a8: Word,
+   a9: Word,
+   a10: Word,
+   a11: Word,
+   a12: Word,
+   a13: Word,
+) -> *mut u8 {
+   let original = *WIDE_BUILD.wait();
+   // SAFETY: pass all fourteen words unchanged, then use the initialized state.
+   unsafe {
+      let ret = original(out, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13);
+      after_build(out);
+      ret
+   }
+}
+
+unsafe fn after_build(out: *mut u8) {
    if ACTIVE.load(Ordering::Acquire)
       && !out.is_null()
       && let Some(found) = FOUND.get()
@@ -168,7 +230,6 @@ unsafe extern "C" fn build(
       // owns on this thread.
       let _ = std::panic::catch_unwind(|| unsafe { append(found, out) });
    }
-   ret
 }
 
 /// Appends the rows matching an open `:` query to the state at `state`.
@@ -213,6 +274,37 @@ fn snapshot() -> (Vec<Row>, Vec<Vec<u64>>) {
 #[cfg(test)]
 mod tests {
    use super::*;
+   #[test]
+   fn both_builders_preserve_every_argument() {
+      unsafe extern "C" fn narrow(out: *mut u8, a1: Word, a2: Word, a3: Word, a4: Word,
+         a5: Word, a6: Word, a7: Word, a8: Word, a9: Word, a10: Word, a11: Word) -> *mut u8 {
+         // SAFETY: this test initializes every argument below.
+         let words = unsafe { [a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11].map(|w| w.assume_init()) };
+         assert_eq!(words, std::array::from_fn(|i| usize::MAX - i));
+         assert!(out.is_null());
+         out
+      }
+      unsafe extern "C" fn wide(out: *mut u8, a1: Word, a2: Word, a3: Word, a4: Word,
+         a5: Word, a6: Word, a7: Word, a8: Word, a9: Word, a10: Word, a11: Word,
+         a12: Word, a13: Word) -> *mut u8 {
+         // SAFETY: this test initializes every argument below.
+         let words = unsafe { [a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13].map(|w| w.assume_init()) };
+         assert_eq!(words, std::array::from_fn(|i| usize::MAX - i));
+         assert!(out.is_null());
+         out
+      }
+      assert!(BUILD.set(narrow).is_ok());
+      assert!(WIDE_BUILD.set(wide).is_ok());
+      let w = |i| Word::new(usize::MAX - i);
+      // SAFETY: mock builders accept these initialized words and a null output.
+      unsafe {
+         assert!(build(std::ptr::null_mut(), w(0), w(1), w(2), w(3), w(4), w(5),
+            w(6), w(7), w(8), w(9), w(10)).is_null());
+         assert!(build_wide(std::ptr::null_mut(), w(0), w(1), w(2), w(3), w(4), w(5),
+            w(6), w(7), w(8), w(9), w(10), w(11), w(12)).is_null());
+      }
+   }
+
    #[test]
    fn registrations_compose_and_release() {
       let mut all = ROWS.write().unwrap();

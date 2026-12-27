@@ -1,6 +1,5 @@
-//! Deleting messages without Discord's confirmation, for the
-//! `no-delete-confirm` tweak: its own Delete runs as if Shift were held
-//! ([`phoenix_sigs::locate::chat::delete_command`]).
+//! Deleting messages without Discord's confirmation, preserving both
+//! the separate and grouped command context calling conventions.
 
 use std::sync::{
    OnceLock,
@@ -14,48 +13,66 @@ use phoenix_hook::image::Image;
 
 /// `run(pane, command, message id, skip, window, app)`.
 type RunFn = unsafe extern "C" fn(usize, u8, u64, bool, usize, usize);
+/// `run(&mut (pane, window, app), command, message id, skip)`.
+type GroupedFn = unsafe extern "C" fn(usize, u8, u64, bool);
 
 /// Discord's command runner.
-struct Runner {
-   run:    RunFn,
+struct Runner<F> {
+   run:    F,
    /// The number Delete has there.
    delete: u8,
 }
 
-static RUNNER: OnceLock<Runner> = OnceLock::new();
+static RUNNER: OnceLock<Runner<RunFn>> = OnceLock::new();
+static GROUPED: OnceLock<Runner<GroupedFn>> = OnceLock::new();
 static SKIP: AtomicBool = AtomicBool::new(false);
 
 pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
+   const LABEL: &str = "message commands: hook failed";
    let found = match crate::located::DELETE_COMMAND.get(ix) {
       Ok(found) => found,
       Err(err) => {
-         log::warn!("delete confirm: {err}, deleting always asks");
+         log::warn!("message commands: {err}, using Discord's Shift behavior");
          return;
       },
    };
-   // SAFETY: runs before Discord's threads; the detour has the runner's ABI
-   // and forwards every argument.
-   if let Some(run) = unsafe {
-      crate::hook::<RunFn>(
-         image,
-         found.run,
-         run_detour as *const () as usize,
-         "delete confirm: hook failed",
-      )
-   } {
-      let _ = RUNNER.set(Runner {
-         run,
-         delete: found.command,
-      });
+   let delete = found.command;
+   // SAFETY: before Discord's threads. The locator checks whether the
+   // context is grouped, and each detour forwards its exact arguments.
+   unsafe {
+      if found.grouped {
+         if let Some(run) =
+            crate::hook::<GroupedFn>(image, found.run, grouped as *const () as usize, LABEL)
+         {
+            let _ = GROUPED.set(Runner { run, delete });
+         }
+      } else if let Some(run) =
+         crate::hook::<RunFn>(image, found.run, run_detour as *const () as usize, LABEL)
+      {
+         let _ = RUNNER.set(Runner { run, delete });
+      }
    }
 }
 
 pub fn ready() -> bool {
-   RUNNER.get().is_some()
+   RUNNER.get().is_some() || GROUPED.get().is_some()
 }
 
 pub fn skip(on: bool) {
    SKIP.store(on, Ordering::Relaxed);
+}
+
+impl<F> Runner<F> {
+   fn modifier(&self, command: u8, held: bool) -> bool {
+      held || command == self.delete && SKIP.load(Ordering::Relaxed)
+   }
+}
+
+unsafe extern "C" fn grouped(context: usize, command: u8, message: u64, skip: bool) {
+   let runner = GROUPED.wait();
+   let skip = runner.modifier(command, skip);
+   // SAFETY: forwards the borrowed context unchanged, on the same stack.
+   unsafe { (runner.run)(context, command, message, skip) };
 }
 
 unsafe extern "C" fn run_detour(
@@ -66,8 +83,8 @@ unsafe extern "C" fn run_detour(
    window: usize,
    app: usize,
 ) {
-   let Runner { run, delete } = RUNNER.wait();
-   let skip = skip || command == *delete && SKIP.load(Ordering::Relaxed);
+   let runner = RUNNER.wait();
+   let skip = runner.modifier(command, skip);
    // SAFETY: forwards the runner's own arguments, `skip` as Shift sets it.
-   unsafe { run(pane, command, message, skip, window, app) };
+   unsafe { (runner.run)(pane, command, message, skip, window, app) };
 }

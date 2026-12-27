@@ -216,7 +216,7 @@ fn repositories(b: &Builder, added: &[Repo]) -> RawDiv {
       card,
       b.text_block(
          "Plugin Repositories",
-         "Snow Phoenix does not review plugins from these. Install only from people you trust.",
+         "Snowcord does not review plugins from these. Install only from people you trust.",
       ),
    );
    for (index, repo) in added.iter().enumerate() {

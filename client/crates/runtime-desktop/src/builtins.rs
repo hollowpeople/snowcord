@@ -106,7 +106,7 @@ struct Pair {
 const RC_COUNTS: usize = 2 * WORD;
 /// An intl key that doesn't exist, so Discord shows the description itself.
 const KEY: &str = "SUNBIRD_PLUGIN_COMMAND";
-const SECTION: &str = "Snow Phoenix";
+const SECTION: &str = "Snowcord";
 /// No app has it, and the list looks nothing up by it.
 const SECTION_APP: usize = 1;
 /// Built-in ids are `-{kind}`, which this never parses as.

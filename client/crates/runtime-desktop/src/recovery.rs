@@ -31,7 +31,7 @@ use phoenix_ui_desktop::{
 
 use crate::managed;
 
-const TITLE: &str = "Snow Phoenix - Patch Error";
+const TITLE: &str = "Snowcord - Patch Error";
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
@@ -66,17 +66,17 @@ fn run() {
       alert(
          TITLE,
          &format!(
-            "Snow Phoenix {VERSION} could not patch Discord {discord}:\n\n{failed}\n\nThis is a \
+            "Snowcord {VERSION} could not patch Discord {discord}:\n\n{failed}\n\nThis is a \
              local preview{from}. Its hooks need a compatible Discord build. Reinstalling the same \
-             preview will not update these hooks. Use a compatible Snow Phoenix runtime when available. \
+             preview will not update these hooks. Use a compatible Snowcord runtime when available. \
              No automatic update was attempted."
          ),
       );
       return;
    }
    let asked = format!(
-      "Legalcord {VERSION} could not patch this Discord build:\n\n{failed}\n\nDiscord most likely \
-       updated before Legalcord did. Check for a Legalcord update and install it now?"
+      "Snowcord {VERSION} could not patch this Discord build:\n\n{failed}\n\nDiscord most likely \
+       updated before Snowcord did. Check for a Snowcord update and install it now?"
    );
    if !confirm(TITLE, &asked) {
       log::info!("recovery: update declined");
@@ -99,8 +99,8 @@ fn run() {
       alert(
          TITLE,
          &format!(
-            "Legalcord {VERSION} is already the latest release. Discord likely updated before a \
-             Legalcord build for it shipped.\n\nUntil one does, start Legalcord in access-gate-only \
+            "Snowcord {VERSION} is already the latest release. Discord likely updated before a \
+             Snowcord build for it shipped.\n\nUntil one does, start Snowcord in access-gate-only \
              mode (--gate-only) to use Discord without plugins, or wait for an update."
          ),
       );
@@ -110,7 +110,7 @@ fn run() {
       log::error!("recovery: {err}");
       alert(
          TITLE,
-         &format!("Installing Legalcord {version} failed: {err}"),
+         &format!("Installing Snowcord {version} failed: {err}"),
       );
       return;
    }
@@ -129,8 +129,8 @@ fn run() {
       alert(
          TITLE,
          &format!(
-            "Legalcord updated to {version}, but Discord could not be restarted ({err}). Quit \
-             Discord and open Legalcord again."
+            "Snowcord updated to {version}, but Discord could not be restarted ({err}). Quit \
+             Discord and open Snowcord again."
          ),
       );
    }
@@ -139,7 +139,7 @@ fn run() {
 /// Spawns the launcher to start Discord again once this process exits, then
 /// exits. Returns only when it could not.
 pub fn restart() -> Result<(), String> {
-   let launcher = phoenix_ui_desktop::launcher().ok_or("the Legalcord launcher is not installed")?;
+   let launcher = phoenix_ui_desktop::launcher().ok_or("the Snowcord launcher is not installed")?;
    spawn_after_exit(&launcher, std::process::id())
       .map_err(|err| format!("{}: {err}", launcher.display()))?;
    std::process::exit(0);
@@ -208,7 +208,7 @@ pub fn update_launcher(crcs: &BTreeMap<String, u32>) -> Result<bool, String> {
    let home = loader
       .parent()
       .ok_or("the loader path has no parent directory")?;
-   let launcher = phoenix_ui_desktop::launcher().ok_or("the Legalcord launcher is not installed")?;
+   let launcher = phoenix_ui_desktop::launcher().ok_or("the Snowcord launcher is not installed")?;
    let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
    replace_launcher(home, &launcher, expected)
 }
@@ -358,11 +358,11 @@ pub fn install_loader(version: &str, update: &Update) -> Result<(), String> {
       return Err(match managed::loader() {
          managed::Loader::Development(Some(path)) => {
             format!(
-               "{} was not installed by the Legalcord launcher, so it is left alone",
+               "{} was not installed by the Snowcord launcher, so it is left alone",
                path.display()
             )
          },
-         _ => "this loader was not installed by the Legalcord launcher".to_owned(),
+         _ => "this loader was not installed by the Snowcord launcher".to_owned(),
       });
    };
    let stamp = dest.with_file_name(managed::STAMP);

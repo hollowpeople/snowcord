@@ -1,5 +1,5 @@
 //! The window: which Discord to patch, and a button for each thing that can be done to it. It is
-//! Snow Phoenix uses its own navy/ice palette and a procedural snowflake mark.
+//! Snowcord uses its own navy/ice palette and a procedural snowflake mark.
 
 use std::{f32::consts::TAU, path::PathBuf, sync::mpsc, thread, time::Duration};
 
@@ -10,9 +10,9 @@ use eframe::egui::{
 
 use crate::places::{Count, PLUGINS_ID, Places, RUNTIME_ID, SUNBIRD};
 
-pub const TITLE: &str = "Snow Phoenix Installer";
-const SUPPORT: &str = "Discord starts without the Snow Phoenix tabs: start it from here, not from its own shortcut.\nIt takes long to open: the first start after an update can take two minutes. Don't open it again meanwhile.\nIt keeps crashing: after two bad starts it opens with every plugin off. Turn off the last ones you turned on.\nSomething is missing: press Reinstall / Repair, then restart Discord.";
-const CREDITS: &str = "Snow Phoenix is an independent fork maintained by Heavenly Snow.\nBased on Legalcord Phoenix by conciers and the Sunbird, Illegalcord, Equicord and Vencord projects.\nLicenses and original notices are retained. GitHub publishing is on hold.";
+pub const TITLE: &str = "Snowcord Installer";
+const SUPPORT: &str = "Discord starts without the Snowcord tabs: start it from here, not from its own shortcut.\nIt takes long to open: the first start after an update can take two minutes. Don't open it again meanwhile.\nIt keeps crashing: after two bad starts it opens with every plugin off. Turn off the last ones you turned on.\nSomething is missing: press Reinstall / Repair, then restart Discord.";
+const CREDITS: &str = "Snowcord is an independent fork maintained by heavenlysnow.\nBased on Legalcord Phoenix by conciers and the Sunbird, Illegalcord, Equicord and Vencord projects.\nLicenses and original notices are retained. Releases: github.com/heavenlysnow/snow-phoenix.";
 const LOGO_SIDE: usize = 128;
 
 const LIGHT: Color32 = Color32::from_rgb(0x14, 0x25, 0x3B);
@@ -172,8 +172,8 @@ impl Window {
             let restart = if *job == Job::Uninstall && places.running() { "\nRestart Discord to see the change." } else { "" };
             self.popup = Some(match (job, said) {
                 (_, Err(why)) => Popup::new("Something went wrong", RED, why),
-                (Job::Install, Ok(said)) => Popup::new("Installed!", GREEN, format!("Snow Phoenix was successfully installed!\n{said}.")),
-                (Job::Repair, Ok(said)) => Popup::new("Repaired!", GREEN, format!("Snow Phoenix was successfully repaired!\n{said}.")),
+                (Job::Install, Ok(said)) => Popup::new("Installed!", GREEN, format!("Snowcord was successfully installed!\n{said}.")),
+                (Job::Repair, Ok(said)) => Popup::new("Repaired!", GREEN, format!("Snowcord was successfully repaired!\n{said}.")),
                 (Job::Uninstall, Ok(said)) => Popup::new("Uninstalled!", GREEN, format!("{said}.{restart}")),
                 (Job::Start, Ok(said)) => Popup::new("Starting Discord", GREEN, format!("{said}.\nAfter an update the first start can take two minutes before a window shows. Don't open Discord again meanwhile.")),
             });
@@ -252,7 +252,7 @@ impl Window {
         let end = write(ui, x, y, concat!("Installer v", env!("CARGO_PKG_VERSION")), regular(15.0), SOFT);
         let end = write(ui, end + 10.0, y, PLUGINS_ID, bold(15.0), WHITE);
         separator(ui, end + 13.0, y);
-        let end = write(ui, end + 22.0, y, "Snow Phoenix in it:", regular(15.0), SOFT);
+        let end = write(ui, end + 22.0, y, "Snowcord in it:", regular(15.0), SOFT);
         let end = write(ui, end + 10.0, y, RUNTIME_ID, bold(15.0), WHITE);
         let (words, color) = match (self.count.whole(), self.count.some()) {
             (true, _) => ("(Up to date)", GREEN),
@@ -265,7 +265,7 @@ impl Window {
     /// The card under the header. Where it ends.
     fn notice(&self, ui: &Ui, all: Rect) -> f32 {
         let (left, right, top) = (all.left() + SIDE, all.right() - SIDE, all.top() + 142.0);
-        let about = "Every plugin starts switched off. Turn on the ones you want in Discord's Settings, under Snow Phoenix Settings, Plugins.\nIf Discord is open, installing restarts it, which ends any call you're in.\nDiscord doesn't allow modified clients and can ban an account for using one.";
+        let about = "Every plugin starts switched off. Turn on the ones you want in Discord's Settings, under Snowcord Settings, Plugins.\nIf Discord is open, installing restarts it, which ends any call you're in.\nDiscord doesn't allow modified clients and can ban an account for using one.";
         let text = ui.painter().layout(about.to_owned(), regular(16.5), SOFT, right - left - 36.0);
         let bottom = top + 42.0 + text.size().y + 14.0;
         ui.painter().rect(Rect::from_min_max(pos2(left, top), pos2(right, bottom)), CornerRadius::same(12), LIGHT, Stroke::new(1.0, EDGE), StrokeKind::Inside);
@@ -348,9 +348,9 @@ impl Window {
         let (words, color) = if !places.has_sunbird() {
             ("[Sunbird Missing]", YELLOW)
         } else if self.count.whole() {
-            ("[Snow Phoenix Installed]", GREEN)
+            ("[Snowcord Installed]", GREEN)
         } else if self.count.some() {
-            ("[Snow Phoenix Outdated]", YELLOW)
+            ("[Snowcord Outdated]", YELLOW)
         } else {
             return x - 10.0;
         };
@@ -374,7 +374,7 @@ impl Window {
                 continue;
             }
             if job != Job::Uninstall && !places.has_sunbird() {
-                let mut popup = Popup::new("Sunbird is missing", YELLOW, "Sunbird's launcher is what starts Snow Phoenix. Install it and start Discord with it once, then come back.");
+                let mut popup = Popup::new("Sunbird is missing", YELLOW, "Sunbird's launcher is what starts Snowcord. Install it and start Discord with it once, then come back.");
                 popup.buttons = vec![("Take me there!", Press::Sunbird), ("Cancel", Press::Close)];
                 self.popup = Some(popup);
             } else if job == Job::Start && running {
@@ -400,7 +400,7 @@ impl Window {
             match nth {
                 _ if !pressed => {}
                 0 => self.popup = Some(Popup::new("Support", WHITE, SUPPORT)),
-                1 => self.popup = Some(Popup::new("About Snow Phoenix", WHITE, CREDITS)),
+                1 => self.popup = Some(Popup::new("About Snowcord", WHITE, CREDITS)),
                 _ => (self.offered, self.elsewhere) = (true, true),
             }
         }

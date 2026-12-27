@@ -183,7 +183,7 @@ fn show(now: Option<&Now>) {
             });
             drop(old);
         }
-        Err(why) => trouble(&format!("{} needs Discord started with Legalcord ({why:?})", ONLY.key())),
+        Err(why) => trouble(&format!("{} needs Discord started with Snowcord ({why:?})", ONLY.key())),
     }
 }
 
@@ -644,7 +644,7 @@ fn once(ask: &str, missing: &str) -> Done {
     match tweaks::take(&format!("legalcord:{ask}")) {
         Ok(_) => Ok(()),
         Err(UiError::Failed) => Err(missing.to_owned()),
-        Err(_) => Err(format!("{} needs Discord started with Legalcord", ONLY.key())),
+        Err(_) => Err(format!("{} needs Discord started with Snowcord", ONLY.key())),
     }
 }
 
@@ -669,7 +669,7 @@ fn overlay(title: &str, said: &str, icon: Option<&str>) {
     };
     let share = |key: &str| number(ONLY, key).clamp(0.0, 100.0) / 100.0;
     let notice = format!(
-        "{{\"messageType\":1,\"type\":1,\"timeout\":{timeout},\"height\":{height},\"opacity\":{},\"volume\":{},\"audioPath\":\"default\",\"title\":{},\"content\":{},\"useBase64Icon\":{},\"icon\":{},\"sourceApp\":\"Legalcord\"}}",
+        "{{\"messageType\":1,\"type\":1,\"timeout\":{timeout},\"height\":{height},\"opacity\":{},\"volume\":{},\"audioPath\":\"default\",\"title\":{},\"content\":{},\"useBase64Icon\":{},\"icon\":{},\"sourceApp\":\"Snowcord\"}}",
         share("opacity"), share("volume"), quoted(title), quoted(said), icon.is_some(), quoted(icon.unwrap_or("default")),
     );
     if let Err(why) = once(&format!("xsoverlay:{notice}"), "XSOverlay can't be reached") {

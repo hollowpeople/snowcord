@@ -178,7 +178,7 @@ fn busiest() -> Vec<(String, Use)> {
 
 fn report(plugins: &[PluginInfo]) -> String {
    let mut out = format!(
-      "Snow Phoenix {} on Discord {}\n",
+      "Snowcord {} on Discord {}\n",
       phoenix_runtime::update::VERSION,
       crate::discord_version::installed().unwrap_or_else(|| "unknown".to_owned())
    );
@@ -392,7 +392,7 @@ fn guide(b: &Builder, mut root: RawDiv) -> RawDiv {
       ),
       (
          "If Discord crashes",
-         "Use Restart Without Plugins on the Snow Phoenix tab. If that helps, turn plugins back on a few \
+         "Use Restart Without Plugins on the Snowcord tab. If that helps, turn plugins back on a few \
           at a time.",
       ),
       (

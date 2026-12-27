@@ -1,4 +1,4 @@
-//! What plugins show in a settings tab of their own, where Legalcord's runtime has one for them.
+//! What plugins show in a settings tab of their own, where Snowcord's runtime has one for them.
 //! The runtime presses the setting `ASK` when the tab opens, and takes a page titled `tab:` and the
 //! plugin's name into the tab. In other Sunbirds nothing asks, and the commands still work.
 
@@ -345,7 +345,7 @@ fn hardened(items: &mut Vec<Item>) {
         items.push(Item::Row(site.clone(), vec![("Remove", with_arg("forbid", site))]));
     }
     items.push(heading("Not here"));
-    items.push(line("This Discord is a native app and loads no third-party scripts, so there is nothing to block there. The Block Discord Analytics switch is on the Legalcord tab."));
+    items.push(line("This Discord is a native app and loads no third-party scripts, so there is nothing to block there. The Block Discord Analytics switch is on the Snowcord tab."));
 }
 
 fn hardened_act(what: &'static str, arg: &str, typed: &str) -> Done {

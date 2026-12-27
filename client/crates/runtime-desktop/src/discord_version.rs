@@ -90,11 +90,11 @@ pub fn check() {
    if dismissed(&supported) {
       return;
    }
-   let body = format!("Running {installed}, Legalcord is tested with {supported}. {advice}");
+   let body = format!("Running {installed}, Snowcord is tested with {supported}. {advice}");
    let actions = actions(prerelease, installable.as_ref(), supported);
    // Stays until closed, and comes back each start until it is dismissed.
    let notice = Notice {
-      source: "Snow Phoenix".to_owned(),
+      source: "Snowcord".to_owned(),
       title: title.to_owned(),
       body: Some(body.clone()),
       accent: Some(WARNING),
@@ -120,14 +120,14 @@ fn wording(
    match order {
       Some(Ordering::Greater) if prerelease => {
          (
-            "Discord is newer than Legalcord Stable supports",
+            "Discord is newer than Snowcord Stable supports",
             if installable {
                format!(
-                  "Legalcord Prerelease is tested with this build. Switch to it, or install \
+                  "Snowcord Prerelease is tested with this build. Switch to it, or install \
                    Discord {supported} to stay on Stable."
                )
             } else {
-               "Legalcord Prerelease is tested with this build. Switch to it to keep every \
+               "Snowcord Prerelease is tested with this build. Switch to it to keep every \
                 feature on."
                   .to_owned()
             },
@@ -135,7 +135,7 @@ fn wording(
       },
       Some(Ordering::Less) => {
          (
-            "Discord is older than Legalcord supports",
+            "Discord is older than Snowcord supports",
             if installable {
                format!("Install Discord {supported} to update it.")
             } else {
@@ -145,7 +145,7 @@ fn wording(
       },
       Some(Ordering::Greater) => {
          (
-            "Discord is newer than Legalcord supports",
+            "Discord is newer than Snowcord supports",
             if installable {
                format!(
                   "Some features may not work on this build. Install Discord {supported} to go \
@@ -158,7 +158,7 @@ fn wording(
       },
       Some(Ordering::Equal) | None => {
          (
-            "Discord is not a build Legalcord supports",
+            "Discord is not a build Snowcord supports",
             "Some features may not work.".to_owned(),
          )
       },

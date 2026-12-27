@@ -1,4 +1,4 @@
-//! Plugins that need Legalcord's own runtime, which takes a few more names through `tweaks.take`,
+//! Plugins that need Snowcord's own runtime, which takes a few more names through `tweaks.take`,
 //! and those that find a place or someone by name.
 
 use command_core::text as words;
@@ -59,7 +59,7 @@ fn take(name: &str) -> Option<Held> {
     match tweaks::take(&format!("legalcord:{name}")) {
         Ok(held) => Some(held),
         Err(why) => {
-            state::warn(&format!("{} needs Discord started with Legalcord: {why:?}", ONLY.key()));
+            state::warn(&format!("{} needs Discord started with Snowcord: {why:?}", ONLY.key()));
             None
         }
     }
@@ -89,7 +89,7 @@ pub fn hold() {
     }
     let held = take(&name);
     if held.is_none() {
-        ui::toast(&format!("{} works once Discord is started with Legalcord", ONLY.key()));
+        ui::toast(&format!("{} works once Discord is started with Snowcord", ONLY.key()));
     }
     with(|state| state.held = held.map(|held| Box::new(held) as _));
 }
@@ -178,7 +178,7 @@ pub fn app_link(content: &str) -> Option<String> {
 
 pub fn open_app(content: &str) -> Done {
     let link = app_link(content).ok_or("There is no link to a page in an app")?;
-    take(&format!("open:{link}")).map(drop).ok_or_else(|| "This works once Discord is started with Legalcord".to_owned())
+    take(&format!("open:{link}")).map(drop).ok_or_else(|| "This works once Discord is started with Snowcord".to_owned())
 }
 
 /// A shortcut, or a button of the music panel.

@@ -39,7 +39,7 @@ SPECIAL = {
     "WriteUpperCase": "Strings not to capitalize uses case-insensitive prefixes, like upstream blockedWords, and retains the existing skip storage key. Sentence boundaries require punctuation followed by whitespace; a bare newline is not a new sentence. Other text, including code, follows upstream capitalization behavior.",
     "EmbeddedURLs": "Rewrites the five upstream HTTPS origins (www.tiktok.com, vt.tiktok.com, x.com, www.twitter.com and www.instagram.com) to their embed mirrors. Hostnames are case-insensitive; queries, fragments and trailing punctuation stay intact. Other origins and nondefault ports stay unchanged. Like upstream, links inside code are included.",
     "NormalizeMessageLinks": "Right-click a message and choose Copy Normalized Message Link for a discord.com link. This is a separate menu action; Discord's built-in Copy Message Link remains unchanged. Canary/PTB links in sent text are also normalized for compatibility.",
-    "NoServerEmojis": "Choose Only Unicode (default), Unicode and current server, or All. Requires the updated Legalcord client. Filters custom-emoji markup inserts; unknown native insert formats remain unchanged. Current-server IDs refresh off the render path on channel polling and emoji updates. While loading, in DMs, or after a failed lookup, only Unicode/unknown formats remain. Native hook behavior still needs isolated-client validation.",
+    "NoServerEmojis": "Choose Only Unicode (default), Unicode and current server, or All. Requires the updated Snowcord client. Filters custom-emoji markup inserts; unknown native insert formats remain unchanged. Current-server IDs refresh off the render path on channel polling and emoji updates. While loading, in DMs, or after a failed lookup, only Unicode/unknown formats remain. Native hook behavior still needs isolated-client validation.",
     "FavoriteEmojiFirst": "Set aliases as name=emoji, one per line. Names are normalized to lowercase, 2–32 letters, digits or underscores. Exact aliases rank before prefix aliases and native matches; duplicate custom IDs collapse and existing native rows keep their artwork. NoServerEmojis also filters custom aliases. Clearing aliases releases the registration. Native favorite-store sorting, emoji-target menus, typed-alias send expansion and the upstream alias editor remain unavailable.",
     "SortFriends": "Use /friend-requests for incoming and outgoing requests, newest first. Show dates is off by default. Missing or invalid dates stay hidden. Discord's native friend rows are unchanged.",
     "BetterBlockedUsers": "Use /blocked, then type in Search users... to filter by username, display name or exact ID. Copy Name and Copy ID preserve selectable information. Unblock still asks for confirmation. Native blocked-profile prompts and blocked/ignored message groups are unchanged.",
@@ -99,7 +99,7 @@ for name, text in SPECIAL.items():
     use[name].insert(0, text)
 
 for name in names("TABS"):
-    use[name].append("Its own tab is in Discord's settings, in the Legalcord group, while it is on.")
+    use[name].append("Its own tab is in Discord's settings, in the Snowcord group, while it is on.")
 
 SHOWN = {
     "message-header": "in the message header",
@@ -205,7 +205,7 @@ def key(name):
 
 for name, text in {
     "FakeMuteAndDeafen": "There is no button. Choose in the options how you look, then join a call, or mute and unmute once.",
-    "GatewayLogger": "There is no button. The names go to Legalcord's log.",
+    "GatewayLogger": "There is no button. The names go to Snowcord's log.",
 }.items():
     use[name] = [text]
 

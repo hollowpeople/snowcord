@@ -171,7 +171,7 @@ impl Line {
       line.send(HANDSHAKE, &hello)?;
       let answer = line.answer(|answer| answer["evt"] == "READY" || answer["evt"] == "ERROR")?;
       if answer["evt"] != "READY" {
-         log::warn!("legalcord: Discord takes no activity of application {app}");
+         log::warn!("snowcord: Discord takes no activity of application {app}");
          return None;
       }
       Some(line)
@@ -208,7 +208,7 @@ impl Line {
       match sent {
          Some(taken) => {
             if !taken {
-               log::warn!("legalcord: Discord refused an activity");
+               log::warn!("snowcord: Discord refused an activity");
             }
             // One it refuses is not sent again and again.
             self.told = Some(activity.clone());

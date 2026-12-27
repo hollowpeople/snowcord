@@ -455,7 +455,7 @@ unsafe fn add_tray_icon(hwnd: *mut c_void, icon: *mut c_void) -> bool {
    let mut nid = empty_nid(hwnd);
    nid.u_flags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
    nid.h_icon = icon;
-   fill_wide(&mut nid.sz_tip, "Legalcord — Click for DevTools");
+   fill_wide(&mut nid.sz_tip, "Snowcord — Click for DevTools");
    // SAFETY: `hwnd` and `icon` are live Win32 handles on the tray thread.
    unsafe { Shell_NotifyIconW(NIM_ADD, &raw mut nid) != 0 }
 }
@@ -476,7 +476,7 @@ fn start_tray() {
 
 fn run_tray_loop() {
    let class_name = wide("SunbirdTrayWindow");
-   let title = wide("Legalcord");
+   let title = wide("Snowcord");
    let taskbar_msg_name = wide("TaskbarCreated");
    // SAFETY: Win32 hidden message window, hotkey, and tray registration on
    // dedicated thread.
@@ -1238,7 +1238,7 @@ fn utf16_text(units: &[u16]) -> String {
 fn installed_launcher() -> Result<PathBuf, Error> {
    launcher().ok_or_else(|| {
       Error::Platform {
-         message: "the Legalcord launcher is not installed".to_owned(),
+         message: "the Snowcord launcher is not installed".to_owned(),
       }
    })
 }

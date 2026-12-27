@@ -89,25 +89,25 @@ fn spec() -> PageModalSpec {
          }
       };
    PageModalSpec {
-      title:    "Welcome to Legalcord".to_owned(),
+      title:    "Welcome to Snowcord".to_owned(),
       sections: vec![
          ModalSection::Text {
             title: None,
-            text:  "Legalcord is running inside Discord. Choose how it starts; you can change this \
-                    any time in User Settings -> Legalcord -> General."
+            text:  "Snowcord is running inside Discord. Choose how it starts; you can change this \
+                    any time in User Settings -> Snowcord -> General."
                .to_owned(),
          },
          switch(
             "sunbird-onboard-auto-start",
-            "Start Legalcord on login",
-            "Open Discord with Legalcord when you sign in to your computer.",
+            "Start Snowcord on login",
+            "Open Discord with Snowcord when you sign in to your computer.",
             config.auto_start,
             |config, on| config.auto_start = on,
          ),
          switch(
             "sunbird-onboard-auto-update",
-            "Auto-update Legalcord on launch",
-            "Download the newest Legalcord loader each time the launcher starts Discord.",
+            "Auto-update Snowcord on launch",
+            "Download the newest Snowcord loader each time the launcher starts Discord.",
             config.auto_update,
             |config, on| config.auto_update = on,
          ),

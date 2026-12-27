@@ -604,7 +604,7 @@ impl Engine {
          .and_then(|source| {
             if let Some(min) = loaded.header.min_sunbird.as_deref().filter(|min| outdated(min)) {
                return Err(Error::Js(format!(
-                  "needs Legalcord {min}, update Legalcord first"
+                  "needs Snowcord {min}, update Snowcord first"
                )));
             }
             if let Some(min) = loaded

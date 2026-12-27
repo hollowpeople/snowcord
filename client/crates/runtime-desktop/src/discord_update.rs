@@ -625,7 +625,7 @@ fn fetch_pinned_entry() -> Result<Option<ManifestEntry>, String> {
       return Ok(None);
    };
    Ok(Some(ManifestEntry {
-      label:   format!("Pinned {} (Legalcord supported)", distro.version),
+      label:   format!("Pinned {} (Snowcord supported)", distro.version),
       channel: "pinned".to_owned(),
       version: distro.version,
       url:     distro.url,
@@ -839,7 +839,7 @@ fn staging() -> Result<PathBuf, String> {
 #[cfg(target_os = "linux")]
 fn staging() -> Result<PathBuf, String> {
    let root = managed_root()
-      .ok_or("Legalcord can only update a Discord installed with install-discord.sh")?;
+      .ok_or("Snowcord can only update a Discord installed with install-discord.sh")?;
    let mut dir = root.into_os_string();
    dir.push(".update");
    Ok(PathBuf::from(dir))
@@ -985,7 +985,7 @@ pub fn describe(state: &State) -> (String, Option<f32>) {
    match state {
       State::Unchecked | State::Checking => {
          (
-            "Checking for the Discord build Legalcord supports...".to_owned(),
+            "Checking for the Discord build Snowcord supports...".to_owned(),
             None,
          )
       },
@@ -995,7 +995,7 @@ pub fn describe(state: &State) -> (String, Option<f32>) {
       State::Unmanaged => {
          (
             format!(
-               "{summary} Legalcord updates Discord when it was installed with `curl -fsSL \
+               "{summary} Snowcord updates Discord when it was installed with `curl -fsSL \
                 https://assets.sunbird.tools/plugins/install-discord.sh | sh`. An AppImage \
                 can't be updated in place."
             )
@@ -1008,7 +1008,7 @@ pub fn describe(state: &State) -> (String, Option<f32>) {
       State::ChannelInstall => {
          (
             format!(
-               "{summary} Discord's own updater picks this install's builds, so Legalcord can't \
+               "{summary} Discord's own updater picks this install's builds, so Snowcord can't \
                 keep it on one it has tested."
             )
                .trim_start()

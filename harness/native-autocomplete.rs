@@ -11,8 +11,14 @@ pub mod image { pub struct Image<'a>(pub std::marker::PhantomData<&'a ()>); }
 #[derive(Debug)] pub enum UiRefusal { NotFoundInThisBuild, Failed }
 pub struct Completion { pub name: String, pub insert: String }
 pub struct WasmCompletions { pub id: u64, pub plugin: String, pub rows: Vec<Completion>, pub filter: Option<(Option<u64>, Vec<u64>)> }
-pub mod locate { pub mod autocomplete {
-    #[derive(Clone)] pub struct Autocomplete { pub build: usize, pub drop_item: usize, pub state_size: usize, pub none: u32, pub trigger: usize, pub query: usize, pub items: usize, pub item_size: usize, pub label: usize, pub insert: usize, pub absent: Vec<usize> }
+pub mod locate {
+ pub mod pending {
+    pub struct PendingDelete { pub record: usize, pub remove: usize, pub replay: Replay }
+    pub enum Replay { Shared, Copy(usize), Inline(Vec<ReplaySite>) }
+    pub struct ReplaySite { pub stored: usize, pub cached: usize }
+ }
+ pub mod autocomplete {
+    #[derive(Clone)] pub struct Autocomplete { pub build: usize, pub args: usize, pub drop_item: usize, pub state_size: usize, pub none: u32, pub trigger: usize, pub query: usize, pub items: usize, pub item_size: usize, pub label: usize, pub insert: usize, pub absent: Vec<usize> }
 } }
 pub mod located {
     pub struct LazyIndex<'a>(pub std::marker::PhantomData<&'a ()>);
@@ -33,3 +39,9 @@ pub mod composer { pub mod input {
     pub fn drawn_channel() -> Option<u64> { Some(CHANNEL.load(std::sync::atomic::Ordering::Relaxed)) }
 } }
 #[path = "../client/crates/runtime-desktop/src/completions.rs"] mod completions;
+
+// Pending replay tests exercise the real callbacks with no gateway or installed client.
+pub mod gateway {
+    pub fn check_optimistic_delete(_: u64, _: u64) -> bool { false }
+}
+#[path = "../client/crates/runtime/src/pending_delete.rs"] mod pending_delete;

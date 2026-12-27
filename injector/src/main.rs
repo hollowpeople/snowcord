@@ -1,4 +1,4 @@
-//! Snow Phoenix Installer: a window that puts Snow Phoenix and its plugins into Discord Phoenix.
+//! Snowcord Installer: a window that puts Snowcord and its plugins into Discord Phoenix.
 //!
 //! With a command it does the same without a window.
 
@@ -12,14 +12,14 @@ use std::{env, path::PathBuf, process::ExitCode};
 use places::Places;
 
 const HELP: &str = "\
-Snow-Phoenix-Installer [command] [--discord <folder>]
+Snowcord-Installer [command] [--discord <folder>]
 
 Without a command it opens its window.
 
-  install    Install or update Snow Phoenix and its plugins
+  install    Install or update Snowcord and its plugins
   repair     Write everything again
   uninstall  Remove them
-  start      Start Discord with Snow Phoenix, closing it first when it is open
+  start      Start Discord with Snowcord, closing it first when it is open
   status     Show what is installed
 
 --discord takes a Discord Phoenix folder other than %LOCALAPPDATA%\\DiscordPhoenix.";

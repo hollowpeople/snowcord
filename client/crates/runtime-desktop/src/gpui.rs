@@ -584,7 +584,7 @@ impl Tab {
 
    pub(crate) const fn title(self) -> &'static str {
       match self {
-         Self::General => "Snow Phoenix",
+         Self::General => "Snowcord",
          Self::Plugins => "Plugins",
          Self::Themes => "Themes",
          Self::Updater => "Updater",
@@ -760,7 +760,7 @@ fn set_all_plugins(on: bool) {
       });
    if let Err(err) = started {
       BUSY.store(false, Ordering::Release);
-      log::warn!("legalcord: plugins: {err}");
+      log::warn!("snowcord: plugins: {err}");
    }
 }
 
@@ -1166,7 +1166,7 @@ fn confirm_repository(text: String) {
    let close_id = Arc::clone(&page_id);
    let body = format!(
       "Plugins from {text} run inside Discord as you: they can read your messages, send messages \
-       and change your account. Snow Phoenix does not review them.\n\nAdd it only if you trust whoever \
+       and change your account. Snowcord does not review them.\n\nAdd it only if you trust whoever \
        runs it."
    );
    let id = crate::modal::open_page(PageModalSpec {

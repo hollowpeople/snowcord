@@ -41,7 +41,7 @@ pub fn mpv(link: &str) -> bool {
       .stdout(std::process::Stdio::null())
       .stderr(std::process::Stdio::null())
       .spawn()
-      .inspect_err(|err| log::warn!("legalcord: mpv: {err}"))
+      .inspect_err(|err| log::warn!("snowcord: mpv: {err}"))
       .is_ok()
 }
 
@@ -88,7 +88,7 @@ pub fn overlay(notice: &str) {
    let sent = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))
       .and_then(|socket| socket.send_to(notice.as_bytes(), (Ipv4Addr::LOCALHOST, PORT)));
    if let Err(err) = sent {
-      log::warn!("legalcord: XSOverlay: {err}");
+      log::warn!("snowcord: XSOverlay: {err}");
    }
 }
 
@@ -148,7 +148,7 @@ pub fn clean_logs() -> bool {
    }
    let _ = std::thread::Builder::new()
       .name("legalcord-logs".into())
-      .spawn(move || log::info!("legalcord: {} old log files deleted", old_logs(&logs, 1)));
+      .spawn(move || log::info!("snowcord: {} old log files deleted", old_logs(&logs, 1)));
    true
 }
 

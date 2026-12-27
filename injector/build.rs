@@ -1,4 +1,4 @@
-//! Lists the packed plugins in `dist/plugins` and packs Legalcord's runtime, which the installer
+//! Lists the packed plugins in `dist/plugins` and packs Snowcord's runtime, which the installer
 //! carries.
 
 use std::{env, fmt::Write, fs, path::Path};
@@ -32,7 +32,7 @@ fn main() {
     for file in [&dll, &source] {
         println!("cargo:rerun-if-changed={}", file.display());
     }
-    let bytes = fs::read(&dll).expect("dist/phoenix.dll is there, Legalcord's build of Sunbird's runtime");
+    let bytes = fs::read(&dll).expect("dist/phoenix.dll is there, Snowcord's build of Sunbird's runtime");
     assert!(source.is_file(), "dist/source.tar.gz is there, the source of that runtime");
     fs::write(Path::new(&out).join("phoenix.z"), miniz_oxide::deflate::compress_to_vec(&bytes, 6)).unwrap();
     writeln!(list, "const RUNTIME: &[u8] = include_bytes!(concat!(env!(\"OUT_DIR\"), \"/phoenix.z\"));").unwrap();

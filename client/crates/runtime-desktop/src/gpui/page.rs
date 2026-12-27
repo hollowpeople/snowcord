@@ -117,14 +117,14 @@ fn hero(b: &Builder, all: &[PluginInfo]) -> RawDiv {
    // The styled lines need optional symbols; a build without them still names
    // Sunbird and its version through the required text block.
    match (
-      b.text_line_weighted("Snow Phoenix", b.theme.text, 24.0, Some(600.0)),
+      b.text_line_weighted("Snowcord", b.theme.text, 24.0, Some(600.0)),
       b.text_line(&counts, b.theme.muted, 14.0),
    ) {
       (Some(title), Some(sub)) => {
          names = b.push_div(names, title);
          names = b.push_div(names, sub);
       },
-      _ => names = b.push_div(names, b.text_block("Snow Phoenix", &counts)),
+      _ => names = b.push_div(names, b.text_block("Snowcord", &counts)),
    }
    top = b.push_div(top, names);
 

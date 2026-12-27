@@ -1,6 +1,6 @@
-# Snow Phoenix
+# Snowcord
 
-Snow Phoenix is an independent plugin build for Discord Phoenix (very very early version), based on Legalcord Phoenix and
+Snowcord is an independent plugin build for Discord Phoenix (very very early version), based on Legalcord Phoenix and
 Sunbird. It carries 205 standalone ports of Illegalcord, Equicord and Vencord plugins, each with its
 own card, switch and settings, plus a local installer.
 
@@ -8,7 +8,7 @@ Illegalcord carries 456 plugins, and not all can exist on Phoenix. [PLUGINS.md](
 what became of each. The [source comparison](docs/COMPARISON.md) lists upstream entry points and settings alongside Phoenix registrations. The [desktop blocker inventory](docs/BLOCKERS.md) groups the remaining ports and sets the shared-hook build order.
 
 Phoenix has no JavaScript for those mods to hook into, so everything is rewritten in Rust.
-Snow Phoenix is an independent fork of Legalcord Phoenix by [conciers](https://github.com/conciers/legalcord-phoenix), built on [Sunbird](https://github.com/sunbird-tools/sunbird), a mod loader
+Snowcord is an independent fork of Legalcord Phoenix by [conciers](https://github.com/conciers/legalcord-phoenix), built on [Sunbird](https://github.com/sunbird-tools/sunbird), a mod loader
 for Phoenix, and the plugins are WebAssembly that it runs. Sunbird's launcher does the injecting,
 so it has to be installed. Discord's own files and Sunbird's stay as they are.
 
@@ -28,33 +28,33 @@ With an AI, open this folder and say: *"Read AGENTS.md, then port the next plugi
 
 ## Use
 
-The **2026.12.27 compatibility preview** repairs the startup and settings locators for Windows Phoenix **2.0.101989**, verified offline. Live UI validation is pending, and 29 other native hooks still fail, including autocomplete. The older 2026.12.26 installer does not contain these fixes. See [compatibility findings and remaining gaps](docs/COMPATIBILITY.md).
+The **Snowcord hook compatibility preview** resolves all **184 registered native locators** for Windows Phoenix **2.0.101989**, including the previous 29 misses and autocomplete, verified offline. Runtime bridges use the updated calling conventions. Live UI validation and plugin-specific parity gaps remain pending. Older Snow Phoenix previews do not contain this complete hook backport. See [compatibility findings and validation limits](docs/COMPATIBILITY.md).
 
-Install Sunbird and start Discord with it once. Download `Snow.Phoenix.Installer.exe` from the [Snow Phoenix preview releases](https://github.com/heavenlysnow/snow-phoenix/releases). This preview has passed local build and mock tests; live Discord installation and native UI validation remain pending. See [release staging](docs/RELEASE_STAGING.md):
+Install Sunbird and start Discord with it once. Download `Snowcord.Installer.exe` from the [Snowcord preview releases](https://github.com/heavenlysnow/snow-phoenix/releases). This preview has passed local build and mock tests; live Discord installation and native UI validation remain pending. See [release staging](docs/RELEASE_STAGING.md):
 
 | Button             | What it does                                                         |
 | ------------------ | -------------------------------------------------------------------- |
-| Install            | Puts in Snow Phoenix and every plugin that is missing or older          |
+| Install            | Puts in Snowcord and every plugin that is missing or older          |
 | Reinstall / Repair | Writes everything again                                              |
 | Uninstall          | Takes it all out. Sunbird and other plugins stay                     |
-| Start Discord      | Starts Discord with Snow Phoenix, asking first when it has to close it  |
+| Start Discord      | Starts Discord with Snowcord, asking first when it has to close it  |
 
 Later, start Discord from any of its shortcuts. The installer points Sunbird's own shortcuts, its taskbar
-pin and its start with Windows at Snow Phoenix too, and removing Snow Phoenix points them back. Changing
+pin and its start with Windows at Snowcord too, and removing Snowcord points them back. Changing
 "start with Windows" in Discord's settings sets that one back to Sunbird; press Install again after it.
 
 Every plugin starts switched off. In Discord, open Settings and turn on what you want in Plugins,
-under Snow Phoenix Settings. A plugin that is off isn't loaded at all. The installer also carries 58 of
+under Snowcord Settings. A plugin that is off isn't loaded at all. The installer also carries 58 of
 Sunbird's own plugins, off as well.
 
 ## Settings tabs
 
 | Tab                 | What it has                                                                     |
 | ------------------- | ------------------------------------------------------------------------------- |
-| Snow Phoenix           | Quick actions, the notification log, and switches for the client                |
+| Snowcord           | Quick actions, the notification log, and switches for the client                |
 | Plugins             | All plugins, each with the icon of the mod it comes from                        |
 | Themes              | Your themes and icon packs, QuickCSS, and importing from a link or a file       |
-| Updater             | Plugin updates. Snow Phoenix itself has no update server, so it updates by hand     |
+| Updater             | Plugin updates. Snowcord itself has no update server, so it updates by hand     |
 | Changelog           | What changed in Illegalcord, and which plugins are new here                     |
 | Cloud               | Keeps your settings in step through a folder you pick, like one in OneDrive     |
 | Backup & Restore    | Exports to one file, and imports it or one from Illegalcord, Equicord or Vencord |
@@ -89,7 +89,7 @@ you pick them.
   they hold it.
 - UnreadCountBadge, SendTrail, ReactionTimestamps and VoiceChannelLog know only what happened since
   Discord started.
-- StreamProofEnhanched, Title, Snowfall and the others that say "Needs Snow Phoenix" do nothing when
+- StreamProofEnhanched, Title, Snowfall and the others that say "Needs Snowcord" do nothing when
   Discord is started with plain Sunbird.
 - FollowVoiceUser opens the call. You press Join yourself.
 - KeyboardSounds, Moyai and Animalese make their own sounds, not the ones Illegalcord has.
@@ -142,4 +142,4 @@ the changed build of it, is EUPL-1.2. Its source is in `client/`, and the instal
 the runtime. `tools/fiber` is from wasmtime, Apache-2.0 with the LLVM exception.
 
 The window uses the Inter font, under the SIL Open Font License in `injector/assets/Inter-LICENSE.txt`.
-The installer derives from the GPL-3.0 Illegalcord installer. Snow Phoenix adds its own navy/ice palette and procedural snowflake mark; original copyright and license notices are retained.
+The installer derives from the GPL-3.0 Illegalcord installer. Snowcord adds its own navy/ice palette and procedural snowflake mark; original copyright and license notices are retained.

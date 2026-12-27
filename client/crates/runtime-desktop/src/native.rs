@@ -1,4 +1,4 @@
-//! What Legalcord adds to Sunbird's switches: small things only a native
+//! What Snowcord adds to Sunbird's switches: small things only a native
 //! program can do, which its ports of Illegalcord's plugins take by name
 //! through `tweaks.take`, like `legalcord:stream-proof`. Sunbird itself says
 //! `not-found-in-this-build` to them.

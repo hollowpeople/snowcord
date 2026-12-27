@@ -1,34 +1,39 @@
 # Windows Phoenix compatibility
 
-## 2026.12.27 compatibility preview
+## Snowcord 2026.12.27 hook compatibility preview
 
-Backported the access-gate, settings renderer, split page setter, settings writer, slider, color-swatches ABI and restart detection fixes from [Sunbird commit 0f6b728579fdc223132291bbc1f2907a1af2f456](https://github.com/sunbird-tools/sunbird/commit/0f6b728579fdc223132291bbc1f2907a1af2f456). Sunbird's EUPL-1.2 license is retained. Snow Phoenix's custom settings entries, plugin hooks and branding remain in place.
+The full offline scanner now resolves **184 of 184 registered locators, with zero misses**, against the installed Windows x64 Discord.exe **2.0.101989**. The previous preview resolved startup/settings but had 29 optional misses; all 29 are now resolved, including autocomplete.
 
-Offline checks against Windows x64 Discord.exe **2.0.101989** now resolve the access gate; settings label, visibility, section renderer, sidebar rows/group, title, page-change handler, page selector and layer; sliders; color swatches; user-settings setter; and native restart path. The GPUI builders, layouts and native text fields also resolve. The original access-gate and settings-section misses were reproduced before the change. All 45 signature-library regression tests passed.
+Backported the compatibility code from [Sunbird commit 0f6b728579fdc223132291bbc1f2907a1af2f456](https://github.com/sunbird-tools/sunbird/commit/0f6b728579fdc223132291bbc1f2907a1af2f456). Sunbird's EUPL-1.2 license and original attribution are retained. The custom settings sidebar and plugin APIs remain in place. Product-facing branding now says Snowcord; stored paths, setting keys and capability IDs remain compatible.
 
-The settings-renderer fallback requires Accessibility and Developer Options anchors in the same function and runs only on Windows x64 when the old Privacy anchor is absent. Existing build paths remain. The color-swatches bridge uses the decoded SharedString ABI on the new build and keeps the static-string ABI for earlier builds. The locator source hash invalidates older cached layouts automatically; no manual deletion of user files is needed.
+### Restored hook groups
 
-These are offline binary and synthetic-test results, not a live Discord UI test. The installer was not run and Discord was not restarted during validation. No real-account requests or private chat data were used. Earlier pinned Discord executables were not re-scanned during this backport.
+- GIF front page/search, Go Live controls, voice names, reactor/poll voter names, user/server context menus, grouped delete and pane commands.
+- Profile roles, DM/friend rows, scroll bounds, character counter, mouse input, selectable text and message timestamps.
+- Image/SVG painting, keyed layout nodes, pending-delete replay, favorite media/posters, picture arguments and folded messages.
+- Autocomplete, folder toggles, channel toolbar and READY parsing/frame accessors.
 
-## Remaining native hook gaps
+Runtime bridges preserve the changed calling conventions, including fourteen autocomplete words, six folded-row words, nine SVG places, the extra media flag, grouped message-command context and the shorter toolbar builder. The old supported paths remain. READY rewriting substitutes both accessors consistently, fingerprints the complete frame and does not treat reused buffers with changed middle bytes as the same event. Pending-delete startup replay hooks only the verified helper pairs and forwards unchanged on partial installation.
 
-The full scanner still exits with 29 misses on this executable. This release targets startup and settings compatibility, not complete plugin compatibility. Failed optional locators remain unavailable; some settings and plugins can be missing or limited. In particular, the prior autocomplete plugins do not have working native autocomplete hooks on this build yet.
+Custom autocomplete alias ordering, channel-owned emoji filters and native item destructors are retained. NoServerEmojis and FavoriteEmojiFirst now have resolvable native hooks on this executable. This does not claim complete plugin parity: native favorite-store sorting and other plugin-specific limitations remain documented in PLUGINS.md.
 
-gif front page, gif search, go live controls, voice user name, reactor name, poll voter name, target context menus, delete command, pane commands, profile roles, dm row, friend row, scroll handle, character count, mouse input, selectable text, message times, element paints, element nodes, pending delete, favorite media, favorite poster, autocomplete, picture arguments, message folds, folder toggle, channel toolbar, ready text, ready source.
+### Validation limits
 
-Do not change `client/web/discord.json` to claim this build is fully vetted: that upstream pin denotes a complete locator pass, which this build does not have.
+All **64 signature-library regression tests**, **7 isolated native autocomplete/replay tests** and **70 command-core tests** pass. The native READY frame-reuse and nine-place SVG forwarding tests also pass. Plugin and installer checks are recorded in the release notes after the builds complete.
 
-## Previous preview
+These are offline binary and synthetic-test results, not a live Discord UI test. The installer was not run against Discord and Discord was not restarted. No real-account requests, credentials or private chat data were used. Earlier pinned executables and other platforms were not re-scanned during this batch. The upstream pin in client/web/discord.json remains unchanged because it also describes upstream validation outside this Windows-only backport.
 
-The v2026.12.26-snow-preview assets predate these fixes and cannot locate the access gate or settings section in 2.0.101989. Reinstalling that older preview cannot repair its hooks. Use the rebuilt 2026.12.27 compatibility preview, while keeping the validation limits above in mind.
+## Previous previews
+
+The v2026.12.26-snow-preview assets predate the startup/settings fixes and cannot locate the access gate or settings section in 2.0.101989. The v2026.12.27-snow-preview assets fix those startup/settings failures but still have the 29 optional locator misses. Use the newer Snowcord hook compatibility preview for this build.
 
 ## Reproduce the checks
 
-Build sigscan from this checkout, then run against the installed executable without launching it:
+Build sigscan from this checkout, then run against the executable without launching it:
 
 ```powershell
 sigscan.exe '<Discord.exe path>' check
-sigscan.exe '<Discord.exe path>' check --only 'access gate' --only 'settings section' --only 'settings page changed' --only 'settings page select'
+sigscan.exe '<Discord.exe path>' check --only 'autocomplete' --only 'ready source' --only 'element paints'
 ```
 
-The full command currently reports the optional misses listed above; the focused command passes.
+The full scanner and the focused command pass on Windows x64 2.0.101989. A locator pass establishes the static binary matches; live rendering and interaction still need isolated-client validation.

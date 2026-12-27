@@ -95,7 +95,7 @@ pub(super) fn developer_card(b: &Builder) -> RawDiv {
          "sunbird-tray-icon",
          title,
          Some(&format!(
-            "Show Snow Phoenix's menu in the {place}. Without it, use these settings, or {} for \
+            "Show Snowcord's menu in the {place}. Without it, use these settings, or {} for \
              DevTools.",
             phoenix_ui_desktop::DEVTOOLS_SHORTCUT
          )),
@@ -141,8 +141,8 @@ pub(super) fn startup_card(b: &Builder) -> RawDiv {
       start_card,
       b.switch_row(
          "sunbird-auto-start",
-         "Start Snow Phoenix on login",
-         Some("Open Discord with Snow Phoenix when you sign in to your computer."),
+         "Start Snowcord on login",
+         Some("Open Discord with Snowcord when you sign in to your computer."),
          config.auto_start,
          Action::SetStartupSetting(|config, on| config.auto_start = on),
       ),
@@ -155,7 +155,7 @@ pub(super) fn startup_card(b: &Builder) -> RawDiv {
          b.switch_row(
             "sunbird-start-minimized",
             "Start minimized on login",
-            Some("Open Discord in the system tray when Snow Phoenix starts at Windows sign-in."),
+            Some("Open Discord in the system tray when Snowcord starts at Windows sign-in."),
             config.start_minimized,
             Action::SetStartupSetting(|config, on| config.start_minimized = on),
          ),
@@ -175,7 +175,7 @@ pub(super) fn startup_card(b: &Builder) -> RawDiv {
             "Patch Health",
             &format!(
                "Some features did not hook on this Discord build and are off: {names}. The rest \
-                of Snow Phoenix works."
+                of Snowcord works."
             ),
          ),
       );
@@ -189,7 +189,7 @@ pub(super) fn render_updater(b: &Builder, mut root: RawDiv) -> RawDiv {
       b,
       root,
       "Update Preferences",
-      "Control how Snow Phoenix keeps itself up to date.",
+      "Control how Snowcord keeps itself up to date.",
    );
    root = b.push_div(
       root,
@@ -197,8 +197,8 @@ pub(super) fn render_updater(b: &Builder, mut root: RawDiv) -> RawDiv {
          "sunbird-auto-update",
          "Automatically update",
          Some(
-            "When enabled, plugins made by Sunbird update each time Discord starts. Snow Phoenix and the \
-             plugins ported to it come with a newer Snow Phoenix Installer.",
+            "When enabled, plugins made by Sunbird update each time Discord starts. Snowcord and the \
+             plugins ported to it come with a newer Snowcord Installer.",
          ),
          crate::config::load().auto_update,
          Action::SetStartupSetting(|config, on| config.auto_update = on),
@@ -209,7 +209,7 @@ pub(super) fn render_updater(b: &Builder, mut root: RawDiv) -> RawDiv {
       b.switch_row(
          "legal-update-notice",
          "Get notified when an update completes",
-         Some("Receive a notification the first time a new version of Snow Phoenix runs."),
+         Some("Receive a notification the first time a new version of Snowcord runs."),
          !store::load().quiet_updates,
          flip(|on| store::update(|own| own.quiet_updates = !on)),
       ),
@@ -219,7 +219,7 @@ pub(super) fn render_updater(b: &Builder, mut root: RawDiv) -> RawDiv {
       b,
       root,
       "Upstream credits",
-      "Illegalcord is an upstream plugin source. Snow Phoenix is an independent fork; its repository is not published yet.",
+      "Illegalcord is an upstream plugin source. Snowcord is an independent fork maintained at github.com/heavenlysnow/snow-phoenix.",
    );
    if let Some(line) = b.text_line("ImHisako/Illegalcord", b.theme.accent, 14.0) {
       root = b.push_div(
@@ -228,7 +228,7 @@ pub(super) fn render_updater(b: &Builder, mut root: RawDiv) -> RawDiv {
       );
    }
    root = b.push_div(root, b.divider());
-   let version = format!("Snow Phoenix {} is running.", update::VERSION);
+   let version = format!("Snowcord {} is running.", update::VERSION);
    root = section(b, root, "Updates", &version);
    let mut row = b.h_row(8.0, false);
    row = b.push_button(
@@ -248,7 +248,7 @@ pub(super) fn render_updater(b: &Builder, mut root: RawDiv) -> RawDiv {
 fn updater_card(b: &Builder) -> RawDiv {
    let mut card = b.card(10.0, 16.0, 8.0, 0.20);
    let (desc, button, variant, action) = update_state();
-   let title = if crate::managed::managed().is_some() { "Snow Phoenix Updates" } else { "Sunbird Plugin Updates" };
+   let title = if crate::managed::managed().is_some() { "Snowcord Updates" } else { "Sunbird Plugin Updates" };
    card = b.push_div(
       card,
       b.action_row("sunbird-updates", title, &desc, button, variant, BtnSize::Medium, action),
@@ -288,8 +288,8 @@ fn channel_row(b: &Builder) -> RawDiv {
    let desc = match (&gate, chosen, active) {
       (Gate::Checking, ..) => "Checking which Discord build Prerelease needs...".to_owned(),
       (_, Channel::Stable, Channel::Stable) => {
-         "Get Snow Phoenix builds from the prerelease branch before they reach a release. They can \
-          break: if one won't start, run Snow Phoenix's installer or launcher with --channel stable."
+         "Get Snowcord builds from the prerelease branch before they reach a release. They can \
+          break: if one won't start, run Snowcord's installer or launcher with --channel stable."
             .to_owned()
       },
       (_, Channel::Prerelease, Channel::Prerelease) => {
@@ -338,7 +338,7 @@ fn channel_row(b: &Builder) -> RawDiv {
          "sunbird-channel-restart",
          "Restart Needed",
          &format!(
-            "The launcher fetches Snow Phoenix from {} when it starts Discord again.",
+            "The launcher fetches Snowcord from {} when it starts Discord again.",
             chosen.label()
          ),
          "Restart Discord",
@@ -416,13 +416,13 @@ pub(super) fn confirm_developer_mode() {
    let page_id = Arc::new(OnceLock::<u64>::new());
    let close_id = Arc::clone(&page_id);
    let id = crate::modal::open_page(PageModalSpec {
-      title:    "Enable Snow Phoenix Developer Mode?".to_owned(),
+      title:    "Enable Snowcord Developer Mode?".to_owned(),
       sections: vec![
          ModalSection::Text {
             title: Some("No support while enabled".to_owned()),
             text:  "Developer Mode unlocks unsupported tools such as installing unverified or \
                     older Discord builds from manifests. Builds installed this way can break \
-                    Snow Phoenix patches or crash Discord.\n\nYou will not receive support while \
+                    Snowcord patches or crash Discord.\n\nYou will not receive support while \
                     Developer Mode is enabled."
                .to_owned(),
          },
@@ -498,7 +498,7 @@ fn discord_manifest_row(b: &Builder) -> RawDiv {
             b.action_row(
                "sunbird-discord-manifest-loading",
                "Discord Manifest Builds",
-               "Fetching live Discord manifests (canary, development, ptb, stable) and Snow Phoenix's \
+               "Fetching live Discord manifests (canary, development, ptb, stable) and Snowcord's \
                 pinned build...",
                "Loading...",
                BtnVariant::Secondary,
@@ -702,7 +702,7 @@ fn server_row(b: &Builder) -> RawDiv {
    b.action_row(
       "sunbird-join-server",
       "Sunbird's Discord Server",
-      "The makers of what Snow Phoenix runs on. They don't support Snow Phoenix itself.",
+      "The makers of what Snowcord runs on. They don't support Snowcord itself.",
       "Join Server",
       BtnVariant::Secondary,
       BtnSize::Medium,
@@ -725,8 +725,8 @@ fn update_state() -> (String, &'static str, BtnVariant, Action) {
          && crate::update_is_staged(&found)
       {
          return (
-            format!("Snow Phoenix {version} is ready. Restart to apply it."),
-            "Restart Snow Phoenix",
+            format!("Snowcord {version} is ready. Restart to apply it."),
+            "Restart Snowcord",
             BtnVariant::Primary,
             Action::RestartSunbird,
          );
@@ -738,7 +738,7 @@ fn update_state() -> (String, &'static str, BtnVariant, Action) {
          return (
             status.unwrap_or_else(|| {
                format!(
-                  "Snow Phoenix {version} was installed, but the restart did not load it: {}.",
+                  "Snowcord {version} was installed, but the restart did not load it: {}.",
                   why.describe()
                )
             }),
@@ -764,7 +764,7 @@ fn update_state() -> (String, &'static str, BtnVariant, Action) {
                } else {
                   " (restart to update)"
                };
-               format!("Plugin updates ready: {plugins} · Snow Phoenix {version} available{hint}")
+               format!("Plugin updates ready: {plugins} · Snowcord {version} available{hint}")
             },
          );
          return (
@@ -777,14 +777,14 @@ fn update_state() -> (String, &'static str, BtnVariant, Action) {
       if let Some(version) = found.loader {
          if crate::recovery::installs_loader() {
             return (
-               status.unwrap_or_else(|| format!("Snow Phoenix {version} is available.")),
+               status.unwrap_or_else(|| format!("Snowcord {version} is available.")),
                "Apply Updates",
                BtnVariant::Primary,
                Action::ApplyUpdates,
             );
          }
          return (
-            format!("Snow Phoenix {version} is available — restart Snow Phoenix to update."),
+            format!("Snowcord {version} is available — restart Snowcord to update."),
             "Check for Updates",
             BtnVariant::Secondary,
             Action::CheckUpdates,
@@ -796,11 +796,11 @@ fn update_state() -> (String, &'static str, BtnVariant, Action) {
          development_note().map_or_else(
             || {
                format!(
-                  "Snow Phoenix {RELEASE} is up to date (build {}).",
+                  "Snowcord {RELEASE} is up to date (build {}).",
                   update::VERSION
                )
             },
-            |note| format!("{note}. Snow Phoenix {RELEASE} (build {}).", update::VERSION),
+            |note| format!("{note}. Snowcord {RELEASE} (build {}).", update::VERSION),
          )
       }),
       "Check for Updates",

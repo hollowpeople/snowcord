@@ -83,7 +83,7 @@ const MAX_CLOSURE: usize = 0x40;
 
 /// The Sunbird category's key and label in the sidebar.
 const SECTION_KEY: &CStr = c"SUNBIRD_SETTINGS_SECTION";
-const SECTION_TEXT: &CStr = c"Snow Phoenix Settings";
+const SECTION_TEXT: &CStr = c"Snowcord Settings";
 
 /// `host::section`'s render shape.
 type RenderFn = unsafe extern "C" fn(
@@ -339,7 +339,7 @@ pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
    if install_entry(image, ix, page_offset) {
       let _ = MODE.set(Mode::Entry);
       log::info!(
-         "desktop settings: Snow Phoenix has its own entry, page {} stays Phoenix",
+         "desktop settings: Snowcord has its own entry, page {} stays Phoenix",
          phoenix_page()
       );
    } else {

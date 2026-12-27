@@ -66,7 +66,7 @@ fn home() -> Result<&'static Path, String> {
    HOME
       .get()
       .map(PathBuf::as_path)
-      .ok_or_else(|| "Legalcord has no home yet".to_owned())
+      .ok_or_else(|| "Snowcord has no home yet".to_owned())
 }
 
 /// Every pack found, in folder order.

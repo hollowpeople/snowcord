@@ -28,7 +28,7 @@ pub struct Own {
    pub square: bool,
    /// Windows doesn't slow Discord down in the background.
    pub awake: bool,
-   /// Legalcord's own popups stay in the log.
+   /// Snowcord's own popups stay in the log.
    pub quiet: bool,
    /// No popup after an update.
    pub quiet_updates: bool,
@@ -65,7 +65,7 @@ pub fn update(change: impl FnOnce(&mut Own)) {
       .map_err(|err| err.to_string())
       .and_then(|bytes| std::fs::write(&path, bytes).map_err(|err| err.to_string()));
    if let Err(err) = saved {
-      log::warn!("legalcord: {}: {err}", path.display());
+      log::warn!("snowcord: {}: {err}", path.display());
       phoenix_ui_desktop::toast(&format!("Couldn't save that: {err}"));
    }
 }

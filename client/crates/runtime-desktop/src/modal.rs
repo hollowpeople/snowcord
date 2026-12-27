@@ -7004,7 +7004,7 @@ fn build_overlay(window: *mut c_void, app: *mut c_void) -> Option<RawDiv> {
                (
                   "Install Plugin from URL".to_owned(),
                   Some(
-                     "Paste an https:// URL pointing to a Legalcord .js or .wasm plugin.".to_owned(),
+                     "Paste an https:// URL pointing to a Snowcord .js or .wasm plugin.".to_owned(),
                   ),
                )
             },

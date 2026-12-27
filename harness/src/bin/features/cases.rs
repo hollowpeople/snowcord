@@ -1091,7 +1091,7 @@ async fn more(run: &mut Run) -> Result<()> {
     Ok(())
 }
 
-/// The settings tabs, which only Legalcord's runtime asks for.
+/// The settings tabs, which only Snowcord's runtime asks for.
 async fn tabs(run: &mut Run) -> Result<()> {
     let title = |run: &mut Run, name: &str| run.host().pages.last() == Some(&format!("tab:{name}"));
 
@@ -1226,10 +1226,10 @@ async fn tabs(run: &mut Run) -> Result<()> {
     Ok(())
 }
 
-/// What needs Legalcord's runtime, and what finds places and people.
+/// What needs Snowcord's runtime, and what finds places and people.
 async fn native(run: &mut Run) -> Result<()> {
     for (name, want) in [
-        ("StreamProofEnhanched", "stream-proof"), ("Title", "title:Legalcord"), ("RamOptimizer", "trim-memory:30"), ("KeyboardSounds", "key-sounds:35"),
+        ("StreamProofEnhanched", "stream-proof"), ("Title", "title:Snowcord"), ("RamOptimizer", "trim-memory:30"), ("KeyboardSounds", "key-sounds:35"),
         ("Snowfall", "snow:60"), ("CursorBuddy", "buddy:cat"),
     ] {
         run.only(&[name]).await?;
@@ -1243,12 +1243,12 @@ async fn native(run: &mut Run) -> Result<()> {
     run.set("Title_title", typed(" ")).await?;
     let holds: Vec<String> = run.host().live.values().cloned().collect();
     run.check("Title: empty", holds.is_empty(), &holds);
-    run.set("Title_title", typed("Legalcord")).await?;
+    run.set("Title_title", typed("Snowcord")).await?;
     // Sunbird's own runtime says no, and the plugin says why.
     run.host().plain = true;
     run.only(&["Snowfall"]).await?;
     run.set("Snowfall_flakes", Val::Variant("number".to_owned(), Some(Box::new(Val::Float64(9.0))))).await?;
-    let told = run.shown("Discord is started with Legalcord");
+    let told = run.shown("Discord is started with Snowcord");
     run.host().plain = false;
     run.host().logs.clear();
     run.check("Snowfall: plain Sunbird", told, ());
@@ -1423,7 +1423,7 @@ async fn presence(run: &mut Run, frame: &Json) -> Result<Json> {
     Ok(if let Val::Variant(_, Some(new)) = verdict { serde_json::from_str(&string(&new)).unwrap() } else { frame.clone() })
 }
 
-/// The newest activity asked of Legalcord: its application, and what it says.
+/// The newest activity asked of Snowcord: its application, and what it says.
 fn shows(run: &mut Run) -> Option<(String, Json)> {
     let ask = run.host().taken.iter().rev().find_map(|ask| ask.strip_prefix("legalcord:activity:").map(str::to_owned))?;
     let (app, activity) = ask.split_once(':')?;
@@ -2173,7 +2173,7 @@ async fn apps(run: &mut Run) -> Result<()> {
     run.check("MusicRichPresence: ListenBrainz", good, &now);
     run.host().plain = true;
     run.set("MusicRichPresence_name", typed("service")).await?;
-    let told = run.shown("needs Discord started with Legalcord");
+    let told = run.shown("needs Discord started with Snowcord");
     run.host().plain = false;
     run.check("MusicRichPresence: plain Sunbird", told, ());
 

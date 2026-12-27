@@ -187,7 +187,7 @@ pub(in crate::gpui) fn render_tab(
       card
    };
    let Some(found) = found else {
-      let text = format!("{plugin} isn't installed. Run Legalcord's installer to add it.");
+      let text = format!("{plugin} isn't installed. Run Snowcord's installer to add it.");
       return b.push_div(root, card("Not installed", &text, None));
    };
    if let Some(err) = found.state.error() {

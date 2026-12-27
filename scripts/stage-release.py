@@ -1,4 +1,4 @@
-"""Stage Snow Phoenix release assets locally. Never contacts GitHub or runs input binaries."""
+"""Stage Snowcord release assets locally. Never contacts GitHub or runs input binaries."""
 import argparse
 import hashlib
 import io
@@ -11,7 +11,7 @@ import tarfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Snow Phoenix"
+NAME = "Snowcord"
 SENSITIVE = re.compile(r"(^|/)(\.git|\.env|session\.json|accounts\.json|debug-shell-token)(/|$)|\.(pk8|p12|pfx|key)$", re.I)
 INPUTS = ["Legalcord.Installer.exe", "legalcord-dist.zip", "legalcord-phoenix-2026.12.26.tar.gz", "legalcord-phoenix-2026.12.26.zip"]
 
@@ -42,7 +42,7 @@ def stage(args):
     if list(output.iterdir()):
         raise ValueError("Choose a new, empty staging directory; existing assets are never overwritten")
     dist = ROOT / "dist"
-    installer = dist / "Snow Phoenix Installer.exe"
+    installer = dist / "Snowcord Installer.exe"
     required = [installer, dist / "phoenix.dll", dist / "source.tar.gz"]
     for path in required:
         if not path.is_file():
@@ -51,22 +51,22 @@ def stage(args):
     installer_bytes = installer.read_bytes()
     if (dist / "source.tar.gz").read_bytes() not in installer_bytes:
         raise ValueError("Installer does not embed the current clean runtime source archive")
-    if b"Snow Phoenix Installer" not in installer_bytes:
-        raise ValueError("Installer does not contain Snow Phoenix branding")
+    if b"Snowcord Installer" not in installer_bytes:
+        raise ValueError("Installer does not contain Snowcord branding")
     if args.version.encode() not in (dist / "phoenix.dll").read_bytes():
-        raise ValueError("Runtime version does not match the requested Snow Phoenix build")
+        raise ValueError("Runtime version does not match the requested Snowcord build")
     # Use only the known source tree; no .git history, local inputs or build folders.
     raw = subprocess.check_output(["git", "ls-files", "--cached", "-z"], cwd=ROOT)
     files = sorted({name.decode() for name in raw.split(b"\0") if name})
     files = [name for name in files if safe(name) and (ROOT / name).is_file() and not (ROOT / name).is_symlink()]
-    prefix = f"snow-phoenix-{args.date}"
+    prefix = f"snowcord-{args.date}"
     zip_path, tar_path = output / f"{prefix}.zip", output / f"{prefix}.tar.gz"
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipped, tarfile.open(tar_path, "w:gz") as tarred:
         for name in files:
             path, label = ROOT / name, f"{prefix}/{name}"
             zipped.write(path, label)
             tarred.add(path, arcname=label, recursive=False)
-    copied = output / "Snow.Phoenix.Installer.exe"
+    copied = output / "Snowcord.Installer.exe"
     shutil.copyfile(installer, copied)
     plugins = sorted((dist / "plugins").glob("*.wasm"))
     sunbird = sorted((dist / "sunbird").glob("*.wasm"))
@@ -75,7 +75,7 @@ def stage(args):
         raise ValueError("Plugin bundles differ from the current source catalog")
     if any(not (ROOT / "client/plugins" / path.stem / "src/lib.rs").exists() for path in sunbird):
         raise ValueError("A bundled Sunbird plugin has no matching local source")
-    distro = output / "snow-phoenix-dist.zip"
+    distro = output / "snowcord-dist.zip"
     with zipfile.ZipFile(distro, "w", zipfile.ZIP_DEFLATED) as archive:
         for path in [dist / "phoenix.dll", dist / "source.tar.gz", *plugins, *sunbird]:
             archive.write(path, path.relative_to(dist).as_posix())
@@ -102,7 +102,7 @@ def stage(args):
     }
     (output / "release-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     (output / "SHA256SUMS.txt").write_text("".join(f"{sha(p)}  {p.name}\n" for p in assets), encoding="utf-8")
-    (output / "RELEASE_NOTES.md").write_text(f"# Snow Phoenix {args.version}\n\nPreview asset snapshot. See the GitHub release and docs/COMPATIBILITY.md for compatibility and validation details.\n\nSnow Phoenix client and installer branding; upstream licenses and credits retained. Existing settings paths and capability IDs remain compatible.\n\nIncludes the current {len(plugins)} plugin bundles and {len(sunbird)} Sunbird bundles with local source. Supplied archives containing signing keys and unreviewed extra binaries are input references, not published assets. Native favorite-store sorting, optional hook gaps and live-client validation remain pending as documented in the source.\n", encoding="utf-8")
+    (output / "RELEASE_NOTES.md").write_text(f"# Snowcord {args.version}\n\nPreview asset snapshot. See the GitHub release and docs/COMPATIBILITY.md for compatibility and validation details.\n\nSnowcord client and installer branding; upstream licenses and credits retained. Existing settings paths and capability IDs remain compatible.\n\nIncludes the current {len(plugins)} plugin bundles and {len(sunbird)} Sunbird bundles with local source. Supplied archives containing signing keys and unreviewed extra binaries are input references, not published assets. Native favorite-store sorting, optional hook gaps and live-client validation remain pending as documented in the source.\n", encoding="utf-8")
     # Reopen outputs and verify their inventories and contents rather than trusting packing alone.
     for path in [zip_path, distro]:
         with zipfile.ZipFile(path) as archive:

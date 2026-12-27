@@ -1,4 +1,12 @@
-# Legalcord
+# Snowcord
+
+## Snowcord 2026.12.27 hook compatibility preview
+
+- Backported the remaining 29 Windows 2.0.101989 locator fixes from Sunbird commit 0f6b728579fdc223132291bbc1f2907a1af2f456. The full offline scanner now resolves every registered locator on this executable.
+- Updated runtime calling conventions for autocomplete (14 words), folded rows (six words), SVG painting (nine places), keyed layout nodes, grouped message commands, media rendering and the channel toolbar. READY rewriting covers both frame accessors; pending-delete replay handles its inlined helper pairs.
+- Retained custom autocomplete alias priority, emoji filters and item destructors, and kept prior supported calling conventions.
+- Renamed welcome screens, settings, notifications, dialogs, plugin descriptions and installer UI to Snowcord. Stored paths, setting keys, capability IDs and upstream attribution remain compatible.
+- Offline and synthetic validation only; live Discord UI and earlier executable builds remain untested in this batch.
 
 ## Snow Phoenix 2026.12.27 compatibility preview
 

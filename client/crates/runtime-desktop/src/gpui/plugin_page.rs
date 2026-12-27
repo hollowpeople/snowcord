@@ -302,7 +302,7 @@ fn page_actions(plugin: &phoenix_runtime::PluginInfo, facts: Option<&'static Fac
       if let Some(url) = url {
          actions.push(icon_action(icon, move || {
             if let Err(err) = phoenix_ui_desktop::open_url(&url) {
-               log::warn!("legalcord: open {url}: {err}");
+               log::warn!("snowcord: open {url}: {err}");
             }
          }));
       }

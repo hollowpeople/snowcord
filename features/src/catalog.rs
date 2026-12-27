@@ -243,20 +243,20 @@ features! {
             number("entry", "Seconds before a session starts", 5.0), number("jitter", "Give or take seconds", 3.0), number("dwell", "Minutes a session lasts", 10.0)]
     }
     "Sounds and windows" {
-        StreamProofEnhanched "Keeps Discord's window out of screenshots, recordings and shared screens. Needs Legalcord" []
-        Title "Puts your own words in Discord's window title. Needs Legalcord" [text("title", "Title", "Legalcord")]
-        RamOptimizer "Gives memory back to Windows while Discord is in the background. Needs Legalcord" [number("seconds", "Seconds in the background first", 30.0)]
-        KeyboardSounds "Plays a click for each key you press in Discord. Needs Legalcord" [number("volume", "Volume, 0 to 100", 35.0)]
-        Moyai "Plays a boom when someone sends 🗿. Needs Legalcord" [number("volume", "Volume, 0 to 100", 50.0), switch("everywhere", "In every channel, not only the open one", false)]
-        Animalese "Reads new messages out in blips, like the game's villagers. Needs Legalcord" [number("volume", "Volume, 0 to 100", 35.0), switch("everywhere", "In every channel, not only the open one", false)]
-        Snowfall "Snow falls over Discord. Needs Legalcord" [number("flakes", "Flakes, 5 to 200", 60.0)]
-        CursorBuddy "A small animal runs after your pointer. Needs Legalcord" [pick("buddy", "Animal", &[("cat", "Cat"), ("dog", "Dog"), ("ghost", "Ghost")])]
-        MusicControls "Previous, play and next buttons above your name for the music on this computer. Needs Legalcord" [text("title", "Title", "Music")]
-        SteamStatusSync "Sets Steam's status when yours changes. Needs Legalcord" [
+        StreamProofEnhanched "Keeps Discord's window out of screenshots, recordings and shared screens. Needs Snowcord" []
+        Title "Puts your own words in Discord's window title. Needs Snowcord" [text("title", "Title", "Snowcord")]
+        RamOptimizer "Gives memory back to Windows while Discord is in the background. Needs Snowcord" [number("seconds", "Seconds in the background first", 30.0)]
+        KeyboardSounds "Plays a click for each key you press in Discord. Needs Snowcord" [number("volume", "Volume, 0 to 100", 35.0)]
+        Moyai "Plays a boom when someone sends 🗿. Needs Snowcord" [number("volume", "Volume, 0 to 100", 50.0), switch("everywhere", "In every channel, not only the open one", false)]
+        Animalese "Reads new messages out in blips, like the game's villagers. Needs Snowcord" [number("volume", "Volume, 0 to 100", 35.0), switch("everywhere", "In every channel, not only the open one", false)]
+        Snowfall "Snow falls over Discord. Needs Snowcord" [number("flakes", "Flakes, 5 to 200", 60.0)]
+        CursorBuddy "A small animal runs after your pointer. Needs Snowcord" [pick("buddy", "Animal", &[("cat", "Cat"), ("dog", "Dog"), ("ghost", "Ghost")])]
+        MusicControls "Previous, play and next buttons above your name for the music on this computer. Needs Snowcord" [text("title", "Title", "Music")]
+        SteamStatusSync "Sets Steam's status when yours changes. Needs Snowcord" [
             pick("online", "When you are online", STEAM), pick("idle", "When you are idle", &[("away", "Away"), ("online", "Online"), ("invisible", "Invisible"), ("", "Leave it")]),
             pick("dnd", "When you don't want to be disturbed", &[("busy", "Busy"), ("away", "Away"), ("invisible", "Invisible"), ("", "Leave it")]),
             pick("invisible", "When you are invisible", &[("invisible", "Invisible"), ("offline", "Offline"), ("", "Leave it")])]
-        OpenInApp "Opens Spotify, Steam, Tidal and Epic links in their apps, from a message's menu. Needs Legalcord" []
+        OpenInApp "Opens Spotify, Steam, Tidal and Epic links in their apps, from a message's menu. Needs Snowcord" []
         ExitSounds "Ctrl+Shift+E plays a soundboard sound in the call, then leaves it" [
             text("sound", "The sound's id", ""), text("server", "Its server's id, empty for Discord's own sounds", ""), number("seconds", "Seconds to wait before leaving", 1.0)]
     }
@@ -283,7 +283,7 @@ features! {
         VoiceRejoin "If Discord closes during a call, opens that call at the next start, for you to join" []
     }
     "Other apps and services" {
-        MusicRichPresence "Shows the music you scrobble to Last.fm or ListenBrainz as your activity. Needs Legalcord" [
+        MusicRichPresence "Shows the music you scrobble to Last.fm or ListenBrainz as your activity. Needs Snowcord" [
             pick("service", "Service", &[("lastfm", "Last.fm"), ("listenbrainz", "ListenBrainz"), ("own", "Your own ListenBrainz server")]),
             text("user", "User name", ""), secret("key", "Last.fm API key, free at last.fm/api"),
             text("site", "Your own server's address", ""), text("api", "Its API's address", ""),
@@ -292,7 +292,7 @@ features! {
             pick("shown", "The member list shows", &[("name", "The activity name"), ("artist", "The artist"), ("track", "The song")]),
             switch("listening", "Say Listening to, not Playing", true), switch("cover", "Show the album cover", true), switch("logo", "Show the service's logo on it", true),
             switch("links", "Link the song, artist and album", true), switch("profile", "Button to your profile", false)]
-        RichPresence "Shows what you play on stats.fm, Jellyfin, Plex, Navidrome, Audiobookshelf, Gensokyo Radio or osu! as your activity. Needs Legalcord" [
+        RichPresence "Shows what you play on stats.fm, Jellyfin, Plex, Navidrome, Audiobookshelf, Gensokyo Radio or osu! as your activity. Needs Snowcord" [
             pick("service", "Service", &[("statsfm", "stats.fm"), ("jellyfin", "Jellyfin"), ("plex", "Plex"), ("navidrome", "Navidrome"), ("audiobookshelf", "Audiobookshelf"), ("gensokyo", "Gensokyo Radio"), ("tosu", "osu!, through tosu")]),
             text("user", "User name, or for Jellyfin the user id", ""), text("server", "Your server's address. tosu's is known", ""),
             secret("secret", "Password for Navidrome and Audiobookshelf, API key for Jellyfin, token for Plex"),
@@ -306,11 +306,11 @@ features! {
             switch("names", "Say who wrote each message", false), switch("images", "Send pictures along", false)]
         BadgeSelector "Gives anyone's profile any of Discord's badges, from their menu. Only you see them" []
         MoreStickers "Sticker packs from LINE's store, sent as pictures. /sticker-add adds one, /stickers shows them" []
-        OpenInMpv "Plays a message's video in mpv, from its menu. Needs mpv and Legalcord" []
-        PrivateSearchBrowser "/private-search opens a private search engine in your browser's private window. Needs Legalcord" [
+        OpenInMpv "Plays a message's video in mpv, from its menu. Needs mpv and Snowcord" []
+        PrivateSearchBrowser "/private-search opens a private search engine in your browser's private window. Needs Snowcord" [
             pick("engine", "Search engine", &[("qwant", "Qwant"), ("searloc", "Searloc"), ("araa", "Araa"), ("degoog", "degoog"), ("heexy", "Heexy")]),
             pick("browser", "Browser", &[("edge", "Edge"), ("firefox", "Firefox"), ("chrome", "Chrome"), ("brave", "Brave")])]
-        XSOverlay "Shows messages and calls in VR, through XSOverlay. Needs Legalcord" [
+        XSOverlay "Shows messages and calls in VR, through XSOverlay. Needs Snowcord" [
             switch("dms", "Direct messages", true), switch("groups", "Group chats", true), switch("servers", "Mentions in servers", true), switch("calls", "Calls", true), switch("bots", "Bots too", false),
             number("seconds", "Seconds it stays", 3.0), number("opacity", "Opacity, 0 to 100", 100.0), number("volume", "Volume, 0 to 100", 20.0)]
         FileUpload "Uploads a message's files to a file host and copies the links, from its menu. Anyone with a link can open the file" [
@@ -326,19 +326,19 @@ features! {
         FlattenCopyServerInfo "Separate server-menu actions copy its name, icon, banner, owner ID and member count" []
         VoiceButtons "Message, server mute or server deafen a person from their menu" []
         NoRPC "Keeps every game and app off your status. Your custom status and Spotify stay" []
-        GpuBinder "Has Windows run Discord on the graphics card you choose, from the next start. Needs Legalcord" [pick("card", "Graphics card", &[("default", "Let Windows decide"), ("high", "The fast one"), ("saving", "The power-saving one")])]
-        ClientIcon "Gives Discord's window your own icon. Needs Legalcord" [text("file", "Path to an .ico file on this computer", "")]
+        GpuBinder "Has Windows run Discord on the graphics card you choose, from the next start. Needs Snowcord" [pick("card", "Graphics card", &[("default", "Let Windows decide"), ("high", "The fast one"), ("saving", "The power-saving one")])]
+        ClientIcon "Gives Discord's window your own icon. Needs Snowcord" [text("file", "Path to an .ico file on this computer", "")]
         BetterRoleContext "Copy role IDs and colors or view icons from server and person menus. No role editing" [pick("roleIconFileFormat", "Role icon format", &[("png", "png"), ("webp", "webp"), ("jpg", "jpg")])]
         SekaiStickers "/sekai finds sticker templates by character and copies image links. No caption editor" [switch("AutoCloseModal", "Close the picker after copying a link", true)]
         ImageLink "Shows image-only message links below the message, even when Discord hides them" []
         BetterGifAltText "Shows GIF tags or filenames below messages. Does not replace native alt text" []
         CustomUserColors "Set a color from a person's menu. Shows a dot beside their name in chat and in the DM list" [switch("colorInServers", "Show custom colors in servers", true), switch("dmList", "Show custom colors in the DM list", true)]
-        DiscordCleaner "/clean-logs deletes Discord's log files older than a day. Needs Legalcord" [switch("start", "Also each time Discord starts", false)]
+        DiscordCleaner "/clean-logs deletes Discord's log files older than a day. Needs Snowcord" [switch("start", "Also each time Discord starts", false)]
         ClickableRoles "Pick a role from a person's menu to see up to 20 locally loaded members, with counts and copy actions. Native role clicks are unavailable" []
         ValidReply "Check and open the original message from a reply's menu. No hover preview" []
         ShowSongName "Shows loaded Spotify titles beside member names. Discord's native activity text stays unchanged" []
         DontRoundMyTimestamps "Shows relative timestamps rounded down below messages. Does not change Discord's own text" []
-        CleanChannelName "Open a server menu to browse channels without decorative symbols. Also cleans sidebar labels on supported Legalcord builds" [text("ignoredChannels", "Channel IDs to leave untouched, separated by commas", "")]
+        CleanChannelName "Open a server menu to browse channels without decorative symbols. Also cleans sidebar labels on supported Snowcord builds" [text("ignoredChannels", "Channel IDs to leave untouched, separated by commas", "")]
         MessageFetchTimer "Shows the time spent fetching a channel’s newest messages in the channel list and with /fetch-time" [switch("showIcon", "Show the time in the channel list", true), switch("showMs", "Show milliseconds", true), text("iconColor", "Timing color", "#00d166")]
         ShowResourceChannels "Shows resource channels in the sidebar as new server data loads. Reload Discord after toggling" []
         AdvancedPermissions "Lists channel permission overrides from the channel menu. The native permissions editor stays unchanged" []
@@ -348,7 +348,7 @@ features! {
         MoreUserTags "Webhook and moderation labels in message headers and member lists. Native APP tags and profile badges stay unchanged" [switch("dontShowForBots", "Hide extra tags on bots, including webhook bots", false), switch("showWebhookTagFully", "Show webhook tags on followed announcements", false), lines("tagSettings", "Tag settings as JSON: keys WEBHOOK, OWNER, ADMINISTRATOR, MODERATOR_STAFF, MODERATOR, VOICE_MODERATOR, CHAT_MODERATOR; fields text, showInChat, showInNotChat", "{}")]
         DirectFileDownload "Save one Discord CDN attachment from its message menu. Native download buttons stay unchanged" []
         BetterSessions "/sessions lists your devices and saves local names. Native device icons and background checks are unavailable; use session-notifier for alerts" []
-        NoServerEmojis "Filters recognized custom-emoji markup in autocomplete. Requires the updated Legalcord client; unrecognized native insert formats stay unchanged" [pick("shownEmojis", "Emojis in autocomplete", &[("onlyUnicode", "Only Unicode emojis"), ("currentServer", "Unicode and current server"), ("all", "All emojis")])]
+        NoServerEmojis "Filters recognized custom-emoji markup in autocomplete. Requires the updated Snowcord client; unrecognized native insert formats stay unchanged" [pick("shownEmojis", "Emojis in autocomplete", &[("onlyUnicode", "Only Unicode emojis"), ("currentServer", "Unicode and current server"), ("all", "All emojis")])]
     }
 }
 
