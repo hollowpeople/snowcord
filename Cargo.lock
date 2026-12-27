@@ -301,7 +301,7 @@ name = "command-pack"
 version = "0.1.0"
 dependencies = [
  "command-core",
- "sunbird-sdk 0.8.7 (git+https://github.com/sunbird-tools/sunbird?rev=6d4f465)",
+ "sunbird-sdk 0.8.7",
 ]
 
 [[package]]
@@ -661,7 +661,7 @@ name = "feature-pack"
 version = "0.1.0"
 dependencies = [
  "command-core",
- "sunbird-sdk 0.8.7",
+ "sunbird-sdk 0.8.8",
 ]
 
 [[package]]
@@ -2080,6 +2080,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "sunbird-sdk"
 version = "0.8.7"
+source = "git+https://github.com/sunbird-tools/sunbird?rev=6d4f465#6d4f465473cb4c43996e3ddefa3337e1fa5c9082"
 dependencies = [
  "sunbird-sdk-macros 0.8.7",
  "talc",
@@ -2088,10 +2089,9 @@ dependencies = [
 
 [[package]]
 name = "sunbird-sdk"
-version = "0.8.7"
-source = "git+https://github.com/sunbird-tools/sunbird?rev=6d4f465#6d4f465473cb4c43996e3ddefa3337e1fa5c9082"
+version = "0.8.8"
 dependencies = [
- "sunbird-sdk-macros 0.8.7 (git+https://github.com/sunbird-tools/sunbird?rev=6d4f465)",
+ "sunbird-sdk-macros 0.8.8",
  "talc",
  "wit-bindgen",
 ]
@@ -2099,6 +2099,7 @@ dependencies = [
 [[package]]
 name = "sunbird-sdk-macros"
 version = "0.8.7"
+source = "git+https://github.com/sunbird-tools/sunbird?rev=6d4f465#6d4f465473cb4c43996e3ddefa3337e1fa5c9082"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2109,8 +2110,7 @@ dependencies = [
 
 [[package]]
 name = "sunbird-sdk-macros"
-version = "0.8.7"
-source = "git+https://github.com/sunbird-tools/sunbird?rev=6d4f465#6d4f465473cb4c43996e3ddefa3337e1fa5c9082"
+version = "0.8.8"
 dependencies = [
  "proc-macro2",
  "quote",

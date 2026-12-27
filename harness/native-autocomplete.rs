@@ -12,7 +12,7 @@ pub mod image { pub struct Image<'a>(pub std::marker::PhantomData<&'a ()>); }
 pub struct Completion { pub name: String, pub insert: String }
 pub struct WasmCompletions { pub id: u64, pub plugin: String, pub rows: Vec<Completion>, pub filter: Option<(Option<u64>, Vec<u64>)> }
 pub mod locate { pub mod autocomplete {
-    #[derive(Clone)] pub struct Autocomplete { pub build: usize, pub drop_item: usize, pub state_size: usize, pub none: u32, pub trigger: usize, pub query: usize, pub items: usize, pub item_size: usize, pub label: usize, pub insert: usize, pub absent: Vec<usize> }
+    #[derive(Clone)] pub struct Autocomplete { pub build: usize, pub args: usize, pub drop_item: usize, pub state_size: usize, pub none: u32, pub trigger: usize, pub query: usize, pub items: usize, pub item_size: usize, pub label: usize, pub insert: usize, pub absent: Vec<usize> }
 } }
 pub mod located {
     pub struct LazyIndex<'a>(pub std::marker::PhantomData<&'a ()>);

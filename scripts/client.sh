@@ -9,13 +9,15 @@ export SUNBIRD_VERSION="${LEGALCORD_VERSION:-$(date +%Y.%m.%d).0001-snow-phoenix
 export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_NET_GIT_FETCH_WITH_CLI=true
 cd "$ROOT/client" || exit 1
 J="-j ${J:-3}"
+# The newest file of that name. Where Cargo puts it differs between versions.
+newest() { find "$CARGO_TARGET_DIR/$1" -name "$2" -printf "%T@ %p\n" | sort -n | tail -1 | cut -d" " -f2-; }
 case $1 in
   check) cargo check --release $J ;;
   check-desktop) cargo check --release $J -p phoenix-runtime-desktop --lib ;;
   test) cargo rustc --lib --profile test $J -p phoenix-runtime-desktop -- $LINK &&
-        "$(ls -t "$CARGO_TARGET_DIR"/debug/deps/phoenix_runtime_desktop-*.exe | head -1)" ;;
+        "$(newest debug "phoenix_runtime_desktop-*.exe")" ;;
   build) cargo rustc --release $J -p phoenix-loader --lib -- $LINK &&
-        cp "$(ls -t "$CARGO_TARGET_DIR"/release/{,deps/}phoenix.dll 2>/dev/null | head -1)" "$ROOT/dist/phoenix.dll" &&
+        cp "$(newest release phoenix.dll)" "$ROOT/dist/phoenix.dll" &&
         tar --force-local -czf "$ROOT/dist/source.tar.gz" --exclude=target --exclude=node_modules --exclude=.git --exclude='*.pk8' --exclude='*.key' --exclude='*.p12' --exclude='*.pfx' --exclude=.env --exclude=session.json --exclude=accounts.json --exclude=debug-shell-token -C "$ROOT" --transform 's,^client,snow-phoenix-runtime,' client && ls -la "$ROOT/dist" ;;
   *) sed -n 2,3p "$0"; exit 1 ;;
 esac

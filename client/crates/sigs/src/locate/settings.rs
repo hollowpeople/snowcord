@@ -345,9 +345,10 @@ pub enum SectionArgs {
    Packed,
 }
 
-/// The settings renderer and its active page byte. Windows x64 2.0.101989
-/// dropped `privacy-loading`; require Accessibility and Developer Options
-/// loading ids in the same renderer when that older anchor is absent.
+/// The User Settings renderer and the first page byte it reads.
+///
+/// Windows x64 2.0.101989 dropped `privacy-loading`. When it's absent,
+/// require the Accessibility and Developer Options ids in the same renderer.
 pub fn settings_section(ix: &Index<'_>) -> Found<Section> {
    const HEAD: usize = 96;
 
@@ -817,7 +818,7 @@ const ROW: Abi = Abi::sret(&[
 
 /// `translate(out, key, key_len, hash, default) -> out`, as the runtime's
 /// `TranslateFn` calls it.
-const TRANSLATE: Abi = Abi::sret(&[Arg::Ptr, Arg::Scalar, Arg::Scalar, Arg::Ptr]);
+pub(super) const TRANSLATE: Abi = Abi::sret(&[Arg::Ptr, Arg::Scalar, Arg::Scalar, Arg::Ptr]);
 
 /// The page-name function, the translate call each page's case shares (right
 /// after the key's hash is loaded), and the header that names the active
@@ -1081,7 +1082,8 @@ fn named<'a>(
 ///
 /// It is one of the functions that can panic in
 /// `nav/settings/user/host/load.rs`, reads the page byte early, and at least
-/// three page setters call it right after storing it.
+/// three page setters call it right after storing it, directly or through
+/// a shared helper on Windows x64 2.0.101989.
 ///
 /// Before 2.0.100825 the setters a sidebar row runs stored and called it
 /// unconditionally, so clicking the page already shown called it too.
@@ -1303,6 +1305,36 @@ fn page_selects(ix: &Index<'_>, setter: usize, reach: usize) -> Found<Vec<usize>
       }
    }
    Ok(selects)
+}
+
+#[test]
+fn split_setter_needs_the_page_field_context_and_shared_writer() {
+   use crate::index::{
+      Isa,
+      test_image::{BASE, macho},
+   };
+
+   let find = |field, restore, third| {
+      // Handler, select, then writer. The setter saves state and cx before
+      // the writer and restores them as the handler's first two arguments.
+      let code = vec![
+         0xC3, 0xC3, 0x8A, 0x41, 8, 0x88, 0x51, field, 0xC3,
+         0x48, 0x89, 0xCF, 0x4C, 0x89, 0xC6, 0xE8, 0xEE, 0xFF, 0xFF, 0xFF,
+         0x48, 0x89, 0xF9, 0x48, 0x89, restore, 0xE8, 0xE1, 0xFF, 0xFF, 0xFF, 0xC3,
+         // Two other callers run the same writer and handler.
+         0xE8, 0xDD, 0xFF, 0xFF, 0xFF, 0xE8, 0xD6, 0xFF, 0xFF, 0xFF, 0xC3,
+         0xE8, third, 0xFF, 0xFF, 0xFF, 0xE8, 0xCB, 0xFF, 0xFF, 0xFF, 0xC3,
+         // Row click compares the select result before running the setter.
+         0xE8, 0xC6, 0xFF, 0xFF, 0xFF, 0x3C, 2, 0x75, 5, 0xE8, 0xC5, 0xFF, 0xFF, 0xFF, 0xC3,
+      ];
+      let image = macho(code, &[1, 1, 1, 7, 23, 11, 11]);
+      let ix = Index::new(&image, Isa::X86_64 { win64: true });
+      settings_page_select(&ix, 8, BASE).map(|pages| (pages.setter, pages.select))
+   };
+   assert_eq!(find(8, 0xF2, 0xD2), Ok((BASE + 9, BASE + 1)));
+   assert!(find(9, 0xF2, 0xD2).is_err());
+   assert!(find(8, 0xFA, 0xD2).is_err());
+   assert!(find(8, 0xF2, 0xD1).is_err());
 }
 
 /// The client's own message deletes, found from the `MESSAGE_DELETE` handler.
@@ -1710,9 +1742,9 @@ pub fn optimistic_delete_of<'ix>(ix: &'ix Index<'ix>) -> Found<OptimisticDelete>
 
 /// Discord's settings setter, `fn(sret, client, key, key_len, value)`.
 ///
-/// Phoenix split edits out of `ops/settings.rs`. In either file, the setter has
-/// several callers and calls one helper dozens of times: each dotted-key branch
-/// validates its value and calls the same apply helper.
+/// Phoenix split edits out of `ops/settings.rs`. The setter has several
+/// callers and either applies each dotted key separately or looks up the
+/// common switches in a table.
 pub fn user_settings_set(ix: &Index<'_>) -> Found<usize> {
    const CALLERS: usize = 4;
    const REPEATS: usize = 50;
