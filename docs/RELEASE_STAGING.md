@@ -31,3 +31,5 @@ to the staging command. The normal installer and launcher are distinct assets:
 stable releases and invokes a verified installer. Both are included in `snowcord-dist.zip`.
 Future client releases must keep attaching the normal installer and its SHA-256 checksum.
 Future manual launcher releases use a `launcher-vX.Y.Z` tag, as described in LAUNCHER.md.
+
+Every future staged build includes docs/INSTALL.md as README.md, embeds it in snowcord-dist.zip, hashes it in SHA256SUMS.txt, and prepends it to RELEASE_NOTES.md. Attach README.md to each release and include its installation section in the published description.

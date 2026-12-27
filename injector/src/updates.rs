@@ -1,4 +1,4 @@
-//! Stable client updates; the launcher itself is always replaced manually.
+//! Verified stable client and launcher updates, applied only after a click.
 
 use std::{env, fs, path::{Path, PathBuf}, process::Command};
 use serde_json::Value;
@@ -14,6 +14,7 @@ const MAX_INSTALLER: u64 = 256 * 1024 * 1024;
 pub struct Release {
     pub tag: String,
     pub published: String,
+    name: String,
     url: String,
     size: u64,
     digest: Option<String>,
@@ -25,6 +26,7 @@ pub struct Available {
     pub client: Option<Release>,
     pub launcher: Option<(String, String)>,
     pub installed: bool,
+    pub launcher_asset: Option<Release>,
 }
 
 fn version(text: &str) -> Option<(u32, u32, u32)> {
@@ -56,9 +58,14 @@ pub fn parse(bytes: &[u8]) -> Result<Available, String> {
         let Some(tag) = release["tag_name"].as_str().filter(|tag| tag_ok(tag)) else { continue; };
         let Some(assets) = release["assets"].as_array() else { continue; };
         if let Some(number) = tag.strip_prefix("launcher-v").and_then(version) {
-            if number > newest_launcher && assets.iter().any(|a| a["name"] == "Snowcord.Launcher.exe" && a["state"] == "uploaded") {
-                newest_launcher = number;
-                found.launcher = Some((tag.to_owned(), format!("https://github.com/{REPOSITORY}/releases/tag/{tag}")));
+            if number > newest_launcher {
+                if let Some(asset) = assets.iter().find(|a| a["name"] == "Snowcord.Launcher.exe" && a["state"] == "uploaded") {
+                    let candidate = release_asset(release, asset, tag, "Snowcord.Launcher.exe", assets)?;
+                    if candidate.digest.is_none() && candidate.sums.is_none() { return Err("The launcher release has no SHA-256 checksum".into()); }
+                    newest_launcher = number;
+                    found.launcher = Some((tag.to_owned(), format!("https://github.com/{REPOSITORY}/releases/tag/{tag}")));
+                    found.launcher_asset = Some(candidate);
+                }
             }
             continue;
         }
@@ -66,18 +73,24 @@ pub fn parse(bytes: &[u8]) -> Result<Available, String> {
         let published = release["published_at"].as_str().ok_or("Release has no publication date")?;
         if published.len() != 20 || !published.ends_with('Z') { return Err("Release has an invalid publication date".into()); }
         if found.client.as_ref().is_some_and(|old| old.published.as_str() >= published) { continue; }
-        let size = asset["size"].as_u64().filter(|size| *size > 0 && *size <= MAX_INSTALLER).ok_or("Installer size is invalid")?;
-        let url = asset_url(tag, INSTALLER);
-        if asset["browser_download_url"].as_str() != Some(&url) { return Err("Installer is outside the Snowcord release repository".into()); }
-        let digest = asset["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).filter(|h| hash_ok(h)).map(str::to_lowercase);
-        let sums = assets.iter().find(|a| a["name"] == "SHA256SUMS.txt" && a["state"] == "uploaded" && a["size"].as_u64().is_some_and(|n| n <= 65536))
-            .filter(|a| a["browser_download_url"].as_str() == Some(&asset_url(tag, "SHA256SUMS.txt"))).map(|_| asset_url(tag, "SHA256SUMS.txt"));
-        found.client = Some(Release { tag: tag.into(), published: published.into(), url, size, digest, sums });
+        found.client = Some(release_asset(release, asset, tag, INSTALLER, assets)?);
     }
     if found.client.as_ref().is_some_and(|r| r.digest.is_none() && r.sums.is_none()) {
         return Err("The newest stable release has no SHA-256 checksum. Ask the maintainer to attach SHA256SUMS.txt".into());
     }
     Ok(found)
+}
+
+fn release_asset(release: &Value, asset: &Value, tag: &str, name: &str, assets: &[Value]) -> Result<Release, String> {
+    let published = release["published_at"].as_str().ok_or("Release has no publication date")?;
+    if published.len() != 20 || !published.ends_with('Z') { return Err("Release has an invalid publication date".into()); }
+    let size = asset["size"].as_u64().filter(|n| *n > 0 && *n <= MAX_INSTALLER).ok_or("Release asset size is invalid")?;
+    let url = asset_url(tag, name);
+    if asset["browser_download_url"].as_str() != Some(&url) { return Err("Asset is outside the Snowcord release repository".into()); }
+    let digest = asset["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).filter(|h| hash_ok(h)).map(str::to_lowercase);
+    let sums = assets.iter().find(|a| a["name"] == "SHA256SUMS.txt" && a["state"] == "uploaded" && a["size"].as_u64().is_some_and(|n| n <= 65536))
+        .filter(|a| a["browser_download_url"].as_str() == Some(&asset_url(tag, "SHA256SUMS.txt"))).map(|_| asset_url(tag, "SHA256SUMS.txt"));
+    Ok(Release { tag: tag.into(), published: published.into(), name: name.into(), url, size, digest, sums })
 }
 
 fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
@@ -156,12 +169,14 @@ pub fn check(discord: &Path) -> Result<Available, String> {
     Ok(available)
 }
 
-fn checksum(text: &str) -> Result<String, String> {
+fn checksum(text: &str) -> Result<String, String> { checksum_for(text, INSTALLER) }
+
+fn checksum_for(text: &str, name: &str) -> Result<String, String> {
     let hashes: Vec<_> = text.lines().filter_map(|line| {
         let mut parts = line.split_whitespace();
         let hash = parts.next()?;
         let file = parts.next()?.trim_start_matches('*');
-        (file == INSTALLER && hash_ok(hash) && parts.next().is_none()).then(|| hash.to_lowercase())
+        (file == name && hash_ok(hash) && parts.next().is_none()).then(|| hash.to_lowercase())
     }).collect();
     if hashes.len() != 1 { return Err("Checksum file must contain exactly one Snowcord installer checksum".into()); }
     Ok(hashes[0].clone())
@@ -178,10 +193,10 @@ fn prepare(release: &Release, folder: &Path, mut fetch: impl FnMut(&str, u64, &P
         None => {
             let sums = folder.join("SHA256SUMS.txt");
             fetch(release.sums.as_deref().ok_or("No checksum is available")?, 65536, &sums)?;
-            checksum(&fs::read_to_string(sums).map_err(|e| e.to_string())?)?
+            checksum_for(&fs::read_to_string(sums).map_err(|e| e.to_string())?, &release.name)?
         }
     };
-    let target = folder.join(INSTALLER);
+    let target = folder.join(&release.name);
     fetch(&release.url, MAX_INSTALLER, &target)?;
     if !verified(&target, release, &hash) { return Err("The installer failed SHA-256 or size verification. Nothing was run".into()); }
     Ok((target, hash))
@@ -218,6 +233,44 @@ fn finish(release: &Release, root: &Path, discord: &Path, work: &Path, hash: &st
     Ok(format!("Installed {}. Press Start Discord when you're ready", release.tag))
 }
 
+/// The already-verified download is swapped beside the current executable. Never runs an installer.
+pub fn launcher_update(discord: &Path) -> Result<String, String> {
+    let release = check(discord)?.launcher_asset.ok_or("This launcher is already up to date")?;
+    let root = root()?;
+    let _lock = Lock::new(&root)?;
+    let work = Work::new(&root)?;
+    let (fresh, _) = prepare(&release, &work.0, download)?;
+    let current = env::current_exe().map_err(|e| e.to_string())?;
+    replace_launcher(&current, &fresh, || command(&current).spawn().map(|_| ()).map_err(|e| e.to_string()))?;
+    Ok(format!("Launcher updated to {} and reopening", release.tag))
+}
+
+fn replace_launcher(current: &Path, verified: &Path, start: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    use std::io::{self, Write};
+    let parent = current.parent().ok_or("The launcher folder is unavailable")?;
+    let fresh = parent.join(format!(".snowcord-new-{}.exe", std::process::id()));
+    let backup = parent.join(format!(".snowcord-old-{}.exe", std::process::id()));
+    if backup.exists() { return Err("A previous launcher backup already exists. Reopen the launcher before retrying".into()); }
+    let mut output = fs::OpenOptions::new().write(true).create_new(true).open(&fresh)
+        .map_err(|_| "The launcher folder is not writable. Move the launcher into a folder you own before updating")?;
+    let copied = fs::File::open(verified).and_then(|mut source| io::copy(&mut source, &mut output)).and_then(|_| output.flush()).and_then(|_| output.sync_all());
+    drop(output);
+    if let Err(why) = copied { let _ = fs::remove_file(&fresh); return Err(format!("Could not stage the launcher: {why}")); }
+    if let Err(why) = fs::rename(current, &backup) { let _ = fs::remove_file(&fresh); return Err(format!("Could not move the old launcher aside: {why}")); }
+    if let Err(why) = fs::rename(&fresh, current) {
+        let restored = fs::rename(&backup, current);
+        let _ = fs::remove_file(&fresh);
+        return Err(format!("Could not replace the launcher: {why}. Old launcher restored: {}", restored.is_ok()));
+    }
+    if let Err(why) = start() {
+        let moved = fs::rename(current, &fresh);
+        let restored = if moved.is_ok() { fs::rename(&backup, current).is_ok() } else { false };
+        if moved.is_ok() { let _ = fs::remove_file(&fresh); }
+        return Err(format!("Could not reopen the updated launcher: {why}. Old launcher restored: {restored}"));
+    }
+    Ok(())
+}
+
 struct Lock(PathBuf);
 impl Lock {
     fn new(root: &Path) -> Result<Self, String> {
@@ -252,10 +305,10 @@ mod tests {
         for tag in ["../escape","x/y","x%2fy","", "x..y"] {assert!(!tag_ok(tag));}
     }
     #[test]
-    fn launcher_updates_are_manual_and_separate() {
-        let item=serde_json::json!({"tag_name":"launcher-v99.0.0","draft":false,"prerelease":false,"assets":[{"name":"Snowcord.Launcher.exe","state":"uploaded"}]});
+    fn launcher_updates_are_verified_and_separate() {
+        let mut item=release("launcher-v99.0.0",false,"2026-12-28T00:00:00Z"); item["assets"][0]["name"]="Snowcord.Launcher.exe".into(); item["assets"][0]["browser_download_url"]=asset_url("launcher-v99.0.0","Snowcord.Launcher.exe").into();
         let parsed=parse(&serde_json::to_vec(&vec![item]).unwrap()).unwrap();
-        assert!(parsed.client.is_none()); assert_eq!(parsed.launcher.unwrap().0,"launcher-v99.0.0");
+        assert!(parsed.client.is_none()); assert_eq!(parsed.launcher.unwrap().0,"launcher-v99.0.0"); assert_eq!(parsed.launcher_asset.unwrap().name,"Snowcord.Launcher.exe");
         assert!(version("0.4.0-extra").is_none());
     }
     #[test]
@@ -307,4 +360,19 @@ mod tests {
         });
         assert!(outcome.is_ok()); drop(work); let _=fs::remove_dir(root);
     }
+    #[test]
+    fn launcher_swap_keeps_backup_and_rolls_back_on_reopen_failure() {
+        let root=env::temp_dir().join(format!("snowcord-swap-test-{}",std::process::id()));
+        let work=Work::new(&root).unwrap();
+        let current=work.0.join("launcher.exe"); let payload=work.0.join("verified.exe");
+        fs::write(&current,b"MZold").unwrap(); fs::write(&payload,b"MZnew").unwrap();
+        assert!(replace_launcher(&current,&payload,||Err("mock spawn failure".into())).is_err());
+        assert_eq!(fs::read(&current).unwrap(),b"MZold");
+        replace_launcher(&current,&payload,||Ok(())).unwrap();
+        assert_eq!(fs::read(&current).unwrap(),b"MZnew");
+        assert_eq!(fs::read(work.0.join(format!(".snowcord-old-{}.exe",std::process::id()))).unwrap(),b"MZold");
+        assert!(replace_launcher(&current,&payload,||Ok(())).is_err());
+        drop(work); let _=fs::remove_dir(root);
+    }
+
 }

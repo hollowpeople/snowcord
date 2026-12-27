@@ -39,6 +39,7 @@ enum Job {
     Repair,
     Uninstall,
     Start,
+    Launcher,
 }
 
 /// What a pop-up's button does, besides closing it.
@@ -169,6 +170,7 @@ impl Window {
                 Job::Repair => places.install(true).map(|said| said + &restart(&places)),
                 Job::Uninstall => places.uninstall(),
                 Job::Start => places.launch(),
+                Job::Launcher => crate::updates::launcher_update(&places.discord),
             });
             ctx.request_repaint();
         });
@@ -176,17 +178,19 @@ impl Window {
     }
 
     /// Takes in what a finished job said, and counts the plugins when something changed.
-    fn catch_up(&mut self, places: &Places) {
+    fn catch_up(&mut self, places: &Places, ctx: &egui::Context) {
         if self.preview { return; }
         if let Some((job, told)) = &self.busy
             && let Ok(said) = told.try_recv()
         {
             let restart = if *job == Job::Uninstall && places.running() { "\nRestart Discord to see the change." } else { "" };
+            if *job == Job::Launcher && said.is_ok() { ctx.send_viewport_cmd(ViewportCommand::Close); }
             self.popup = Some(match (job, said) {
                 (_, Err(why)) => Popup::new("Something went wrong", RED, why),
                 (Job::Install, Ok(said)) => Popup::new("Installed!", GREEN, format!("Snowcord was successfully installed!\n{said}.")),
                 (Job::Repair, Ok(said)) => Popup::new("Repaired!", GREEN, format!("Snowcord was successfully repaired!\n{said}.")),
                 (Job::Uninstall, Ok(said)) => Popup::new("Uninstalled!", GREEN, format!("{said}.{restart}")),
+                (Job::Launcher, Ok(said)) => Popup::new("Launcher updated", GREEN, said),
                 (Job::Start, Ok(said)) => Popup::new("Starting Discord", GREEN, format!("{said}.\nAfter an update the first start can take two minutes before a window shows. Don't open Discord again meanwhile.")),
             });
             (self.busy, self.counted) = (None, None);
@@ -251,12 +255,13 @@ impl Window {
             if self.preview { self.popup = Some(Popup::new("Design preview", ACCENT, "This preview does not contact GitHub or install updates.")); }
             else { self.checked = None; }
         }
-        if let Some((tag, url)) = &self.available.launcher {
-            if link(ui, left + 20.0, top + 86.0, &format!("Launcher update: {tag} - download manually")).1 {
-                ui.ctx().open_url(egui::OpenUrl::new_tab(url.clone()));
+        if let Some((tag, _)) = &self.available.launcher {
+            write(ui, left + 20.0, top + 86.0, &format!("Launcher update available: {tag}"), regular(11.5), ACCENT);
+            if button(ui, Rect::from_min_size(pos2(right - 150.0, top + 63.0), vec2(132.0, 29.0)), "Update launcher", false, self.busy.is_none(), 11.5) {
+                self.start(Job::Launcher, ui.ctx());
             }
         } else {
-            write(ui, left + 20.0, top + 86.0, "Client updates stay here. Launcher visual updates are manual.", regular(11.5), FAINT);
+            write(ui, left + 20.0, top + 86.0, "Client and launcher updates are offered here. Nothing installs silently.", regular(11.5), FAINT);
         }
     }
 
@@ -347,7 +352,7 @@ impl Window {
     /// The card under the header. Where it ends.
     fn notice(&self, ui: &Ui, all: Rect) -> f32 {
         let (left, right, top) = (all.left() + SIDE, all.right() - SIDE, all.top() + 176.0);
-        let about = if cfg!(feature = "launcher") { "Stable updates are downloaded only when you choose Install / Update.\nClose Discord before updating; your settings are retained.\nLauncher visual updates are manual and announced separately." } else { "Plugins start switched off. Enable them in Discord's Snowcord settings.\nInstalling while Discord is open restarts it and ends any active call.\nClient modifications are unofficial and may put your Discord account at risk." };
+        let about = if cfg!(feature = "launcher") { "Stable updates are downloaded only when you choose Install / Update.\nClose Discord before updating; your settings are retained.\nLauncher updates are offered here and reopen the launcher when applied." } else { "Plugins start switched off. Enable them in Discord's Snowcord settings.\nInstalling while Discord is open restarts it and ends any active call.\nClient modifications are unofficial and may put your Discord account at risk." };
         let text = ui.painter().layout(about.to_owned(), regular(14.0), SOFT, right - left - 40.0);
         let bottom = top + 44.0 + text.size().y + 18.0;
         ui.painter().rect(Rect::from_min_max(pos2(left, top), pos2(right, bottom)), CornerRadius::same(8), LIGHT, Stroke::new(1.0, EDGE), StrokeKind::Inside);
@@ -487,6 +492,7 @@ impl Window {
             Job::Repair => "Writing everything again...",
             Job::Uninstall => "Removing...",
             Job::Start => "Starting Discord...",
+            Job::Launcher => "Updating launcher...",
         });
         let (title, color, text, buttons) = match (&self.popup, busy) {
             (_, Some(words)) => (words.to_owned(), WHITE, if cfg!(feature = "launcher") { "Downloading and verifying the stable release. This may take a few minutes. Discord will not be restarted automatically.".to_owned() } else { "This takes a few seconds, or a minute if Discord has only just started.".to_owned() }, vec![]),
@@ -547,7 +553,7 @@ impl Window {
 impl eframe::App for Window {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let places = self.places();
-        self.catch_up(&places);
+        self.catch_up(&places, ui.ctx());
         if cfg!(feature = "launcher") { self.poll_updates(&places, ui.ctx()); }
         // Discord may open, close or update meanwhile.
         ui.ctx().request_repaint_after(Duration::from_millis(33));
@@ -625,7 +631,7 @@ fn fonts() -> FontDefinitions {
 pub fn open() -> Result<(), String> {
     let preview = cfg!(feature = "installer-preview");
     let usual = if preview { Places::preview() } else { Places::new(None)? };
-    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/snowcord-mark.png")).map_err(|why| format!("Could not load the Snowcord mark: {why}"))?;
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/snowcord-mark-santa.png")).map_err(|why| format!("Could not load the Snowcord mark: {why}"))?;
     let picture = egui::ColorImage::from_rgba_unmultiplied([icon.width as usize, icon.height as usize], &icon.rgba);
     let viewport = ViewportBuilder::default().with_inner_size([940.0, if cfg!(feature = "launcher") { 800.0 } else { 680.0 }]).with_min_inner_size([840.0, 640.0]).with_decorations(false).with_icon(icon);
     let options = eframe::NativeOptions { viewport, centered: true, persist_window: false, ..Default::default() };
@@ -657,7 +663,7 @@ mod tests {
         let logo = ctx.load_texture("preview-test", egui::ColorImage::from_rgba_unmultiplied([1, 1], &[255; 4]), egui::TextureOptions::LINEAR);
         let mut window = Window { preview: true, logo, usual: Places::preview(), elsewhere: false,
             offered: false, typed: String::new(), count: Count::default(), counted: None, busy: None, popup: None, checked: None, last_check: None, checking: None, available: crate::updates::Available::default(), update_status: "Checking for stable updates...".into() };
-        for job in [Job::Install, Job::Repair, Job::Uninstall, Job::Start] {
+        for job in [Job::Install, Job::Repair, Job::Uninstall, Job::Start, Job::Launcher] {
             window.start(job, &ctx);
             assert!(window.busy.is_none());
             assert_eq!(window.popup.as_ref().map(|popup| popup.title.as_str()), Some("Design preview"));

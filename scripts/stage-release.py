@@ -80,10 +80,13 @@ def stage(args):
         raise ValueError("Plugin bundles differ from the current source catalog")
     if any(not (ROOT / "client/plugins" / path.stem / "src/lib.rs").exists() for path in sunbird):
         raise ValueError("A bundled Sunbird plugin has no matching local source")
+    readme = output / "README.md"
+    shutil.copyfile(ROOT / "docs/INSTALL.md", readme)
     distro = output / "snowcord-dist.zip"
     with zipfile.ZipFile(distro, "w", zipfile.ZIP_DEFLATED) as archive:
         for path in [dist / "phoenix.dll", dist / "source.tar.gz", *plugins, *sunbird]:
             archive.write(path, path.relative_to(dist).as_posix())
+        archive.write(readme, readme.name)
         archive.write(copied, copied.name)
         for launcher in launcher_assets:
             archive.write(launcher, launcher.name)
@@ -95,7 +98,7 @@ def stage(args):
     for name in INPUTS:
         path = args.inputs / name
         origin.append({"name": name, "bytes": path.stat().st_size, "sha256": sha(path), "disposition": "Retained untouched as a local input; rebuilt clean assets replace it"})
-    assets = [copied, *launcher_assets, distro, tar_path, zip_path]
+    assets = [copied, *launcher_assets, distro, tar_path, zip_path, readme]
     manifest = {
         "project": NAME, "version": args.version, "published": False,
         "release_version": args.release_version,
@@ -111,6 +114,8 @@ def stage(args):
     (output / "release-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     (output / "SHA256SUMS.txt").write_text("".join(f"{sha(p)}  {p.name}\n" for p in assets), encoding="utf-8")
     (output / "RELEASE_NOTES.md").write_text(f"# Snowcord {args.version}\n\nPreview asset snapshot. See the GitHub release and docs/COMPATIBILITY.md for compatibility and validation details.\n\nSnowcord client and installer branding; upstream licenses and credits retained. Existing settings paths and capability IDs remain compatible.\n\nIncludes the current {len(plugins)} plugin bundles and {len(sunbird)} Sunbird bundles with local source. Supplied archives containing signing keys and unreviewed extra binaries are input references, not published assets. Native favorite-store sorting, other plugin-specific parity gaps and live-client validation remain pending as documented in the source.\n", encoding="utf-8")
+    notes = output / "RELEASE_NOTES.md"
+    notes.write_text(readme.read_text(encoding="utf-8") + "\n\n" + notes.read_text(encoding="utf-8"), encoding="utf-8")
     # Reopen outputs and verify their inventories and contents rather than trusting packing alone.
     for path in [zip_path, distro]:
         with zipfile.ZipFile(path) as archive:

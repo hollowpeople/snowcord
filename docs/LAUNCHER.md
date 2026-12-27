@@ -2,7 +2,7 @@
 
 Keep one copy of **Snowcord Launcher.exe** somewhere permanent, such as a folder on your desktop.
 The approved charcoal layout includes falling snow and a soft icy-blue glow that follows the cursor inside the launcher.
-It is a portable Windows launcher; it does not need administrator access or replace itself.
+It is a portable Windows launcher. Starting with 0.5.0, it can replace itself after you choose Update launcher; keep it in a writable folder.
 Sunbird and Discord Phoenix must already be installed.
 
 The launcher checks public releases from **blurryelement/snowcord** on startup, every 30 minutes
@@ -38,14 +38,24 @@ and a release older than the recorded installation date is refused. The existing
 writes files individually; a disk or installer failure can leave a partial update. Repair
 can retry it. This is not a full transactional rollback mechanism.
 
-## Manual launcher updates
+## Launcher updates
 
-Build with `bash scripts/installer.sh launcher`. Publish a separate stable release with
-a tag such as **launcher-v0.5.0** and attach **Snowcord.Launcher.exe**. Use release notes
-and your normal announcement channel for the special launcher-update message.
-Older launchers display **Launcher update: launcher-v0.5.0 - download manually** with
-a link to that release. They never download, execute or replace the launcher themselves.
-The client-update channel ignores these launcher releases.
+First setup: run Snowcord.Installer.exe once, then use Snowcord Launcher for later updates.
+See [INSTALL.md](INSTALL.md) for the instructions included in every release package.
+
+Build with `bash scripts/installer.sh launcher`. Publish a separate stable launcher release
+with a tag such as **launcher-v0.5.0**, attaching **Snowcord.Launcher.exe** and
+**SHA256SUMS.txt**. The client update channel ignores launcher-prefixed releases.
+Launcher 0.5.0 and later offer **Update launcher** for newer launcher versions. They verify
+HTTPS downloads against their size and SHA-256, stage beside the current executable,
+rename the running file aside, install the replacement and reopen it. A failed replacement
+or reopen attempts to restore the previous executable. The old backup is retained beside
+it; a non-writable folder causes a clear error without replacing the launcher. No Discord
+installer or restart is involved in a launcher-only update.
+
+Launcher 0.4.0 still shows a manual download link: it needs a one-time manual upgrade to
+0.5.0 to gain this capability. Nothing installs silently. Tests use mock files and a mock
+reopen action; replacement of an actually running mapped executable remains untested.
 
 ## Local checks and preview
 

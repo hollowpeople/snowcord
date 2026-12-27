@@ -40,7 +40,7 @@ fn run(args: impl Iterator<Item = String>) -> Result<String, String> {
     match action.as_deref().unwrap_or("status") {
         "check-updates" if cfg!(feature = "launcher") => {
             let available = updates::check(&places.discord)?;
-            Ok(format!("Stable client release: {}\nManual launcher update: {}",
+            Ok(format!("Stable client release: {}\nLauncher update: {}",
                 available.client.map(|r| r.tag).unwrap_or_else(|| "none (preview releases are skipped)".into()),
                 available.launcher.map(|(tag, _)| tag).unwrap_or_else(|| "none".into())))
         }

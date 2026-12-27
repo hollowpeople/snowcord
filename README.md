@@ -15,6 +15,17 @@ so it has to be installed. Discord's own files and Sunbird's stay as they are.
 Client mods break Discord's Terms of Service, so an account that uses one can be banned. This is an
 unofficial project, not made or supported by Discord, Sunbird, Illegalcord, Equicord or Vencord.
 
+## How to install and update
+
+1. Install Sunbird and launch Discord Phoenix with it once.
+2. Download and run **Snowcord.Installer.exe once** for the initial setup. Close Discord before installing.
+3. Keep **Snowcord.Launcher.exe** in a permanent folder you own.
+4. **For every later update, use the launcher only:** Check updates, close Discord, then Install / Update.
+5. Launcher 0.5.0 also offers **Update launcher** and reopens itself after a verified update.
+
+Existing 0.4.0 launchers need one manual upgrade to 0.5.0 to gain self-updates.
+[Full installation guide](docs/INSTALL.md). Every release package includes this guide as README.md.
+
 ## Work on it
 
 | Read | For |
@@ -57,7 +68,7 @@ without native chat restoration or an attachment cache. See [behavior and limita
 
 The locally built **Snowcord Launcher.exe** checks for stable releases and offers an in-window
 **Install / Update** action. Keep one launcher; client updates come from GitHub Releases.
-Launcher visual updates are announced separately and downloaded manually. Preview client
+Launcher updates are offered inside Launcher 0.5.0 and later. Preview client
 releases are skipped. See [launcher usage and publishing](docs/LAUNCHER.md).
 
 ## Settings tabs
