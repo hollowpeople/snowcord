@@ -106,11 +106,11 @@ fn download(url: &str, limit: u64, output: &Path) -> Result<(), String> {
     // Use the Windows-supplied curl, never a helper from the working directory.
     let curl = PathBuf::from(env::var_os("SystemRoot").ok_or("Windows could not be located")?).join("System32/curl.exe");
     let result = command(curl).args(["--disable", "--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--proto-redir", "=https",
-        "--connect-timeout", "15", "--max-time", "180", "--max-redirs", "5", "--user-agent", "Snowcord-Launcher/0.4", "--header", "Accept: application/vnd.github+json", "--max-filesize"])
+        "--connect-timeout", "15", "--max-time", "180", "--max-redirs", "5", "--user-agent", concat!("Snowcord-Launcher/", env!("CARGO_PKG_VERSION")), "--header", "Accept: application/vnd.github+json", "--max-filesize"])
         .arg(limit.to_string()).arg("--output").arg(output).arg(url).output().map_err(|_| "Could not start Windows curl. Windows 10 or later is required")?;
     if !result.status.success() {
         let _ = fs::remove_file(output);
-        return Err("Could not download from GitHub. This private channel requires access; the launcher does not yet authenticate private downloads. Download updates while signed in to hollowpeople/snowcord. Your installation was not changed".into());
+        return Err("Could not download from GitHub. Check your connection or try again later; GitHub may be rate limiting requests. Your installation was not changed".into());
     }
     if fs::metadata(output).map_err(|e| e.to_string())?.len() > limit {
         let _ = fs::remove_file(output);

@@ -19,7 +19,6 @@ unofficial project, not made or supported by Discord, Sunbird, Illegalcord, Equi
 
 ## How to install and update
 
-> **Private channel:** GitHub access is required to download releases. The launcher currently cannot authenticate private release downloads; download updates from this private repository while signed in and apply them manually. See [installation instructions](docs/INSTALL.md).
 
 1. Install Sunbird and launch Discord Phoenix with it once.
 2. Download and run **Snowcord.Installer.exe once** for the initial setup. Close Discord before installing.

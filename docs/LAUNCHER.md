@@ -1,6 +1,5 @@
 # Snowcord Launcher
 
-> This repository is private. The current launcher uses unauthenticated GitHub requests and cannot download this private channel. Install and launcher updates must currently be downloaded manually by an authorized user. No credentials are embedded in builds.
 
 Keep one copy of **Snowcord Launcher.exe** somewhere permanent, such as a folder on your desktop.
 The approved charcoal layout includes falling snow and a soft icy-blue glow that follows the cursor inside the launcher.

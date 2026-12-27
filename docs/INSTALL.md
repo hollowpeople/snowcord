@@ -1,6 +1,5 @@
 # How to install and update Snowcord
 
-> **Private distribution:** Access to hollowpeople/snowcord is required. This launcher does not yet authenticate private GitHub release downloads, so automatic client and launcher updates are unavailable for this private channel. Download approved updates while signed in to GitHub and run the installer manually for now. Never put an owner token in the launcher. The update instructions below describe the public-channel workflow.
 
 ## First installation — run the installer once
 
@@ -31,3 +30,7 @@ self-update capability. Future launcher versions can then be applied from within
 Keep the installer release asset available on GitHub: the launcher uses it behind the
 scenes. Repair is available in the launcher if a client update is interrupted. Live
 Discord installation and in-use launcher replacement remain separate validation limits.
+
+## Help and support
+
+Email: snowcord.inquiry@gmail.com
