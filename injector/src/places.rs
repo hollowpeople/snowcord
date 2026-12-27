@@ -72,6 +72,12 @@ impl Count {
 }
 
 impl Places {
+    /// A display-only target; the preview never inspects the installed Discord.
+    pub fn preview() -> Self {
+        Self { discord: PathBuf::from(r"C:\Apps\DiscordPhoenix"), named: true,
+            launcher: PathBuf::new(), home: PathBuf::new(), shortcuts: false }
+    }
+
     /// `discord` is the folder the user named, if any.
     pub fn new(discord: Option<PathBuf>) -> Result<Self, String> {
         let local = env::var_os("LOCALAPPDATA").map(PathBuf::from).ok_or("This runs on Windows only")?;

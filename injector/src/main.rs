@@ -56,6 +56,11 @@ fn borrow_console() {
 }
 
 fn main() -> ExitCode {
+    if cfg!(feature = "installer-preview") && env::args().len() > 1 {
+        borrow_console();
+        eprintln!("The design preview accepts no installation commands.");
+        return ExitCode::FAILURE;
+    }
     if env::args().len() > 1 {
         borrow_console();
         return match run(env::args().skip(1)) {
