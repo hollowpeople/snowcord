@@ -180,6 +180,10 @@ NOTES |= {name: ("Declined", why) for why, all in DECLINED.items() for name in n
 NOTES |= {name: ("Sunbird", note) for name, note in SUNBIRD.items()}
 NOTES |= {name: ("Commands", note) for name, note in COMMANDS.items()}
 NOTES |= {name: ("Partly", note) for name, note in PARTLY.items()}
+REMOVED = set(open("excluded-plugins.txt", encoding="utf-8").read().splitlines())
+for name in REMOVED:
+    NOTES.pop(name, None)
+    NOTES[name] = ("Declined", "Removed by maintainer: moderation bypass, deceptive voice state or automated account scanning")
 FEATURES = {
     name.lower(): re.sub(r'\\(.)', r"\1", about)
     for name, about in re.findall(r'^        ([A-Z][A-Za-z0-9]+) "((?:[^"\\]|\\.)+)"', open("features/src/catalog.rs", encoding="utf-8").read(), re.M)
@@ -191,7 +195,10 @@ for line in open(sys.argv[1], encoding="utf-8"):
         continue
     name = line.split("|")[0][2:]
     key = name.lower().replace("-", "")
-    if key in FEATURES:
+    if name in REMOVED:
+        FEATURES.pop(key, None)
+        rows[name] = NOTES.pop(name)
+    elif key in FEATURES:
         if name in NOTES:
             sys.exit(f"{name} has two statuses")
         rows[name] = ("Plugin", FEATURES.pop(key))

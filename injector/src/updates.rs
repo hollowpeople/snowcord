@@ -5,8 +5,8 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use crate::places::Places;
 
-pub const REPOSITORY: &str = "blurryelement/snowcord";
-const API: &str = "https://api.github.com/repos/blurryelement/snowcord/releases?per_page=100";
+pub const REPOSITORY: &str = "hollowpeople/snowcord";
+const API: &str = "https://api.github.com/repos/hollowpeople/snowcord/releases?per_page=100";
 const INSTALLER: &str = "Snowcord.Installer.exe";
 const MAX_INSTALLER: u64 = 256 * 1024 * 1024;
 
@@ -110,7 +110,7 @@ fn download(url: &str, limit: u64, output: &Path) -> Result<(), String> {
         .arg(limit.to_string()).arg("--output").arg(output).arg(url).output().map_err(|_| "Could not start Windows curl. Windows 10 or later is required")?;
     if !result.status.success() {
         let _ = fs::remove_file(output);
-        return Err("Could not download from GitHub. Check your connection or try again later; GitHub may be rate limiting requests. Your installation was not changed".into());
+        return Err("Could not download from GitHub. This private channel requires access; the launcher does not yet authenticate private downloads. Download updates while signed in to hollowpeople/snowcord. Your installation was not changed".into());
     }
     if fs::metadata(output).map_err(|e| e.to_string())?.len() > limit {
         let _ = fs::remove_file(output);

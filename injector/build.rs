@@ -10,11 +10,13 @@ fn main() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../dist/plugins");
     // Sunbird's own, from the same source as the runtime.
     let sunbird = folder.with_file_name("sunbird");
+    println!("cargo:rerun-if-changed=../excluded-plugins.txt");
+    let excluded: Vec<&str> = include_str!("../excluded-plugins.txt").lines().collect();
     let mut names: Vec<(String, bool)> = Vec::new();
     for (folder, sunbird) in [(&folder, false), (&sunbird, true)] {
         println!("cargo:rerun-if-changed={}", folder.display());
         let files = fs::read_dir(folder).unwrap_or_else(|_| panic!("{} is there; docs/BUILDING.md says how to get it", folder.display()));
-        names.extend(files.filter_map(|file| Some(file.ok()?.file_name().to_str()?.strip_suffix(".wasm")?.to_owned())).filter(|name| !LEFT_OUT.contains(&name.as_str())).map(|name| (name, sunbird)));
+        names.extend(files.filter_map(|file| Some(file.ok()?.file_name().to_str()?.strip_suffix(".wasm")?.to_owned())).filter(|name| !LEFT_OUT.contains(&name.as_str()) && !excluded.contains(&name.as_str())).map(|name| (name, sunbird)));
     }
     names.sort_by_key(|(name, _)| name.to_lowercase());
     let mut list = String::from("pub const PLUGINS: &[Plugin] = &[\n");

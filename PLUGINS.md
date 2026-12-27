@@ -4,12 +4,12 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 
 | Status | Plugins | Meaning |
 | --- | --- | --- |
-| Plugin | 206 | Rebuilt here, as a plugin of its own |
+| Plugin | 203 | Rebuilt here, as a plugin of its own |
 | Commands | 9 | Rebuilt here, as slash commands in the plugin MoreCommands |
 | Sunbird | 69 | One of Sunbird's own plugins does this already |
 | Partly | 35 | Something here or in Sunbird does part of it |
 | Not ported | 131 | Phoenix or Sunbird gives a plugin no way to do it that I found |
-| Declined | 6 | Left out on purpose |
+| Declined | 9 | Left out on purpose |
 
 ## Plugin
 
@@ -20,7 +20,6 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | AtSomeone | @someone mentions a random person who talked in the channel |
 | AutoDNDWhilePlaying | Sets a status while a game runs |
 | AutoJumpToMessage | Opens the channel of a message from chosen people |
-| AutoModBypass | Sends your messages in another text style |
 | BadgeSelector | Gives anyone's profile any of Discord's badges, from their menu. Only you see them |
 | BetterBlockedUsers | /blocked searches blocked users by username, display name or exact ID. Native settings, profile prompts and message grouping stay unchanged |
 | BetterGifAltText | Shows GIF tags or filenames below messages. Does not replace native alt text |
@@ -69,7 +68,6 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | ExitSounds | Ctrl+Shift+E plays a soundboard sound in the call, then leaves it |
 | ExportMessages | Saves a message, or the last ones of the channel, to a file |
 | ExpressionManager | Clone Emoji To in the message menu adds an emoji to one of your servers |
-| FakeMuteAndDeafen | Shows you as muted or deafened in calls while you still talk and hear. Starts with the next call or mute |
 | FastDeleteChannels | Puts Delete Channel right in the channel's menu |
 | FavoriteEmojiFirst | Exact emoji aliases come before prefix aliases and native matches. Native favorite-store sorting and alias menus are unavailable |
 | FileUpload | Uploads a message's files to a file host and copies the links, from its menu. Anyone with a link can open the file |
@@ -122,7 +120,6 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | MusicControls | Previous, play and next buttons above your name for the music on this computer. Needs Snowcord |
 | MusicRichPresence | Shows the music you scrobble to Last.fm or ListenBrainz as your activity. Needs Snowcord |
 | MutualGroupDMs | Shared group chats, member counts and open actions from the user menu. Native profile tabs and avatars are unavailable |
-| MutualScanner | Finds members of your servers who share a friend with you, in a settings tab of its own. Scanning can put your account at risk |
 | NormalizeMessageLinks | Copies canonical message links from a message menu; also normalizes sent links |
 | NoRPC | Keeps every game and app off your status. Your custom status and Spotify stay |
 | NoServerEmojis | Filters recognized custom-emoji markup in autocomplete. Requires the updated Snowcord client; unrecognized native insert formats stay unchanged |
@@ -490,8 +487,11 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 
 | Plugin | Notes |
 | --- | --- |
+| AutoModBypass | Removed by maintainer: moderation bypass, deceptive voice state or automated account scanning |
+| FakeMuteAndDeafen | Removed by maintainer: moderation bypass, deceptive voice state or automated account scanning |
 | GhostSelfbot | It hands your account to a self-bot |
 | MassMention | It spams people |
+| MutualScanner | Removed by maintainer: moderation bypass, deceptive voice state or automated account scanning |
 | NitroSniper | It takes gifts meant for others |
 | NitroSniper Nighty Ver | It hands your account to a self-bot |
 | Stalker | It watches or profiles other people without their knowing |

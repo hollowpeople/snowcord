@@ -1,10 +1,12 @@
 # How to install and update Snowcord
 
+> **Private distribution:** Access to hollowpeople/snowcord is required. This launcher does not yet authenticate private GitHub release downloads, so automatic client and launcher updates are unavailable for this private channel. Download approved updates while signed in to GitHub and run the installer manually for now. Never put an owner token in the launcher. The update instructions below describe the public-channel workflow.
+
 ## First installation — run the installer once
 
 1. Install Sunbird and launch Discord Phoenix with it once. Snowcord requires that setup.
 2. Download **Snowcord.Installer.exe** and **Snowcord.Launcher.exe** from the newest
-   [Snowcord release](https://github.com/blurryelement/snowcord/releases/latest).
+   [Snowcord release](https://github.com/hollowpeople/snowcord/releases/latest).
 3. Close Discord, run **Snowcord.Installer.exe**, choose your Discord Phoenix folder,
    and click **Install Snowcord**. This is the one-time setup step.
 4. Keep **Snowcord.Launcher.exe** in a permanent folder you own, then open it to start Discord.

@@ -184,6 +184,7 @@ impl Places {
             self.put_runtime()?;
         }
         let old = self.clear_old()?;
+        let removed = self.clear_removed()?;
         let mut said = match (new, updated) {
             (0, 0) if runtime => format!("Updated Snowcord. All {kept} plugins are up to date"),
             (0, 0) => format!("Snowcord and all {kept} plugins are already up to date"),
@@ -198,10 +199,30 @@ impl Places {
         if old > 0 {
             said.push_str(". The old all-in-one pack is gone");
         }
+        if removed > 0 {
+            said.push_str(&format!(". Removed {removed} retired plugins"));
+        }
         if !foreign.is_empty() {
             said.push_str(&format!(". Left {} alone, since another plugin has that name", foreign.join(", ")));
         }
         Ok(said)
+    }
+
+    fn clear_removed(&self) -> Result<usize, String> {
+        let mut removed = 0;
+        for name in include_str!("../../excluded-plugins.txt").lines() {
+            let path = self.path(&format!("{name}.wasm"));
+            match fs::read(&path) {
+                Ok(bytes) if holds(&bytes, MARK) => {
+                    fs::remove_file(&path).map_err(|err| format!("Couldn't remove {name}: {err}"))?;
+                    removed += 1;
+                }
+                Ok(_) => {},
+                Err(err) if err.kind() == io::ErrorKind::NotFound => {},
+                Err(err) => return Err(format!("Couldn't inspect {name}: {err}")),
+            }
+        }
+        Ok(removed)
     }
 
     fn clear_old(&self) -> Result<usize, String> {
@@ -617,6 +638,19 @@ mod tests {
         places.put_runtime().unwrap();
         let left: Vec<_> = fs::read_dir(&places.home).unwrap().map(|file| file.unwrap().file_name()).collect();
         assert_eq!(left.len(), 2, "{left:?}");
+    }
+
+    #[test]
+    fn removes_only_retired_snowcord_plugins() {
+        let (_sandbox, places) = Sandbox::new("retired");
+        fs::create_dir_all(places.path("")).unwrap();
+        fs::write(places.path("AutoModBypass.wasm"), MARK).unwrap();
+        fs::write(places.path("FakeMuteAndDeafen.wasm"), b"someone else's plugin").unwrap();
+        assert_eq!(places.clear_removed().unwrap(), 1);
+        assert!(!places.path("AutoModBypass.wasm").exists());
+        assert_eq!(fs::read(places.path("FakeMuteAndDeafen.wasm")).unwrap(), b"someone else's plugin");
+        assert_eq!(places.clear_removed().unwrap(), 0);
+        assert!(PLUGINS.iter().all(|plugin| !include_str!("../../excluded-plugins.txt").lines().any(|name| name == plugin.name)));
     }
 
     #[test]

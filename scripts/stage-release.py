@@ -76,6 +76,10 @@ def stage(args):
     plugins = sorted((dist / "plugins").glob("*.wasm"))
     sunbird = sorted((dist / "sunbird").glob("*.wasm"))
     known = set(re.findall(r'^        (\w+) "', (ROOT / "features/src/catalog.rs").read_text(encoding="utf-8"), re.M)) | {"MoreCommands"}
+    excluded = set((ROOT / "excluded-plugins.txt").read_text().splitlines())
+    if any(path.stem in excluded for path in [*plugins, *sunbird]):
+        raise ValueError("Removed plugins remain in dist; do not stage this release")
+    known -= excluded
     if {path.stem for path in plugins} != known:
         raise ValueError("Plugin bundles differ from the current source catalog")
     if any(not (ROOT / "client/plugins" / path.stem / "src/lib.rs").exists() for path in sunbird):

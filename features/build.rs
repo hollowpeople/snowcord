@@ -15,7 +15,9 @@ use needs::has;
 fn main() {
     println!("cargo:rerun-if-env-changed=PLUGIN");
     println!("cargo:rerun-if-changed=src");
+    println!("cargo:rerun-if-changed=../excluded-plugins.txt");
     let name = env::var("PLUGIN").unwrap_or_else(|_| LIST[0].key.to_owned());
+    assert!(!include_str!("../excluded-plugins.txt").lines().any(|removed| removed == name), "{name} was removed from Snowcord");
     let plugin = LIST.iter().find(|plugin| plugin.key == name).unwrap_or_else(|| panic!("there is no plugin {name}"));
     let id = plugin.id;
     let every: Vec<String> = LIST.iter().map(|plugin| format!("{:?}", plugin.key)).collect();

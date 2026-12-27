@@ -11,7 +11,7 @@ use crate::places::{Count, PLUGINS_ID, Places, RUNTIME_ID, SUNBIRD};
 
 pub const TITLE: &str = if cfg!(feature = "launcher") { "Snowcord Launcher" } else { "Snowcord Installer" };
 const SUPPORT: &str = "Discord starts without the Snowcord tabs: start it from here, not from its own shortcut.\nIt takes long to open: the first start after an update can take two minutes. Don't open it again meanwhile.\nIt keeps crashing: after two bad starts it opens with every plugin off. Turn off the last ones you turned on.\nSomething is missing: press Reinstall / Repair, then restart Discord.";
-const CREDITS: &str = "Snowcord is an independent fork maintained by blurryelement. ChatGPT and Claude assisted with development.\nBased on Legalcord Phoenix by conciers and the Sunbird, Illegalcord, Equicord and Vencord projects.\nLicenses and original notices are retained. Releases: github.com/blurryelement/snowcord.";
+const CREDITS: &str = "Snowcord is an independent fork maintained by hollowpeople. ChatGPT and Claude assisted with development.\nBased on Legalcord Phoenix by conciers and the Sunbird, Illegalcord, Equicord and Vencord projects.\nLicenses and original notices are retained. Releases: github.com/hollowpeople/snowcord.";
 const ACCENT: Color32 = Color32::from_rgb(0x8B, 0xC8, 0xFF);
 
 const LIGHT: Color32 = Color32::from_rgb(0x2B, 0x2D, 0x31);

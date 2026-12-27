@@ -1,7 +1,9 @@
 # Snowcord
 
+> **Disclaimer:** Snowcord is an unofficial, independent modification built from the open-source Sunbird runtime and credited plugin projects. It is not a leaked Discord Phoenix client build and does not distribute Discord’s client executable or proprietary source code. Obtain Discord Phoenix separately. Snowcord is not affiliated with, endorsed by, or supported by Discord or the upstream projects. Client modifications may violate Discord’s terms; use is at your own risk. This preview software has compatibility limits and no security or stability guarantee.
+
 Snowcord is an independent plugin build for Discord Phoenix (very very early version), based on Legalcord Phoenix and
-Sunbird. It carries 206 standalone ports of Illegalcord, Equicord and Vencord plugins, each with its
+Sunbird. It carries 203 standalone ports of Illegalcord, Equicord and Vencord plugins, each with its
 own card, switch and settings, plus a local installer.
 
 Illegalcord carries 456 plugins, and not all can exist on Phoenix. [PLUGINS.md](PLUGINS.md) says
@@ -16,6 +18,8 @@ Client mods break Discord's Terms of Service, so an account that uses one can be
 unofficial project, not made or supported by Discord, Sunbird, Illegalcord, Equicord or Vencord.
 
 ## How to install and update
+
+> **Private channel:** GitHub access is required to download releases. The launcher currently cannot authenticate private release downloads; download updates from this private repository while signed in and apply them manually. See [installation instructions](docs/INSTALL.md).
 
 1. Install Sunbird and launch Discord Phoenix with it once.
 2. Download and run **Snowcord.Installer.exe once** for the initial setup. Close Discord before installing.
@@ -41,7 +45,7 @@ With an AI, open this folder and say: *"Read AGENTS.md, then port the next plugi
 
 The **Snowcord hook compatibility preview** supports Windows Phoenix **2.0.101989**: the offline check finds all 188 registered locators, including the previous 29 misses and native autocomplete. The Sunbird 0.8.8 client and updated settings card are retained. Live UI validation and plugin-specific parity gaps remain pending. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
-Install Sunbird and start Discord with it once. Download `Snowcord.Installer.exe` from the [Snowcord preview releases](https://github.com/blurryelement/snowcord/releases). This preview has passed local build and mock tests; live Discord installation and native UI validation remain pending. See [release staging](docs/RELEASE_STAGING.md):
+Install Sunbird and start Discord with it once. Download `Snowcord.Installer.exe` from the [Snowcord preview releases](https://github.com/hollowpeople/snowcord/releases). This preview has passed local build and mock tests; live Discord installation and native UI validation remain pending. See [release staging](docs/RELEASE_STAGING.md):
 
 | Button             | What it does                                                         |
 | ------------------ | -------------------------------------------------------------------- |

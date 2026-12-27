@@ -6,7 +6,7 @@ The local rebrand uses a navy/ice-blue installer palette and an original procedu
 
 Internal `legalcord:` capability names, stored setting keys, crate identifiers and the existing `%LOCALAPPDATA%/Legalcord` installation path remain compatible. The new shortcut is Snowcord; switching back to Sunbird removes both legacy and new shortcuts.
 
-The public destination is [heavenlysnow/snow-phoenix](https://github.com/heavenlysnow/snow-phoenix), maintained by [heavenlysnow](https://github.com/heavenlysnow). Original upstream attribution is retained.
+The private destination is [hollowpeople/snowcord](https://github.com/hollowpeople/snowcord), maintained by [hollowpeople](https://github.com/hollowpeople). Original upstream attribution is retained.
 
 Supplied release files stay untouched in the user's input directory. Both supplied source snapshots and the runtime source inside the supplied distribution contain `phoenix.pk8`; those archives are not release candidates. The old installer can embed that same source, so it is retained only as an input reference. Clean source snapshots and rebuilt binaries replace them in the staged Snowcord bundle. Input checksums provide provenance without copying signing keys into the repository.
 

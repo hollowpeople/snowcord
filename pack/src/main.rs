@@ -68,6 +68,12 @@ fn main() -> ExitCode {
     if names.is_empty() {
         names = catalog::LIST.iter().map(|plugin| plugin.key).chain([COMMANDS]).map(str::to_owned).collect();
     }
+    let excluded: Vec<&str> = include_str!("../../excluded-plugins.txt").lines().collect();
+    if names.iter().any(|name| excluded.contains(&name.as_str())) && env::args().count() > 2 {
+        eprintln!("Requested plugin was removed from Snowcord");
+        return ExitCode::FAILURE;
+    }
+    names.retain(|name| !excluded.contains(&name.as_str()));
     let target = env::var_os("CARGO_TARGET_DIR").map_or_else(|| PathBuf::from("target"), PathBuf::from);
     let jobs = env::var("JOBS").ok().and_then(|jobs| jobs.parse().ok()).unwrap_or(2);
     fs::create_dir_all(&out).expect("the folder can be made");

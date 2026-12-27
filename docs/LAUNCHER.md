@@ -1,11 +1,13 @@
 # Snowcord Launcher
 
+> This repository is private. The current launcher uses unauthenticated GitHub requests and cannot download this private channel. Install and launcher updates must currently be downloaded manually by an authorized user. No credentials are embedded in builds.
+
 Keep one copy of **Snowcord Launcher.exe** somewhere permanent, such as a folder on your desktop.
 The approved charcoal layout includes falling snow and a soft icy-blue glow that follows the cursor inside the launcher.
 It is a portable Windows launcher. Starting with 0.5.0, it can replace itself after you choose Update launcher; keep it in a writable folder.
 Sunbird and Discord Phoenix must already be installed.
 
-The launcher checks public releases from **blurryelement/snowcord** on startup, every 30 minutes
+The launcher checks public releases from **hollowpeople/snowcord** on startup, every 30 minutes
 while open, and when you press **Check updates**. No GitHub login is needed.
 It shows the latest stable client release in the update card. Press **Install / Update** to
 download, verify and apply it, or **Repair** to reapply it. Close Discord first, then press
