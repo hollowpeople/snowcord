@@ -205,6 +205,7 @@ def key(name):
 
 for name, text in {
     "FakeMuteAndDeafen": "There is no button. Choose in the options how you look, then join a call, or mute and unmute once.",
+    "MessageLogger": "Use /message-logs to view and clear this session\'s edit/delete text logs. Only messages observed in the open channel are kept. No inline restoration, attachments, visual diffs or disk logging.",
     "GatewayLogger": "There is no button. The names go to Snowcord's log.",
 }.items():
     use[name] = [text]

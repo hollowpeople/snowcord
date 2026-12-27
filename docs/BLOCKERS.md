@@ -2,7 +2,7 @@
 
 Initial engineering triage of the locally pinned source inventory in [COMPARISON.md](COMPARISON.md). Regenerate with `python scripts/plan_ports.py` after updating that comparison. No network access is needed.
 
-120 desktop plugins remain marked Not ported; 34 are marked Partly; 205 have standalone ports. Standalone does not mean full parity. The six declined plugins remain excluded. Non-desktop entries are excluded here.
+120 desktop plugins remain marked Not ported; 34 are marked Partly; 206 have standalone ports. Standalone does not mean full parity. The six declined plugins remain excluded. Non-desktop entries are excluded here.
 
 Each unported desktop entry has one primary workstream, so the counts do not overlap. These are triage assignments based on source declarations, the current status table, the WIT/SDK API inventory and targeted source review. Most entries still need a full source and native implementation review. Counts are candidates for investigation, not promised unlocks or effort estimates.
 
@@ -194,14 +194,14 @@ These are a separate parity backlog. Some standalone ports also have gaps; consu
 | [HomeTyping](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/homeTyping) | `TypingFriends`: beside the person, not on the home button |
 | [IGP](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/illegalcordplugins/IGP) | `Securecord` locks messages with a password. No PGP keys |
 | [IllegalcordAnnouncements](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/illegalcordplugins/IllegalcordAnnouncements) | The Changelog tab shows what changed in Illegalcord |
-| [IllegalMessageLogger](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/illegalcordplugins/illegalMessageLogger) | Sunbird's `message-logger` |
+| [IllegalMessageLogger](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/illegalcordplugins/illegalMessageLogger) | `MessageLogger` session text log only: no persistence, imports or ghost ping alerts |
 | [InvisibleChat](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/invisibleChat.desktop) | `Securecord` locks messages, but doesn't hide that they are locked |
 | [JumpToTop](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/plugins/jumpToTop) | `JumpTo`: a menu row, not a button |
 | [KeyboardNavigation](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/keyboardNavigation) | `CommandPalette`: Ctrl+Shift+P |
 | [LarpCord](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/illegalcordplugins/LarpCord) | Sunbird's `edit-users`: names only |
 | [MessageClickActions](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/plugins/messageClickActions) | Sunbird's `taptap`: double click only |
 | [MessageLinkTooltip](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/messageLinkTooltip) | `MessageLinkEmbeds`: under the message, not on hover |
-| [MessageLoggerEnhanced](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/messageLoggerEnhanced) | Sunbird's `message-logger`: no ghost ping alerts |
+| [MessageLoggerEnhanced](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/messageLoggerEnhanced) | `MessageLogger` session text log only: no persistence, image cache, ghost ping alerts or imports |
 | [MiddleClickTweaks](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/middleClickTweaks) | Sunbird's `middle-click-autoscroll` |
 | [NewPluginsManager](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/newPluginsManager) | The Changelog tab marks the new plugins |
 | [NoNitroUpsell](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/noNitroUpsell) | Sunbird's `no-ads` hides the Nitro row and Gift button. Other promotions can still appear |

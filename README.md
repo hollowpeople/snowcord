@@ -1,7 +1,7 @@
 # Snowcord
 
 Snowcord is an independent plugin build for Discord Phoenix (very very early version), based on Legalcord Phoenix and
-Sunbird. It carries 205 standalone ports of Illegalcord, Equicord and Vencord plugins, each with its
+Sunbird. It carries 206 standalone ports of Illegalcord, Equicord and Vencord plugins, each with its
 own card, switch and settings, plus a local installer.
 
 Illegalcord carries 456 plugins, and not all can exist on Phoenix. [PLUGINS.md](PLUGINS.md) says
@@ -46,6 +46,12 @@ pin and its start with Windows at Snowcord too, and removing Snowcord points the
 Every plugin starts switched off. In Discord, open Settings and turn on what you want in Plugins,
 under Snowcord Settings. A plugin that is off isn't loaded at all. The installer also carries 58 of
 Sunbird's own plugins, off as well.
+
+## Message Logger
+
+Enable MessageLogger in Plugins and use `/message-logs` for session-only text edit/delete history.
+Inline restoration and attachments are not supported: this port uses a separate log page,
+without native chat restoration or an attachment cache. See [behavior and limitations](docs/MESSAGE_LOGGER.md).
 
 ## Updating launcher
 

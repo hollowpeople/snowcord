@@ -26,6 +26,8 @@ use crate::{
 
 
 pub async fn event(payload: &Payload) {
+    #[cfg(plugin = "MessageLogger")]
+    crate::logger::event(payload);
     let name = payload.event();
     #[cfg(plugin = "GatewayLogger")]
     {

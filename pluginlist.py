@@ -31,7 +31,6 @@ ImageZoom image-zoom
 MemberCount member-count
 MentionAvatars mention-avatars
 MessageLatency message-latency
-MessageLogger message-logger
 MoreQuickReactions more-quick-reactions
 NewGuildSettings new-guild-settings
 NoBlockedMessages no-blocked-messages
@@ -84,7 +83,7 @@ SpotifyCrack spotify-tweaks
         name, plugin = line.split()
         SUNBIRD[name] = f"Turn on `{plugin}`" + (", from the Plugin Catalog tab" if plugin in CATALOG else "")
 
-for name, plugin in [("MessageLogger", "message-logger"), ("PlatformIndicators", "platform-indicators")]:
+for name, plugin in [("PlatformIndicators", "platform-indicators")]:
     SUNBIRD[name] = f"Check the Plugin Catalog for `{plugin}`. No source in this checkout"
 
 COMMANDS = {
@@ -107,8 +106,8 @@ PARTLY = {
     "EditUsers": "Sunbird's `edit-users`: names, not pictures",
     "SuperReactionTweaks": "Sunbird's `always-super`: the default, not the limit",
     "Declutter": "Sunbird's `no-ads`, `no-profile-themes` and `hide-composer-buttons`",
-    "MessageLoggerEnhanced": "Sunbird's `message-logger`: no ghost ping alerts",
-    "IllegalMessageLogger": "Sunbird's `message-logger`",
+    "MessageLoggerEnhanced": "`MessageLogger` session text log only: no persistence, image cache, ghost ping alerts or imports",
+    "IllegalMessageLogger": "`MessageLogger` session text log only: no persistence, imports or ghost ping alerts",
     "CollapsibleUI": "Sunbird's `collapse-channels`: the channel list only",
     "GifCollections": "Sunbird's `gif-names`: named GIFs, not collections",
     "GifMaker": "`/petpet` and `/imgtogif`: no captions",

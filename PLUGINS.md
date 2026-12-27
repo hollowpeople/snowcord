@@ -4,9 +4,9 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 
 | Status | Plugins | Meaning |
 | --- | --- | --- |
-| Plugin | 205 | Rebuilt here, as a plugin of its own |
+| Plugin | 206 | Rebuilt here, as a plugin of its own |
 | Commands | 9 | Rebuilt here, as slash commands in the plugin MoreCommands |
-| Sunbird | 70 | One of Sunbird's own plugins does this already |
+| Sunbird | 69 | One of Sunbird's own plugins does this already |
 | Partly | 35 | Something here or in Sunbird does part of it |
 | Not ported | 131 | Phoenix or Sunbird gives a plugin no way to do it that I found |
 | Declined | 6 | Left out on purpose |
@@ -16,7 +16,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | Plugin | Notes |
 | --- | --- |
 | AdvancedPermissions | Lists channel permission overrides from the channel menu. The native permissions editor stays unchanged |
-| Animalese | Reads new messages out in blips, like the game's villagers. Needs Legalcord |
+| Animalese | Reads new messages out in blips, like the game's villagers. Needs Snowcord |
 | AtSomeone | @someone mentions a random person who talked in the channel |
 | AutoDNDWhilePlaying | Sets a status while a game runs |
 | AutoJumpToMessage | Opens the channel of a message from chosen people |
@@ -39,9 +39,9 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | ChannelBadges | Marks what kind each channel is |
 | ChannelTabs | Buttons above the chat for channels you pin from their menu |
 | ClanSwitcher | Goes through the server tags you list, a new one every so often |
-| CleanChannelName | Open a server menu to browse channels without decorative symbols. Also cleans sidebar labels on supported Legalcord builds |
+| CleanChannelName | Open a server menu to browse channels without decorative symbols. Also cleans sidebar labels on supported Snowcord builds |
 | ClickableRoles | Pick a role from a person's menu to see up to 20 locally loaded members, with counts and copy actions. Native role clicks are unavailable |
-| ClientIcon | Gives Discord's window your own icon. Needs Legalcord |
+| ClientIcon | Gives Discord's window your own icon. Needs Snowcord |
 | ClientSideBlock | Hide Messages in a person's menu removes what they write from your view |
 | ClientTheme | Colors all of Discord from one color |
 | CommandPalette | Ctrl+Shift+P or /palette finds servers, channels and people, and mutes, deafens or leaves the call |
@@ -51,7 +51,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | CopyProfileColors | Copies the two colors of a person's profile from their menu |
 | CopyStatusUrls | Copies the link in a person's status from their menu |
 | CopyUserMention | Copies a person's mention from their menu |
-| CursorBuddy | A small animal runs after your pointer. Needs Legalcord |
+| CursorBuddy | A small animal runs after your pointer. Needs Snowcord |
 | CustomFolderIcons | Your own pictures on server folders |
 | CustomRPC | Shows an activity of your own |
 | CustomStatusTimeouts | /status-for sets a custom status for any number of minutes |
@@ -60,7 +60,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | DecodeBase64 | Decode Base64 in the message menu shows the text under the message |
 | DetectBlock | Tells you when someone in your call seems to have blocked you, or checks from a person's menu. It asks Discord for each person's profile |
 | DirectFileDownload | Save one Discord CDN attachment from its message menu. Native download buttons stay unchanged |
-| DiscordCleaner | /clean-logs deletes Discord's log files older than a day. Needs Legalcord |
+| DiscordCleaner | /clean-logs deletes Discord's log files older than a day. Needs Snowcord |
 | DiscordHardened | Hides embeds you don't trust, warns about risky files and logs what it stopped, in a settings tab of its own |
 | DontRoundMyTimestamps | Shows relative timestamps rounded down below messages. Does not change Discord's own text |
 | DownloadAllAttachments | Saves media attachments to a folder, with unique filenames. Folder output replaces upstream ZIP output |
@@ -86,7 +86,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | GatewayLogger | Writes the names of Discord's events to Sunbird's log |
 | Ghosted | A ghost in your DM list by people you haven't answered |
 | GitHubRepos | Lists the GitHub repositories of people who linked their account |
-| GpuBinder | Has Windows run Discord on the graphics card you choose, from the next start. Needs Legalcord |
+| GpuBinder | Has Windows run Discord on the graphics card you choose, from the next start. Needs Snowcord |
 | GreetStickerPicker | Greets a new member with any of Discord's wave stickers |
 | GuildPickerDumper | Saves all of a server's emojis and stickers to a folder |
 | HideMessages | Takes a message out of your view until Discord restarts |
@@ -106,40 +106,41 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | IRememberYou | /people lists everyone who wrote to you directly |
 | JumpTo | Go to Start in a channel's menu jumps to its first message |
 | KeepCurrentChannel | Opens the channel you were in when Discord starts |
-| KeyboardSounds | Plays a click for each key you press in Discord. Needs Legalcord |
+| KeyboardSounds | Plays a click for each key you press in Discord. Needs Snowcord |
 | LastActive | Go to Last Message in a menu jumps to a person's last message here, or your own in a channel |
 | MarkdownTables | Lines up Markdown tables |
 | MessageBurst | Joins messages sent right after each other into one, while nobody else talks |
 | MessageColors | A swatch for colors like #FF0042 |
 | MessageFetchTimer | Shows the time spent fetching a channel’s newest messages in the channel list and with /fetch-time |
 | MessageLinkEmbeds | Text previews below message links, with an ID allow/block list. Rich embeds and background styling are unavailable |
+| MessageLogger | Session-only edit/delete text logs for messages observed in the open channel. Use /message-logs; no inline restoration, attachments or visual diffs |
 | MessageNotifier | Popup when chosen people write anywhere. Toggle it in a person's menu |
 | MessagePeek | Shows the last message beside each person in your DM list |
 | MoreStickers | Sticker packs from LINE's store, sent as pictures. /sticker-add adds one, /stickers shows them |
 | MoreUserTags | Webhook and moderation labels in message headers and member lists. Native APP tags and profile badges stay unchanged |
-| Moyai | Plays a boom when someone sends 🗿. Needs Legalcord |
-| MusicControls | Previous, play and next buttons above your name for the music on this computer. Needs Legalcord |
-| MusicRichPresence | Shows the music you scrobble to Last.fm or ListenBrainz as your activity. Needs Legalcord |
+| Moyai | Plays a boom when someone sends 🗿. Needs Snowcord |
+| MusicControls | Previous, play and next buttons above your name for the music on this computer. Needs Snowcord |
+| MusicRichPresence | Shows the music you scrobble to Last.fm or ListenBrainz as your activity. Needs Snowcord |
 | MutualGroupDMs | Shared group chats, member counts and open actions from the user menu. Native profile tabs and avatars are unavailable |
 | MutualScanner | Finds members of your servers who share a friend with you, in a settings tab of its own. Scanning can put your account at risk |
 | NormalizeMessageLinks | Copies canonical message links from a message menu; also normalizes sent links |
 | NoRPC | Keeps every game and app off your status. Your custom status and Spotify stay |
-| NoServerEmojis | Filters recognized custom-emoji markup in autocomplete. Requires the updated Legalcord client; unrecognized native insert formats stay unchanged |
+| NoServerEmojis | Filters recognized custom-emoji markup in autocomplete. Requires the updated Snowcord client; unrecognized native insert formats stay unchanged |
 | OnePingPerDM | Only the first unread message of a DM makes a sound |
-| OpenInApp | Opens Spotify, Steam, Tidal and Epic links in their apps, from a message's menu. Needs Legalcord |
-| OpenInMpv | Plays a message's video in mpv, from its menu. Needs mpv and Legalcord |
+| OpenInApp | Opens Spotify, Steam, Tidal and Epic links in their apps, from a message's menu. Needs Snowcord |
+| OpenInMpv | Plays a message's video in mpv, from its menu. Needs mpv and Snowcord |
 | OpSec | Corrects spelling and punctuation as you send |
 | OSINTToolkit | Looks up invites, server widgets, accounts, domains and Discord's status, in a settings tab of its own |
 | PauseInvitesForever | Pauses a server's invites until you resume them |
 | PinIcon | Marks pinned messages |
 | PolishWording | Fixes the grammar of what you send |
 | PresenceLab | A sandbox for made-up sessions and notes that stay on your computer, in a settings tab of its own |
-| PrivateSearchBrowser | /private-search opens a private search engine in your browser's private window. Needs Legalcord |
+| PrivateSearchBrowser | /private-search opens a private search engine in your browser's private window. Needs Snowcord |
 | ProfileSets | /profile-save keeps your name, bio, pronouns and colors, and /profile-use brings them back |
 | QuickReply | Ctrl+Up replies to an earlier message, Ctrl+Down to a later one, and Ctrl+Shift+Up edits your last |
 | QuickThemeSwitcher | Ctrl+Shift+Y goes through the themes in your themes folder |
 | Quoter | Turns a message into a picture of the quote, to save or send |
-| RamOptimizer | Gives memory back to Windows while Discord is in the background. Needs Legalcord |
+| RamOptimizer | Gives memory back to Windows while Discord is in the background. Needs Snowcord |
 | RandomVoice | /random-voice opens a call that has people in it, for you to join |
 | ReactionTimestamps | Lists reaction times observed since this plugin started, from the message menu. No native popout labels |
 | RecentDMSwitcher | Ctrl+Tab goes back to the direct message before |
@@ -150,7 +151,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | ReplyTimestamp | Shows the absolute timestamp of loaded replied-to messages below replies. No native preview styling |
 | RevealAllSpoilers | Reveals all spoilers in a message at once |
 | RichMagnetLinks | Names magnet links |
-| RichPresence | Shows what you play on stats.fm, Jellyfin, Plex, Navidrome, Audiobookshelf, Gensokyo Radio or osu! as your activity. Needs Legalcord |
+| RichPresence | Shows what you play on stats.fm, Jellyfin, Plex, Navidrome, Audiobookshelf, Gensokyo Radio or osu! as your activity. Needs Snowcord |
 | RPCEditor | Renames activities on your status |
 | ScamLinkDetector | Warns about links on the Discord AntiScam list |
 | ScheduledMessages | /schedule sends a message later, while Discord is running. /scheduled lists and cancels them |
@@ -175,7 +176,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | SilentDelete | Replaces your message before deleting it, so message loggers keep nothing |
 | SilentEdit | Sends your message anew instead of editing it, so it has no edited mark |
 | SilentGroupCall | Calls start without ringing anyone |
-| Snowfall | Snow falls over Discord. Needs Legalcord |
+| Snowfall | Snow falls over Discord. Needs Snowcord |
 | SongLink | Opens a music link on song.link, for every other music service |
 | SortFriends | /friend-requests lists incoming and outgoing requests newest first. Native friend rows stay unchanged |
 | SplitLargeMessages | Sends a message over the limit in parts |
@@ -183,15 +184,15 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | StatusCycler | Goes through custom statuses you write |
 | StatusPresets | /status-save keeps your custom status under a name, and /status-use brings it back |
 | StatusWhileActive | Sets a status while you are in voice |
-| SteamStatusSync | Sets Steam's status when yours changes. Needs Legalcord |
+| SteamStatusSync | Sets Steam's status when yours changes. Needs Snowcord |
 | StickerBlocker | Hides stickers you block from the message menu |
 | StickerPaste | A picked sticker waits and goes out with your next message |
 | Streaks | Counts the days in a row you and a friend both wrote |
-| StreamProofEnhanched | Keeps Discord's window out of screenshots, recordings and shared screens. Needs Legalcord |
+| StreamProofEnhanched | Keeps Discord's window out of screenshots, recordings and shared screens. Needs Snowcord |
 | TalkInReverse | Sends your messages backwards |
 | ThemeLibrary | /themes opens Equicord's theme library, whose colors apply here |
 | Timezones | Shows people's local time beside their name. Set it from their menu |
-| Title | Puts your own words in Discord's window title. Needs Legalcord |
+| Title | Puts your own words in Discord's window title. Needs Snowcord |
 | ToastNotifications | Popups for direct messages and mentions |
 | ToneIndicators | Explains tags like /srs and /j |
 | TriviaAI | Has an AI answer a message, from its menu. The message goes to the AI service you choose |
@@ -217,7 +218,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | WhoReacted | Lists up to 100 users for regular and super reactions, from the message menu. No inline avatars or read-only filtering |
 | WhosWatching | Popup when someone starts watching your stream |
 | WriteUpperCase | Capitalizes sentence starts except configured prefixes |
-| XSOverlay | Shows messages and calls in VR, through XSOverlay. Needs Legalcord |
+| XSOverlay | Shows messages and calls in VR, through XSOverlay. Needs Snowcord |
 | ZeroWidthSanitizer | Removes upstream invisible characters, including emoji joiners, on sends and edits |
 | ZipPreview | Lists what is in an attached ZIP file without saving it |
 
@@ -270,7 +271,6 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | MemberCount | Turn on `member-count` |
 | MentionAvatars | Turn on `mention-avatars`, from the Plugin Catalog tab |
 | MessageLatency | Turn on `message-latency` |
-| MessageLogger | Check the Plugin Catalog for `message-logger`. No source in this checkout |
 | MessageTranslate | Turn on `translate` |
 | MoreQuickReactions | Turn on `more-quick-reactions` |
 | NewGuildSettings | Turn on `new-guild-settings` |
@@ -328,14 +328,14 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | HomeTyping | `TypingFriends`: beside the person, not on the home button |
 | IGP | `Securecord` locks messages with a password. No PGP keys |
 | IllegalcordAnnouncements | The Changelog tab shows what changed in Illegalcord |
-| IllegalMessageLogger | Sunbird's `message-logger` |
+| IllegalMessageLogger | `MessageLogger` session text log only: no persistence, imports or ghost ping alerts |
 | InvisibleChat | `Securecord` locks messages, but doesn't hide that they are locked |
 | JumpToTop | `JumpTo`: a menu row, not a button |
 | KeyboardNavigation | `CommandPalette`: Ctrl+Shift+P |
 | LarpCord | Sunbird's `edit-users`: names only |
 | MessageClickActions | Sunbird's `taptap`: double click only |
 | MessageLinkTooltip | `MessageLinkEmbeds`: under the message, not on hover |
-| MessageLoggerEnhanced | Sunbird's `message-logger`: no ghost ping alerts |
+| MessageLoggerEnhanced | `MessageLogger` session text log only: no persistence, image cache, ghost ping alerts or imports |
 | MiddleClickTweaks | Sunbird's `middle-click-autoscroll` |
 | NewPluginsManager | The Changelog tab marks the new plugins |
 | NoNitroUpsell | Sunbird's `no-ads` hides the Nitro row and Gift button. Other promotions can still appear |

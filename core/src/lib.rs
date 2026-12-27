@@ -17,3 +17,4 @@ pub mod text;
 pub mod wording;
 
 pub mod autocomplete;
+pub mod message_log;

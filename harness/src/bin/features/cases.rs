@@ -1,7 +1,7 @@
 /// Every plugin started by itself: no warnings, and something to do.
 async fn each(run: &mut Run) -> Result<()> {
     let names = run.names.clone();
-    run.check("205 plugins", names.len() == 205, names.len());
+    run.check("206 plugins", names.len() == 206, names.len());
     for name in names {
         run.only(&[&name]).await?;
         let hooks = run.host().live.len();
@@ -1440,6 +1440,7 @@ fn yes(on: bool) -> Val {
 
 /// What works with other apps and services.
 async fn apps(run: &mut Run) -> Result<()> {
+    Box::pin(message_logger_cases(run)).await?;
     Box::pin(autocomplete_cases(run)).await?;
 
     run.only(&["SortFriends"]).await?;
@@ -2453,5 +2454,51 @@ async fn autocomplete_cases(run: &mut Run) -> Result<()> {
     let count = run.host().completion_rows.len();
     run.check("FavoriteEmojiFirst clear releases rows", count == 0, count);
 
+    Ok(())
+}
+
+
+async fn message_logger_cases(run: &mut Run) -> Result<()> {
+    run.only(&["MessageLogger"]).await?;
+    run.command("message-logs", &[]).await?;
+    let page=run.page();
+    run.check("MessageLogger: empty and honest scope",page.contains("No edited or deleted") && page.contains("No recovery"),&page);
+    run.emit("MESSAGE_CREATE",message(980,ANN,"logger original",json!({}))).await?;
+    run.emit("MESSAGE_UPDATE",json!({"id":"980","channel_id":CHANNEL.to_string(),"content":"logger edited"})).await?;
+    run.emit("MESSAGE_UPDATE",json!({"id":"980","channel_id":CHANNEL.to_string(),"embeds":[]})).await?;
+    run.emit("MESSAGE_DELETE",json!({"id":"980","channel_id":CHANNEL.to_string()})).await?;
+    run.command("message-logs", &[]).await?;
+    let page=run.page();
+    run.check("MessageLogger: edits and deletes",page.contains("2 logged changes") && page.contains("Before: logger original") && page.contains("After: logger edited") && page.contains("Deleted"),&page);
+    run.click("Copy").await?;
+    let copied=run.host().copied.last().cloned().unwrap_or_default();
+    let local=run.host().writes.is_empty() && run.host().asks.is_empty();
+    run.check("MessageLogger: copy remains local",copied.contains("logger edited") && local,&copied);
+    run.click("Clear Message Log").await?;
+    let page=run.page();run.check("MessageLogger: clear",page.contains("0 logged changes") && !page.contains("logger edited"),&page);
+    run.emit("MESSAGE_CREATE",message(981,ANN,"bot hidden",json!({"author":{"id":ANN.to_string(),"bot":true}}))).await?;
+    run.emit("MESSAGE_DELETE",json!({"id":"981","channel_id":CHANNEL.to_string()})).await?;
+    run.emit("MESSAGE_CREATE",message(982,ANN,"background hidden",json!({"channel_id":DM.to_string()}))).await?;
+    run.emit("MESSAGE_DELETE",json!({"id":"982","channel_id":DM.to_string()})).await?;
+    run.emit("MESSAGE_CREATE",message(983,ANN,"ephemeral hidden",json!({"flags":64}))).await?;
+    run.emit("MESSAGE_DELETE",json!({"id":"983","channel_id":CHANNEL.to_string()})).await?;
+    run.emit("MESSAGE_DELETE",json!({"id":"999","channel_id":CHANNEL.to_string()})).await?;
+    run.command("message-logs", &[]).await?;
+    let page=run.page();run.check("MessageLogger: ignores bots background ephemeral and uncached",page.contains("0 logged changes"),&page);
+    run.emit("MESSAGE_CREATE",message(984,ANN,"bulk original",json!({}))).await?;
+    run.emit("MESSAGE_DELETE_BULK",json!({"ids":["984"],"channel_id":CHANNEL.to_string()})).await?;
+    run.command("message-logs", &[]).await?;
+    let page=run.page();run.check("MessageLogger: bulk deletion",page.contains("bulk original") && page.contains("1 logged changes"),&page);
+    run.set("MessageLogger_logEdits",yes(false)).await?;
+    run.emit("MESSAGE_CREATE",message(985,ANN,"no edit log",json!({}))).await?;
+    run.emit("MESSAGE_UPDATE",json!({"id":"985","channel_id":CHANNEL.to_string(),"content":"latest version"})).await?;
+    run.emit("MESSAGE_DELETE",json!({"id":"985","channel_id":CHANNEL.to_string()})).await?;
+    run.command("message-logs", &[]).await?;
+    let page=run.page();run.check("MessageLogger: disabled edits still advance deletion snapshot",page.contains("1 logged changes") && page.contains("latest version") && !page.contains("no edit log"),&page);
+    run.set("MessageLogger_ignoreUsers",typed(&ANN.to_string())).await?;
+    run.emit("MESSAGE_CREATE",message(986,ANN,"ignored user",json!({}))).await?;
+    run.emit("MESSAGE_DELETE",json!({"id":"986","channel_id":CHANNEL.to_string()})).await?;
+    run.command("message-logs", &[]).await?;
+    let page=run.page();run.check("MessageLogger: changing privacy settings clears previous logs",page.contains("0 logged changes") && !page.contains("latest version"),&page);
     Ok(())
 }

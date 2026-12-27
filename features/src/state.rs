@@ -107,6 +107,7 @@ pub enum Job {
 
 #[derive(Default)]
 pub struct State {
+    pub message_log: command_core::message_log::Log,
     pub settings: HashMap<String, Setting>,
     pub emoji_filter: Option<Box<dyn Any>>,
     pub emoji_place: Option<(String, Option<u64>, Option<u64>)>,

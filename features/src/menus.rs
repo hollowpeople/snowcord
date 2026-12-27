@@ -1082,6 +1082,10 @@ pub async fn act(act: Act, typed: Option<String>) -> Done {
         return Ok(());
     }
     match (act, typed) {
+        #[cfg(plugin = "MessageLogger")]
+        (Act::MessageLogs(page), _) => crate::logger::show(page),
+        #[cfg(plugin = "MessageLogger")]
+        (Act::ClearMessageLogs, _) => { crate::logger::clear(); crate::logger::show(0); }
         #[cfg(plugin = "BetterSessions")]
         (Act::DeviceName(key), typed) => crate::devices::rename(key, typed).await?,
         #[cfg(tab)]

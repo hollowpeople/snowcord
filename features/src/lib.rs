@@ -17,6 +17,8 @@ mod extra;
 mod devices;
 mod emoji;
 mod live;
+#[cfg(plugin = "MessageLogger")]
+mod logger;
 mod looks;
 mod marks;
 mod menus;
@@ -378,6 +380,8 @@ async fn changed(key: String) {
     }
     with(|state| state.settings.insert(key.clone(), now));
     match ONLY {
+        #[cfg(plugin = "MessageLogger")]
+        F::MessageLogger => logger::clear(),
         #[cfg(plugin = "MessageLinkEmbeds")]
         F::MessageLinkEmbeds => marks::clear_linked(),
         F::Securecord if key.ends_with("_password") => later(Job::Prepare),
@@ -520,6 +524,8 @@ async fn command(tag: u32, invocation: &Invocation, place: Place) -> Result<Opti
         _ => String::new(),
     };
     match tag {
+        #[cfg(plugin = "MessageLogger")]
+        30 => logger::show(0),
         #[cfg(plugin = "BetterSessions")]
         28 => devices::show().await?,
         #[cfg(plugin = "InRole")]
