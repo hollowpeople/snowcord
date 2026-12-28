@@ -533,19 +533,13 @@ fn sidebar_group(
       page_clicked::<6> as *const c_void,
       page_clicked::<7> as *const c_void,
       page_clicked::<8> as *const c_void,
-      page_clicked::<9> as *const c_void,
-      page_clicked::<10> as *const c_void,
-      page_clicked::<11> as *const c_void,
-      page_clicked::<12> as *const c_void,
-      page_clicked::<13> as *const c_void,
-      page_clicked::<14> as *const c_void,
    ];
    Some(Group {
       heading,
       after: group.after,
       kind: group.kind,
       separator: group.separator,
-      icons: group.icons,
+      icons: [0, 1, 2, 3, 4, 5, 6, 7, 14].map(|index| group.icons[index]),
       clicks: callbacks.map(|callback| RcFnVtbl::sized(callback, size, align)),
       // SAFETY: the push the locator decoded in this image.
       inline: group.list.map(|list| (unsafe { VecPusher::new(rows.push) }, list)),
@@ -1296,4 +1290,14 @@ unsafe fn render_section(
       }
    }
    false
+}
+
+#[cfg(test)]
+mod tests {
+   #[test]
+   fn sidebar_contains_client_pages_only() {
+      let titles = super::Tab::ALL.map(super::Tab::title);
+      assert_eq!(titles, ["Snowcord", "Plugins", "Themes", "Updater", "Changelog",
+         "Cloud", "Backup & Restore", "Client diagnostics", "Plugin Catalog"]);
+   }
 }

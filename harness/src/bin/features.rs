@@ -216,7 +216,7 @@ fn default_of(kind: &Val) -> Val {
         "select" => variant("text", Some(field(inner, "default").clone())),
         "text" | "multiline" | "secret" | "color" => variant("text", Some((**inner).clone())),
         "number" => variant("number", Some((**inner).clone())),
-        "notice" => variant("none", None),
+        "notice" | "button" => variant("none", None),
         other => panic!("unexpected setting kind {other}"),
     }
 }
@@ -1256,6 +1256,7 @@ impl Run {
 
     /// Opens the plugin's settings tab as Legalcord's runtime does.
     async fn tab(&mut self) -> Result<String> {
+        assert!(self.host().fields.contains(&"legalcord-tab".to_owned()));
         self.call("settings-handler", "on-press", &[text("legalcord-tab")], false).await?;
         Ok(self.page())
     }
@@ -1374,6 +1375,12 @@ async fn run_harness() -> Result<()> {
     let mut run = Run::new(engine, path.into(), host);
     if std::env::var("ONLY").as_deref() == Ok("platform-indicators") {
         platform_indicators(&mut run).await?;
+        println!("{} passed, {} failed", run.passed, run.failed);
+        if run.failed > 0 { std::process::exit(1); }
+        return Ok(());
+    }
+    if std::env::var("ONLY").as_deref() == Ok("tabs") {
+        Box::pin(tabs(&mut run)).await?;
         println!("{} passed, {} failed", run.passed, run.failed);
         if run.failed > 0 { std::process::exit(1); }
         return Ok(());

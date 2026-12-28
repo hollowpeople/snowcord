@@ -65,7 +65,7 @@ pub const REWRITES: &[(&str, &[F])] = &[
     ("MESSAGE_UPDATE", &[F::DiscordHardened, F::ClientSideBlock, F::WhitelistedEmojis, F::StickerBlocker, F::ContentWarning, F::ILoveSpam]),
 ];
 /// Which plugins have a settings tab of their own, where the runtime has one for them.
-pub const TABS: &[F] = &[F::SendTrail, F::ProfileSets, F::DiscordHardened, F::OSINTToolkit, F::MutualScanner, F::PresenceLab];
+pub const TABS: &[F] = &[F::SendTrail, F::ProfileSets, F::DiscordHardened, F::OSINTToolkit, F::PresenceLab];
 /// Which features change messages loaded from history.
 pub const HISTORY: &[F] = &[F::DiscordHardened, F::ClientSideBlock, F::WhitelistedEmojis, F::StickerBlocker, F::ContentWarning, F::ILoveSpam];
 pub const PRESENCE: &[F] = &[F::IgnoreActivities, F::RPCEditor, F::CustomRPC, F::IdleAutoRestart, F::SteamStatusSync, F::NoRPC];
@@ -264,7 +264,7 @@ pub const PRESSED: &[F] = &[
     F::BetterSearch, F::QuickReply, F::QuickThemeSwitcher, F::RecentDMSwitcher, F::ChannelTabs, F::ThemeLibrary, F::SilentEdit, F::ZipPreview, F::ReactionTimestamps, F::SecureBookmarks,
     F::ShowRolesInChat, F::AdvancedPermissions, F::CustomUserColors, F::Timezones, F::ShowConnections, F::MutualGroupDMs, F::GitHubRepos, F::ServerInfo, F::BoostCounts, F::InRole, F::ScheduledMessages, F::SendTrail, F::IRememberYou,
     F::VoiceChannelLog, F::WhoReacted, F::ShowHiddenChannels, F::BetterMutualServers, F::SortFriends, F::ImplicitRelationships, F::BetterBlockedUsers,
-    F::ProfileSets, F::DiscordHardened, F::OSINTToolkit, F::MutualScanner, F::PresenceLab, F::ExitSounds, F::ServerSearch, F::CommandPalette, F::MusicControls, F::FriendTags,
+    F::ProfileSets, F::DiscordHardened, F::OSINTToolkit, F::PresenceLab, F::ExitSounds, F::ServerSearch, F::CommandPalette, F::MusicControls, F::FriendTags,
     F::BadgeSelector, F::MoreStickers, F::SekaiStickers, F::BetterRoleContext, F::ClickableRoles, F::CleanChannelName,
 ];
 

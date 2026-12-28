@@ -554,18 +554,12 @@ pub enum Tab {
    Cloud,
    Backup,
    Diagnostics,
-   ProfileSets,
-   Hardened,
-   Osint,
-   Mutual,
-   Presence,
-   Trail,
    Catalog,
 }
 
 impl Tab {
    /// In the order of the sidebar, which `SIDEBAR_ICONS` follows.
-   pub(crate) const ALL: [Self; 15] = [
+   pub(crate) const ALL: [Self; 9] = [
       Self::General,
       Self::Plugins,
       Self::Themes,
@@ -574,12 +568,6 @@ impl Tab {
       Self::Cloud,
       Self::Backup,
       Self::Diagnostics,
-      Self::ProfileSets,
-      Self::Hardened,
-      Self::Osint,
-      Self::Mutual,
-      Self::Presence,
-      Self::Trail,
       Self::Catalog,
    ];
 
@@ -593,12 +581,6 @@ impl Tab {
          Self::Cloud => "Cloud",
          Self::Backup => "Backup & Restore",
          Self::Diagnostics => "Client diagnostics",
-         Self::ProfileSets => "Profile Sets",
-         Self::Hardened => "DiscordHardened",
-         Self::Osint => "Osint Fanboy club",
-         Self::Mutual => "Mutual Scanner",
-         Self::Presence => "Presence Lab",
-         Self::Trail => "Send Trail",
          Self::Catalog => "Plugin Catalog",
       }
    }
@@ -613,12 +595,6 @@ impl Tab {
          Self::Cloud => "legalcord-cloud",
          Self::Backup => "legalcord-backup",
          Self::Diagnostics => "legalcord-diagnostics",
-         Self::ProfileSets => "legalcord-profilesets",
-         Self::Hardened => "legalcord-hardened",
-         Self::Osint => "legalcord-osint",
-         Self::Mutual => "legalcord-mutual",
-         Self::Presence => "legalcord-presence",
-         Self::Trail => "legalcord-trail",
          Self::Catalog => "sunbird-catalog",
       }
    }
@@ -1580,7 +1556,7 @@ impl Builder {
    fn new(sym: &'static GpuiSymbols) -> Self {
       Self {
          sym,
-         theme: chrome::Theme::live(),
+         theme: chrome::Theme::settings(chrome::Theme::live()),
          size: gpui_px,
       }
    }

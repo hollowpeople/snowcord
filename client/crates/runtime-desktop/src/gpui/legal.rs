@@ -8,7 +8,6 @@ mod diagnostics;
 pub(super) mod facts;
 mod home;
 pub(super) mod icons;
-pub mod hosted;
 pub(super) mod provider;
 pub mod store;
 pub(super) mod usage;
@@ -21,7 +20,6 @@ use super::{
    BtnVariant,
    Builder,
    RawDiv,
-   Tab,
    chrome::Theme,
    fraction,
    gpui_px,
@@ -236,35 +234,4 @@ fn warning(b: &Builder, title: &str, text: &str) -> RawDiv {
       },
       _ => b.push_div(card, b.text_block(title, text)),
    }
-}
-
-/// The plugin behind a plugin-made tab, and what the tab is for.
-pub(super) const fn made_by(tab: Tab) -> Option<(&'static str, &'static str)> {
-   Some(match tab {
-      Tab::ProfileSets => (
-         "ProfileSets",
-         "Save how your profile looks and switch between looks.",
-      ),
-      Tab::Hardened => (
-         "DiscordHardened",
-         "Hide embeds you don't trust, warn about risky files, and see what was blocked.",
-      ),
-      Tab::Osint => (
-         "OSINTToolkit",
-         "Look up invites, server widgets, public profiles and domains.",
-      ),
-      Tab::Mutual => (
-         "MutualScanner",
-         "Find members of your servers who share a friend with you.",
-      ),
-      Tab::Presence => (
-         "PresenceLab",
-         "A sandbox on your computer for made-up sessions and notes. It sends nothing.",
-      ),
-      Tab::Trail => (
-         "SendTrail",
-         "What you sent since Discord started, to find again or delete.",
-      ),
-      _ => return None,
-   })
 }

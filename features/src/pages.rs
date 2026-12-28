@@ -82,7 +82,7 @@ pub fn open(title: &str, items: Vec<Item>) {
 
 /// Shows `items` in `plugin`'s settings tab.
 pub fn tab(plugin: &str, items: Vec<Item>) {
-    match build(TAB, &format!("tab:{plugin}"), items) {
+    match build(TAB, plugin, items) {
         Ok(page) => drop(with(|state| state.tab.replace(page))),
         Err(why) => state::warn(&format!("the tab: {why:?}")),
     }

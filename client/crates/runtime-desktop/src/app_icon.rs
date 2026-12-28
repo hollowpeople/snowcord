@@ -188,8 +188,9 @@ fn show(file: Option<&Path>) -> Result<(), String> {
 fn live(icon: AppIcon, home: &Path) -> Option<PathBuf> {
    #[cfg(windows)]
    if icon == AppIcon::Default {
-      let path = home.join("snowcord.ico");
-      std::fs::write(&path, include_bytes!("gpui/assets/snowcord.ico")).ok()?;
+      let bytes = include_bytes!("gpui/assets/snowcord.ico");
+      let path = home.join(format!("snowcord-{:08x}.ico", crc32fast::hash(bytes)));
+      std::fs::write(&path, bytes).ok()?;
       return Some(path);
    }
    (icon == AppIcon::Custom).then(|| chosen(home)).flatten()

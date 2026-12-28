@@ -102,7 +102,6 @@ pub enum Job {
     BadgeUser(u64),
     Dump(u64),
     Untype(u64),
-    Scan,
     Ready,
 }
 
@@ -131,7 +130,6 @@ pub struct State {
     pub view: HashMap<&'static str, String>,
     pub found: Vec<String>,
     pub found_links: Vec<(String, String)>,
-    pub scanning: bool,
     pub tabs: Vec<Box<dyn Any>>,
     pub tab_ids: Vec<u64>,
 

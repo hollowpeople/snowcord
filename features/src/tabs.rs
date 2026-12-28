@@ -58,8 +58,6 @@ pub async fn draw() {
     hardened(&mut items);
     #[cfg(plugin = "OSINTToolkit")]
     lookup(&mut items);
-    #[cfg(plugin = "MutualScanner")]
-    scanner(&mut items);
     #[cfg(plugin = "PresenceLab")]
     lab(&mut items);
     if !items.is_empty() {
@@ -85,10 +83,6 @@ pub async fn act(what: &'static str, arg: String, typed: Option<String>) -> Done
     #[cfg(plugin = "OSINTToolkit")]
     {
         done = lookup_act(what, &arg, typed).await;
-    }
-    #[cfg(plugin = "MutualScanner")]
-    {
-        done = scanner_act(what, &arg).await;
     }
     #[cfg(plugin = "PresenceLab")]
     {
@@ -557,120 +551,6 @@ async fn lookup_act(what: &'static str, arg: &str, typed: String) -> Done {
     let (lines, links) = found.unwrap_or_else(|why| (vec![why], vec![]));
     with(|state| (state.found, state.found_links) = (lines, links));
     Ok(())
-}
-
-// Mutual Scanner.
-
-fn scanner(items: &mut Vec<Item>) {
-    let limit = number(F::MutualScanner, "limit").clamp(1.0, 50.0) as u64;
-    let gap = number(F::MutualScanner, "seconds").clamp(2.0, 60.0);
-    items.push(line("⚠ This opens the profiles of people you may not know, one after another. Discord can see that as a bot and act against your account. Scan little and rarely."));
-    items.push(line(format!("Each scan looks at up to {limit} members Discord has already loaded, one every {gap} seconds, and skips the ones it looked at before.")));
-    let (scanning, progress) = with(|state| (state.scanning, state.found.first().cloned()));
-    items.extend(progress.map(Item::Line));
-    items.push(Item::Buttons(if scanning {
-        vec![("Stop", true, tab("stop"))]
-    } else {
-        vec![("Scan Chosen Servers", false, tab("scan")), ("Forget Results", true, tab("forget"))]
-    }));
-    let results = state::kept("mutuals").map(|kept| kept.entries()).unwrap_or_default();
-    let mut hits: Vec<(String, String, String)> = results.iter().filter_map(|(user, hit)| Some((word(hit, "name")?, word(hit, "with")?, user.clone()))).collect();
-    hits.sort();
-    items.push(heading(&format!("Found ({} of {} looked at)", hits.len(), results.len())));
-    for (name, friends, user) in hits.into_iter().take(100) {
-        items.push(Item::Row(format!("{name}, friends with {friends}"), vec![("Copy Mention", Act::Copy(format!("<@{user}>")))]));
-    }
-    items.push(heading("Servers"));
-    let mut servers: Vec<(String, u64)> = with(|state| state.guild_names.iter().map(|(id, name)| (name.clone(), *id)).collect());
-    servers.sort();
-    for (name, server) in servers {
-        items.push(Item::Switch(name, with(|state| state.ticked.contains(&server)), with_arg("server", server)));
-    }
-}
-
-async fn scanner_act(what: &'static str, arg: &str) -> Done {
-    match what {
-        "server" => {
-            if let Ok(server) = arg.parse() {
-                with(|state| if !state.ticked.remove(&server) { state.ticked.insert(server); });
-            }
-        }
-        "stop" => with(|state| state.scanning = false),
-        "forget" => {
-            state::keep("mutuals", "{}");
-            with(|state| state.found.clear());
-        }
-        "scan" => {
-            if with(|state| state.ticked.is_empty()) {
-                return Err("Switch on a server to scan first".to_owned());
-            }
-            if with(|state| std::mem::replace(&mut state.scanning, true)) {
-                return Ok(());
-            }
-            state::later(state::Job::Scan);
-        }
-        _ => {}
-    }
-    Ok(())
-}
-
-fn progress(text: String) {
-    with(|state| state.found = vec![text]);
-}
-
-/// Looks for people in the chosen servers who share a friend with you.
-pub async fn scan() {
-    let told = match scanned().await {
-        Ok(count) => format!("Done. Looked at {count} people."),
-        Err(why) => format!("Stopped: {why}"),
-    };
-    progress(told);
-    with(|state| state.scanning = false);
-    draw().await;
-}
-
-async fn scanned() -> Result<usize, String> {
-    let limit = number(F::MutualScanner, "limit").clamp(1.0, 50.0) as usize;
-    let gap = (number(F::MutualScanner, "seconds").clamp(2.0, 60.0) * 1000.0) as u32;
-    let friends: Vec<u64> = net::read("/users/@me/relationships").await?.items().iter().filter(|tie| id(tie, "type") == Some(1)).filter_map(|tie| id(tie, "id")).collect();
-    let mut known = state::kept("mutuals").map(|kept| kept.entries()).unwrap_or_default().into_iter().map(|(user, hit)| (user, hit.to_text())).collect::<Vec<_>>();
-    let mut people = Vec::new();
-    for server in with(|state| state.ticked.clone()) {
-        for key in net::column(&format!("SELECT k FROM members WHERE k LIKE '{server:020}:%' LIMIT 1000"), &[]).await? {
-            let Some(user) = key.rsplit(':').next().and_then(|user| user.parse::<u64>().ok()) else { continue };
-            if user != me() && !friends.contains(&user) && !people.contains(&user) && !known.iter().any(|(known, _)| *known == user.to_string()) {
-                people.push(user);
-            }
-        }
-    }
-    people.truncate(limit);
-    let total = people.len();
-    for (at, user) in people.into_iter().enumerate() {
-        if !with(|state| state.scanning) {
-            return Ok(at);
-        }
-        if at > 0 {
-            host::sleep(gap).await;
-        }
-        let hit = match net::read(&format!("/users/{user}/profile?with_mutual_guilds=false&with_mutual_friends=true")).await {
-            Ok(profile) => {
-                let shared: Vec<String> = list(&profile, "mutual_friends").iter().filter_map(shown).collect();
-                let name = profile.get("user").and_then(|user| shown(&user)).unwrap_or_else(|| user.to_string());
-                if shared.is_empty() { "{}".to_owned() } else { format!("{{\"name\":{},\"with\":{}}}", state::quoted(&name), state::quoted(&shared.join(", "))) }
-            }
-            // Asked to slow down, so it ends here rather than trying on.
-            Err(why) if why.contains("slow down") => return Err(why),
-            Err(_) => "{}".to_owned(),
-        };
-        known.push((user.to_string(), hit));
-        let all: Vec<String> = known.iter().map(|(user, hit)| format!("\"{user}\":{hit}")).collect();
-        state::keep("mutuals", &format!("{{{}}}", all.join(",")));
-        progress(format!("Looked at {} of {total}", at + 1));
-        if at % 5 == 4 {
-            draw().await;
-        }
-    }
-    Ok(total)
 }
 
 // Presence Lab.

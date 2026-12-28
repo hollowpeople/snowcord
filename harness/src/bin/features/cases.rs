@@ -1091,7 +1091,7 @@ async fn more(run: &mut Run) -> Result<()> {
 
 /// The settings tabs, which only Snowcord's runtime asks for.
 async fn tabs(run: &mut Run) -> Result<()> {
-    let title = |run: &mut Run, name: &str| run.host().pages.last() == Some(&format!("tab:{name}"));
+    let title = |run: &mut Run, name: &str| run.host().pages.last() == Some(&name.to_owned());
 
     run.only(&["SendTrail"]).await?;
     run.emit("MESSAGE_CREATE", message(born(NOW - 5000), ME, "regret", json!({}))).await?;

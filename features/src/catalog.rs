@@ -232,14 +232,13 @@ features! {
         FontLoader "Uses fonts installed on your computer" [text("main", "Text", ""), text("mono", "Code", "")]
     }
     "Settings tabs" {
-        DiscordHardened "Hides embeds you don't trust, warns about risky files and logs what it stopped, in a settings tab of its own" [
+        DiscordHardened "Hides embeds you don't trust, warns about risky files and logs what it stopped, through its plugin settings panel" [
             switch("files", "Warn about files that can run a program", true), switch("embeds", "Hide embeds of sites that aren't listed below", false),
             switch("gifs", "Hide GIF embeds", false), switch("videos", "Hide video embeds", false),
             lines("domains", "Allowed sites, one per line", "discord.com\ndiscord.gg\nyoutube.com\nyoutu.be\ngithub.com\ntenor.com\ngiphy.com\nspotify.com\ntwitch.tv\nreddit.com\nx.com\nwikipedia.org")]
-        OSINTToolkit "Looks up invites, server widgets, accounts, domains and Discord's status, in a settings tab of its own" []
-        MutualScanner "Finds members of your servers who share a friend with you, in a settings tab of its own. Scanning can put your account at risk" [
-            number("limit", "People looked at per scan, 50 at most", 20.0), number("seconds", "Seconds between people, 2 at least", 3.0)]
-        PresenceLab "A sandbox for made-up sessions and notes that stay on your computer, in a settings tab of its own" [
+        OSINTToolkit "Looks up invites, server widgets, accounts, domains and Discord's status, through its plugin settings panel" []
+        MutualScanner "Removed from Snowcord" []
+        PresenceLab "A sandbox for made-up sessions and notes that stay on your computer, through its plugin settings panel" [
             number("entry", "Seconds before a session starts", 5.0), number("jitter", "Give or take seconds", 3.0), number("dwell", "Minutes a session lasts", 10.0)]
     }
     "Sounds and windows" {

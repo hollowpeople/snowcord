@@ -92,14 +92,14 @@ SPECIAL = {
     "UniversalMention": "Type @ and a user's ID in a message.",
     "AtSomeone": "Type @someone in a message.",
     "Securecord": "Set the same password as your friend in the options. Messages with it show readable to both of you.",
-    "ProfileSets": "Save and wear sets in its settings tab.",
-    "SendTrail": "What you sent is listed in its settings tab.",
+    "ProfileSets": "Use the cog on ProfileSets in Plugins, then Open plugin panel to save and wear profile sets.",
+    "SendTrail": "Use the cog on SendTrail in Plugins, then Open plugin panel to see sent messages.",
 }
 for name, text in SPECIAL.items():
     use[name].insert(0, text)
 
 for name in names("TABS"):
-    use[name].append("Its own tab is in Discord's settings, in the Snowcord group, while it is on.")
+    use[name].append("Open its cog in Plugins, then choose Open plugin panel.")
 
 SHOWN = {
     "message-header": "in the message header",

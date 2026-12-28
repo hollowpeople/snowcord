@@ -1373,9 +1373,6 @@ impl Platform for Desktop {
    }
 
    fn open_page(&self, id: u64, page: &PageSpec) -> Result<(), UiRefusal> {
-      if gpui::legal::hosted::open(id, &page.title, &page_modal(id, page, false)) {
-         return Ok(());
-      }
       if !modal::hooked() {
          return Err(UiRefusal::NotFoundInThisBuild);
       }
@@ -1401,8 +1398,7 @@ impl Platform for Desktop {
       if floating_panels::holds(id) && floating_panels::update(id, page_modal(id, page, false)) {
          // A panel's header is its own tree, replaced beside the body.
          floating_panels::set_header(id, page_header(id, page));
-      } else if gpui::legal::hosted::holds(id) {
-         gpui::legal::hosted::update(id, page_modal(id, page, false));
+
       } else {
          let shown = PAGES
             .lock()
@@ -1420,7 +1416,7 @@ impl Platform for Desktop {
    }
 
    fn close_page(&self, id: u64) {
-      if floating_panels::close(id) || gpui::legal::hosted::close(id) {
+      if floating_panels::close(id) {
          return;
       }
       let shown = PAGES

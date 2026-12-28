@@ -625,8 +625,7 @@ pub unsafe fn build(window: *mut c_void, app: *mut c_void) -> Option<RawDiv> {
    // table the draw registers into again, so each frame drops the tables of
    // panels the list no longer holds.
    // A settings tab's page registers there the same way.
-   let mut open: Vec<u64> = drawn.iter().map(|panel| panel.id).collect();
-   open.extend(gpui::legal::hosted::ids());
+   let open: Vec<u64> = drawn.iter().map(|panel| panel.id).collect();
    crate::modal::retain_panel_actions(&open);
    // Plugins and the server row can need this stack's bounds without a panel.
    let measures = cfg!(all(target_os = "linux", x86_desktop))

@@ -60,7 +60,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | DetectBlock | Tells you when someone in your call seems to have blocked you, or checks from a person's menu. It asks Discord for each person's profile |
 | DirectFileDownload | Save one Discord CDN attachment from its message menu. Native download buttons stay unchanged |
 | DiscordCleaner | /clean-logs deletes Discord's log files older than a day. Needs Snowcord |
-| DiscordHardened | Hides embeds you don't trust, warns about risky files and logs what it stopped, in a settings tab of its own |
+| DiscordHardened | Hides embeds you don't trust, warns about risky files and logs what it stopped, through its plugin settings panel |
 | DontRoundMyTimestamps | Shows relative timestamps rounded down below messages. Does not change Discord's own text |
 | DownloadAllAttachments | Saves media attachments to a folder, with unique filenames. Folder output replaces upstream ZIP output |
 | DuplicateCategory | Copies a category with its channels and permissions |
@@ -127,11 +127,11 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | OpenInApp | Opens Spotify, Steam, Tidal and Epic links in their apps, from a message's menu. Needs Snowcord |
 | OpenInMpv | Plays a message's video in mpv, from its menu. Needs mpv and Snowcord |
 | OpSec | Corrects spelling and punctuation as you send |
-| OSINTToolkit | Looks up invites, server widgets, accounts, domains and Discord's status, in a settings tab of its own |
+| OSINTToolkit | Looks up invites, server widgets, accounts, domains and Discord's status, through its plugin settings panel |
 | PauseInvitesForever | Pauses a server's invites until you resume them |
 | PinIcon | Marks pinned messages |
 | PolishWording | Fixes the grammar of what you send |
-| PresenceLab | A sandbox for made-up sessions and notes that stay on your computer, in a settings tab of its own |
+| PresenceLab | A sandbox for made-up sessions and notes that stay on your computer, through its plugin settings panel |
 | PrivateSearchBrowser | /private-search opens a private search engine in your browser's private window. Needs Snowcord |
 | ProfileSets | /profile-save keeps your name, bio, pronouns and colors, and /profile-use brings them back |
 | QuickReply | Ctrl+Up replies to an earlier message, Ctrl+Down to a later one, and Ctrl+Shift+Up edits your last |

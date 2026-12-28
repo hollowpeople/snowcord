@@ -85,12 +85,7 @@ pub(super) fn render(
       Tab::Cloud => legal::render_cloud(b, column),
       Tab::Backup => legal::render_backup(b, column),
       Tab::Diagnostics => legal::render_diagnostics(b, column, all),
-      Tab::ProfileSets
-      | Tab::Hardened
-      | Tab::Osint
-      | Tab::Mutual
-      | Tab::Presence
-      | Tab::Trail => legal::hosted::render_tab(b, column, ui.tab, window, app),
+
       Tab::Updater => general::render_updater(b, column),
    };
 
@@ -125,12 +120,6 @@ fn header(b: &Builder, tab: Tab, all: &[PluginInfo]) -> RawDiv {
       Tab::Cloud => "Keep your settings in sync through a folder you choose.",
       Tab::Backup => "Save your setup or bring an existing one with you.",
       Tab::Diagnostics => "See what your client and plugins use on this computer.",
-      Tab::ProfileSets => "Keep your profile styles together.",
-      Tab::Hardened => "Choose what your client should trust.",
-      Tab::Osint => "Public information tools and service lookups.",
-      Tab::Mutual => "This plugin has been retired from current Snowcord builds.",
-      Tab::Presence => "Try presence ideas in a local sandbox.",
-      Tab::Trail => "Review your activity from this session.",
       Tab::Catalog => "Browse the Sunbird plugin catalog.",
    };
    match (

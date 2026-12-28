@@ -89,8 +89,14 @@ const fn any(features: &[F]) -> bool {
 
 /// The settings page.
 fn page() {
-    let fields: Vec<Field> = LIST[ONLY as usize].options.iter()
+    let mut fields: Vec<Field> = LIST[ONLY as usize].options.iter()
         .map(|option| Field { key: state::full(ONLY, option.key), title: option.title.to_owned(), description: None, kind: kind(option) }).collect();
+    #[cfg(tab)]
+    fields.insert(0, Field {
+        key: tabs::ASK.to_owned(), title: "Open plugin panel".to_owned(),
+        description: Some("Open this plugin's controls and tools.".to_owned()),
+        kind: FieldKind::Basic(Basic::Button(None)),
+    });
     if !fields.is_empty() {
         settings::define_page(&fields);
     }
@@ -352,7 +358,7 @@ async fn wake() {
     if with(|state| state.ties.is_empty()) {
         live::learn_ties().await;
     }
-    #[cfg(any(plugin = "RelationshipNotifier", plugin = "MutualScanner"))]
+    #[cfg(plugin = "RelationshipNotifier")]
     {
         state::learn_guilds().await;
     }
@@ -455,8 +461,6 @@ async fn run(job: Job) {
             host::sleep(10_100).await;
             state::redraw(F::TypingFriends, Some(user));
         }
-        #[cfg(plugin = "MutualScanner")]
-        Job::Scan => tabs::scan().await,
         Job::Ready => {
             #[cfg(plugin = "VoiceRejoin")]
             calls::rejoin();

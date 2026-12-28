@@ -1,4 +1,4 @@
-//! Snowcord installer: restrained charcoal panels, clear actions and a small ice-blue mark.
+//! Snowcord installer: navy panels, clear actions and a small lavender mark.
 
 use std::{f32::consts::TAU, path::PathBuf, sync::mpsc, thread, time::{Duration, Instant}};
 
@@ -12,18 +12,18 @@ use crate::places::{Count, PLUGINS_ID, Places, RUNTIME_ID, SUNBIRD};
 pub const TITLE: &str = if cfg!(feature = "launcher") { "Snowcord Launcher" } else { "Snowcord Installer" };
 const SUPPORT: &str = "Discord starts without the Snowcord tabs: start it from here, not from its own shortcut.\nIt takes long to open: the first start after an update can take two minutes. Don't open it again meanwhile.\nIt keeps crashing: after two bad starts it opens with every plugin off. Turn off the last ones you turned on.\nSomething is missing: press Reinstall / Repair, then restart Discord.\n\nEmail: snowcord.inquiry@gmail.com";
 const CREDITS: &str = "Snowcord is an independent fork maintained by hollowpeople. ChatGPT and Claude assisted with development.\nBased on Legalcord Phoenix by conciers and the Sunbird, Illegalcord, Equicord and Vencord projects.\nLicenses and original notices are retained. Releases: github.com/hollowpeople/snowcord.";
-const ACCENT: Color32 = Color32::from_rgb(0x8B, 0xC8, 0xFF);
+const ACCENT: Color32 = Color32::from_rgb(0xB5, 0xA3, 0xED);
 
-const LIGHT: Color32 = Color32::from_rgb(0x2B, 0x2D, 0x31);
-const DARK: Color32 = Color32::from_rgb(0x23, 0x24, 0x28);
-const FILL: Color32 = Color32::from_rgb(0x1E, 0x1F, 0x22);
-const HOVER: Color32 = Color32::from_rgb(0x35, 0x37, 0x3C);
+const LIGHT: Color32 = Color32::from_rgb(0x19, 0x1E, 0x38);
+const DARK: Color32 = Color32::from_rgb(0x14, 0x17, 0x2B);
+const FILL: Color32 = Color32::from_rgb(0x0D, 0x0F, 0x1E);
+const HOVER: Color32 = Color32::from_rgb(0x20, 0x25, 0x4A);
 const WHITE: Color32 = Color32::from_rgb(0xF2, 0xF3, 0xF5);
 const TEXT: Color32 = Color32::from_rgb(0xE5, 0xE7, 0xEB);
 const SOFT: Color32 = Color32::from_rgb(0xB5, 0xBA, 0xC1);
 const FAINT: Color32 = Color32::from_rgb(0x94, 0x9B, 0xA4);
-const LINE: Color32 = Color32::from_rgb(0x41, 0x43, 0x4A);
-const EDGE: Color32 = Color32::from_rgb(0x3A, 0x3C, 0x43);
+const LINE: Color32 = Color32::from_rgb(0x38, 0x3C, 0x5E);
+const EDGE: Color32 = Color32::from_rgb(0x30, 0x35, 0x55);
 const RED: Color32 = Color32::from_rgb(0xF2, 0x75, 0x7A);
 const YELLOW: Color32 = Color32::from_rgb(0xE4, 0xBB, 0x73);
 const GREEN: Color32 = Color32::from_rgb(0x7F, 0xD1, 0xA5);
@@ -104,7 +104,7 @@ fn button(ui: &Ui, rect: Rect, label: &str, main: bool, on: bool, size: f32) -> 
     let over = on && answer.hovered();
     let (fill, ink) = match (main, over) {
         (true, false) => (ACCENT, FILL),
-        (true, true) => (Color32::from_rgb(0xAB, 0xD8, 0xFF), FILL),
+        (true, true) => (Color32::from_rgb(0xCF, 0xC1, 0xF5), FILL),
         (false, false) => (LIGHT, TEXT),
         (false, true) => (HOVER, TEXT),
     };
@@ -590,7 +590,7 @@ fn cursor_glow(ui: &Ui, all: Rect) {
     if let Some(at) = ui.ctx().pointer_hover_pos().filter(|at| content.contains(*at)) {
         let painter = ui.painter().with_clip_rect(content);
         for ring in (1..=24).rev() {
-            painter.circle_filled(at, ring as f32 * 1.65, Color32::from_rgba_unmultiplied(90, 185, 255, 3));
+            painter.circle_filled(at, ring as f32 * 1.65, Color32::from_rgba_unmultiplied(167, 146, 231, 3));
         }
     }
 }
@@ -604,7 +604,7 @@ fn winter(ui: &Ui, all: Rect) {
         let x = (seed * 137.3 + (time * 0.45 + seed).sin() * 12.0).rem_euclid(all.width());
         let at = all.min + vec2(x, y);
         let radius = 1.3 + seed % 3.0 * 0.45;
-        let ink = Color32::from_rgba_unmultiplied(210, 233, 255, 65);
+        let ink = Color32::from_rgba_unmultiplied(223, 215, 252, 65);
         paint.circle_filled(at, radius, ink);
         if i % 4 == 0 {
             for angle in [0.0, TAU / 3.0, TAU * 2.0 / 3.0] {

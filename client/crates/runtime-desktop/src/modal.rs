@@ -1036,7 +1036,7 @@ pub const fn page_outside_modal(id: u64) -> u64 {
 /// Whether a floating panel or a settings tab draws a page's buttons, which
 /// answer with no modal open.
 fn draws_buttons_elsewhere() -> bool {
-   crate::floating_panels::any() || gpui::legal::hosted::any()
+   crate::floating_panels::any()
 }
 
 /// Whether what draws right now is outside a modal. A wasm panel's body keeps

@@ -1,4 +1,6 @@
-# Snowcord
+<h1 align="center"><img src="injector/assets/snowcord-mark.png" alt="" width="42" height="42" align="absmiddle"> Snowcord</h1>
+
+> This repository is an independent project, unaffiliated with [Paperclover's Snowcord](https://paperclover.net/snowcord/announcement).
 
 > **Disclaimer:** Snowcord is an unofficial, independent modification built from the open-source Sunbird runtime and credited plugin projects. It is not a leaked Discord Phoenix client build and does not distribute Discord’s client executable or proprietary source code. Obtain Discord Phoenix separately. Snowcord is not affiliated with, endorsed by, or supported by Discord or the upstream projects. Client modifications may violate Discord’s terms; use is at your own risk. This preview software has compatibility limits and no security or stability guarantee.
 
@@ -69,17 +71,10 @@ releases are skipped. See [launcher usage and publishing](docs/LAUNCHER.md).
 | Cloud               | Keeps your settings in step through a folder you pick, like one in OneDrive     |
 | Backup & Restore    | Exports to one file, and imports it or one from Illegalcord, Equicord or Vencord |
 | Client diagnostics  | Memory, processor time and what each plugin costs                               |
-| Profile Sets        | Keeps your name, bio, pronouns and colors under names, without pictures         |
-| DiscordHardened     | Hides embeds you don't trust and warns about risky files                        |
-| Osint Fanboy club   | Looks up invites, widgets, accounts, domains and Discord's status               |
-| Mutual Scanner      | Finds members of a server who share a friend with you, 50 at most at a time     |
-| Presence Lab        | Made-up sessions and notes that never leave the computer                        |
-| Send Trail          | What you sent since Discord started, to search or delete                        |
 | Plugin Catalog      | Sunbird's own catalog                                                           |
 
-The tabs from Profile Sets to Send Trail belong to a plugin each, and offer to turn it on.
-Illegalcord's Osint tab also searches leaked data and people's addresses. That part is left out.
-Scanning for mutual friends asks Discord for many profiles, which can get an account flagged.
+ProfileSets, DiscordHardened, OSINTToolkit, PresenceLab and SendTrail are in **Plugins**.
+Enable the plugin, open its cog and choose **Open plugin panel** for its tools.
 
 The same program takes `install`, `repair`, `uninstall`, `start` and `status` as commands, and
 `--discord <folder>` for a Discord Phoenix that isn't in its usual place.
