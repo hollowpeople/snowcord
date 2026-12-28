@@ -89,7 +89,7 @@ pub fn description() -> String {
    let on = match config::load().icon {
       AppIcon::Custom => "Your image is on.",
       AppIcon::Discord if cfg!(target_os = "macos") => "Discord's icon is on.",
-      _ if cfg!(windows) => "Discord's icon is on.",
+      AppIcon::Discord if cfg!(windows) => "Discord's icon is on.",
       _ => "Snowcord's icon is on.",
    };
    let place = if cfg!(target_os = "macos") {
@@ -186,6 +186,12 @@ fn show(file: Option<&Path>) -> Result<(), String> {
 /// The file to show for `icon`, or `None` for what the install has.
 #[cfg(not(target_os = "macos"))]
 fn live(icon: AppIcon, home: &Path) -> Option<PathBuf> {
+   #[cfg(windows)]
+   if icon == AppIcon::Default {
+      let path = home.join("snowcord.ico");
+      std::fs::write(&path, include_bytes!("gpui/assets/snowcord.ico")).ok()?;
+      return Some(path);
+   }
    (icon == AppIcon::Custom).then(|| chosen(home)).flatten()
 }
 
@@ -230,7 +236,7 @@ fn live(icon: AppIcon, home: &Path) -> Option<PathBuf> {
 /// on the shortcuts and entries written since it was chosen.
 pub fn start() {
    let icon = config::load().icon;
-   if icon != AppIcon::Custom && !cfg!(target_os = "macos") {
+   if icon != AppIcon::Custom && !(cfg!(windows) && icon == AppIcon::Default) && !cfg!(target_os = "macos") {
       return;
    }
    std::thread::spawn(move || {

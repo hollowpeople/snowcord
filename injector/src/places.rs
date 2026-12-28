@@ -193,6 +193,8 @@ impl Places {
             (0, updated) => format!("Updated {}", many(updated)),
             (new, updated) => format!("Installed {} and updated {updated}", many(new)),
         };
+        fs::create_dir_all(&self.home).and_then(|()| fs::write(self.home.join("snowcord.ico"), include_bytes!("../assets/snowcord.ico")))
+            .map_err(|err| format!("Couldn't write Snowcord's icon: {err}"))?;
         if self.shortcuts && self.make_shortcuts("Snowcord").is_err() {
             said.push_str(". The shortcuts or the start with Windows couldn't be set, so start Discord from here");
         }
@@ -281,6 +283,7 @@ impl Places {
         fs::remove_file(self.runtime()).map_err(|err| if self.running() { "Close Discord first, it runs with Snowcord".to_owned() } else { format!("Couldn't remove Snowcord's phoenix.dll: {err}") })?;
         self.sweep();
         let _ = fs::remove_file(self.home.join("source.tar.gz"));
+        let _ = fs::remove_file(self.home.join("snowcord.ico"));
         // Only goes when nothing else is in it.
         let _ = fs::remove_dir(&self.home);
         Ok(true)
@@ -319,7 +322,7 @@ foreach ($place in 'Programs', 'DesktopDirectory') {
             .env("LC_NAME", name)
             .env("LC_TARGET", &self.launcher)
             .env("LC_ARGS", args.trim())
-            .env("LC_ICON", format!("{},0", self.exe().display()))
+            .env("LC_ICON", format!("{},0", if name == "Snowcord" { self.home.join("snowcord.ico") } else { self.exe() }.display()))
             .creation_flags(NO_WINDOW)
             .stdin(std::process::Stdio::null())
             .output()?;

@@ -328,7 +328,8 @@ impl Window {
         ui.painter().rect_filled(Rect::from_min_max(all.min, pos2(all.right(), top + BAR)), CornerRadius::ZERO, FILL);
         write(ui, all.left() + 16.0, top + BAR / 2.0, TITLE, regular(12.0), FAINT);
         let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-        ui.painter().image(self.logo.id(), Rect::from_min_size(pos2(left, top + 64.0), Vec2::splat(56.0)), whole, Color32::WHITE);
+        let logo = Rect::from_min_size(pos2(left, top + 64.0), Vec2::splat(56.0));
+        ui.painter().image(self.logo.id(), logo, whole, Color32::WHITE);
         write(ui, left + 74.0, top + 82.0, "Snowcord", bold(30.0), WHITE);
         write(ui, left + 74.0, top + 116.0, "Plugins and personalisation for Discord Phoenix.", regular(14.0), SOFT);
         let pill = Rect::from_min_size(pos2(right - 123.0, top + 66.0), vec2(123.0, 28.0));
@@ -631,7 +632,7 @@ fn fonts() -> FontDefinitions {
 pub fn open() -> Result<(), String> {
     let preview = cfg!(feature = "installer-preview");
     let usual = if preview { Places::preview() } else { Places::new(None)? };
-    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/snowcord-mark-santa.png")).map_err(|why| format!("Could not load the Snowcord mark: {why}"))?;
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/snowcord-mark.png")).map_err(|why| format!("Could not load the Snowcord mark: {why}"))?;
     let picture = egui::ColorImage::from_rgba_unmultiplied([icon.width as usize, icon.height as usize], &icon.rgba);
     let viewport = ViewportBuilder::default().with_inner_size([940.0, if cfg!(feature = "launcher") { 800.0 } else { 680.0 }]).with_min_inner_size([840.0, 640.0]).with_decorations(false).with_icon(icon);
     let options = eframe::NativeOptions { viewport, centered: true, persist_window: false, ..Default::default() };

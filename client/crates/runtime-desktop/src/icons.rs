@@ -42,7 +42,7 @@ type SvgPathFn = unsafe extern "C" fn(*mut u8, *mut u8, *const u8, usize) -> *mu
 static ORIG_SVG_PATH: OnceLock<SvgPathFn> = OnceLock::new();
 
 const PREFIX: &str = "sunbird/icons/";
-pub(crate) const SNOWCORD_MARK: &str = "sunbird/icons/snowcord-mark-santa.png";
+pub(crate) const SNOWCORD_MARK: &str = "sunbird/icons/snowcord-mark.png";
 /// Longest accepted icon value.
 pub const MAX_SVG: usize = 64 * 1024;
 const MAX_ICONS: usize = 1024;
@@ -339,7 +339,7 @@ fn copy_icon(path: &str) -> Option<Loaded> {
       return copy_bytes(bytes);
    }
    if path == SNOWCORD_MARK {
-      return copy_bytes(include_bytes!("gpui/assets/snowcord-mark-santa.png"));
+      return copy_bytes(include_bytes!("gpui/assets/snowcord-mark.png"));
    }
    let svg = ICONS
       .read()

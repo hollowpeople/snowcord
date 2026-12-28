@@ -1,6 +1,6 @@
 # Snowcord settings design concept
 
-Open settings-preview.html locally in a browser. Keep settings-preview.js and snowcord-mark-santa.png beside it.
+Open settings-preview.html locally in a browser. Keep settings-preview.js and snowcord-mark.png beside it.
 
 This preview preserves all 15 native sidebar tabs and includes 261 bundled plugin cards with source-declared setting controls. It uses example values, not account data. Some native controls are represented as layout-only dialogs; it is not the native Discord implementation. No requests, profile changes, scans, file operations or client updates run from this preview.
 

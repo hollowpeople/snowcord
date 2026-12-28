@@ -29,17 +29,6 @@ unofficial project, not made or supported by Discord, Sunbird, Illegalcord, Equi
 Existing 0.4.0 launchers need one manual upgrade to 0.5.0 to gain self-updates.
 [Full installation guide](docs/INSTALL.md). Every release package includes this guide as README.md.
 
-## Work on it
-
-| Read | For |
-| --- | --- |
-| [docs/PORTING.md](docs/PORTING.md) | How to add or port a plugin, with an example |
-| [docs/BUILDING.md](docs/BUILDING.md) | How to set up, build, test and publish |
-| [AGENTS.md](AGENTS.md) | The guide for an AI. Claude Code reads it by itself |
-| [PLUGINS.md](PLUGINS.md) | What is done, what isn't and why |
-
-With an AI, open this folder and say: *"Read AGENTS.md, then port the next plugins from PLUGINS.md."*
-
 ## Use
 
 The **Snowcord hook compatibility preview** supports Windows Phoenix **2.0.101989**: the offline check finds all 188 registered locators, including the previous 29 misses and native autocomplete. The Sunbird 0.8.8 client and updated settings card are retained. Live UI validation and plugin-specific parity gaps remain pending. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
@@ -63,9 +52,11 @@ Sunbird's own plugins, off as well.
 
 ## Message Logger
 
-Enable MessageLogger in Plugins and use `/message-logs` for session-only text edit/delete history.
-Inline restoration and attachments are not supported: this port uses a separate log page,
-without native chat restoration or an attachment cache. See [behavior and limitations](docs/MESSAGE_LOGGER.md).
+Enable **MessageLogger** in Plugins. Observed deleted messages stay in the open chat with
+red text, a red background and a **Deleted** label. Earlier edits appear above the message.
+Deleted image posts keep their original attachments, so previews can remain visible while
+Discord has them cached or their attachment URLs still work. Retention and edit markers
+last for the session. See [behavior and limitations](docs/MESSAGE_LOGGER.md).
 
 ## Updating launcher
 
