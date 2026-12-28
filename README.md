@@ -50,14 +50,6 @@ Every plugin starts switched off. In Discord, open Settings and turn on what you
 under Snowcord Settings. A plugin that is off isn't loaded at all. The installer also carries 58 of
 Sunbird's own plugins, off as well.
 
-## Message Logger
-
-Enable **MessageLogger** in Plugins. Observed deleted messages stay in the open chat with
-red text, a red background and a **Deleted** label. Earlier edits appear above the message.
-Deleted image posts keep their original attachments, so previews can remain visible while
-Discord has them cached or their attachment URLs still work. Retention and edit markers
-last for the session. See [behavior and limitations](docs/MESSAGE_LOGGER.md).
-
 ## Updating launcher
 
 The locally built **Snowcord Launcher.exe** checks for stable releases and offers an in-window
