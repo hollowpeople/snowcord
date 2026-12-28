@@ -84,7 +84,7 @@ SpotifyCrack spotify-tweaks
         SUNBIRD[name] = f"Turn on `{plugin}`" + (", from the Plugin Catalog tab" if plugin in CATALOG else "")
 
 for name, plugin in [("PlatformIndicators", "platform-indicators")]:
-    SUNBIRD[name] = f"Check the Plugin Catalog for `{plugin}`. No source in this checkout"
+    SUNBIRD[name] = f"Turn on `{plugin}` for device icons beside names. Some indicators require a new presence update"
 
 COMMANDS = {
     "CustomCommands": "`/tags`",

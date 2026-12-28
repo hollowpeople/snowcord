@@ -2458,3 +2458,41 @@ async fn message_logger_cases(run: &mut Run) -> Result<()> {
     let page=run.page();run.check("MessageLogger: changing privacy settings clears previous logs",page.contains("0 logged changes") && !page.contains("latest version"),&page);
     Ok(())
 }
+
+/// ONLY=platform-indicators PLUGINS=dist/sunbird bash scripts/test-plugins.sh
+async fn platform_indicators(run: &mut Run) -> Result<()> {
+    run.only(&["platform-indicators"]).await?;
+    let marks = run.host().decorators.values().cloned().collect::<Vec<_>>();
+    assert_eq!(marks.len(), 2);
+    for place in ["author-name", "member-name"] {
+        assert!(marks.iter().any(|(_, at)| at == place), "missing {place}: {marks:?}");
+    }
+    let both = ["desktop-online.svg", "mobile-idle.svg"];
+    for (event, data, expected) in [
+        ("PRESENCE_UPDATE", json!({"user":{"id":"42"},"status":"online","client_status":{"mobile":"idle","desktop":"online"}}), &both[..]),
+        ("PRESENCE_UPDATE", json!({"user":{"id":"42"},"status":"idle"}), &both[..]),
+        ("PRESENCE_UPDATE", json!({"user":{"id":"42"},"status":"online","client_status":{}}), &[][..]),
+        ("PRESENCE_UPDATE", json!({"user":{"id":"42"},"status":"dnd","client_status":{"web":"dnd"}}), &["web-dnd.svg"][..]),
+        ("PRESENCE_UPDATE", json!({"user":{"id":"42"},"status":"offline"}), &[][..]),
+    ] {
+        run.emit(event, data).await?;
+        for (tag, place) in &marks {
+            let Val::Option(rendered) = run.call("ui-handler", "render", &[Val::U32(*tag), Val::U64(42)], true).await? else { bail!("render") };
+            let mut actual = Vec::new();
+            if let Some(rendered) = rendered {
+                let Val::List(pieces) = field(&rendered, "pieces") else { bail!("pieces") };
+                for piece in pieces {
+                    let Val::List(icons) = field(piece, "icons") else { bail!("icons") };
+                    for icon in icons {
+                        let Val::Option(Some(uri)) = field(icon, "uri") else { bail!("device URI") };
+                        let Val::Variant(kind, Some(svg)) = field(icon, "art") else { bail!("device artwork") };
+                        assert!(kind == "svg" && string(svg).contains("<path"));
+                        actual.push(string(uri).rsplit('/').next().unwrap().to_owned());
+                    }
+                }
+            }
+            run.check(place, actual == expected, (&actual, expected));
+        }
+    }
+    Ok(())
+}

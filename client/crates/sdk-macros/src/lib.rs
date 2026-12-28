@@ -1137,6 +1137,7 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
 
       // Smallest allocator measured that stays flat on a fragmented heap
       // (lol_alloc's free list ran 2.4x slower per hook after churn).
+      #[cfg(target_arch = "wasm32")]
       #[global_allocator]
       static SUNBIRD_ALLOCATOR: ::sunbird_sdk::talc::wasm::WasmDynamicTalc =
          ::sunbird_sdk::talc::wasm::new_wasm_dynamic_allocator();

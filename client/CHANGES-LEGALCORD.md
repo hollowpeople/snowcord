@@ -1,6 +1,8 @@
 # Snowcord
 
-## Local Phoenix Dev fix
+## Snowcord v0.1.5
+
+- Added PlatformIndicators for status-colored device icons beside names when Discord reports a device. Enable it in Plugins.
 
 - Enabled native Phoenix Dev content after its separate sidebar and content visibility checks diverged on Windows 2.0.101989. The page retains Discord's own renderer and controls.
 

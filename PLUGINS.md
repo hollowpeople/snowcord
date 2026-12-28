@@ -280,7 +280,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | PermissionsViewer | Turn on `permissions-viewer`, from the Plugin Catalog tab |
 | PinDMs | Turn on `pin-dms` |
 | PlainFolderIcon | Turn on `better-folders` |
-| PlatformIndicators | Check the Plugin Catalog for `platform-indicators`. No source in this checkout |
+| PlatformIndicators | Turn on `platform-indicators` for device icons beside names. Some indicators require a new presence update |
 | PreviewMessage | Turn on `preview-message` |
 | Questify | Turn on `questify` |
 | QuickMention | Turn on `quick-mention` |

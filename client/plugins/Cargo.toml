@@ -42,6 +42,7 @@ members  = [
   "image-zoom",
   "magnet-links",
   "member-count",
+  "platform-indicators",
   "message-latency",
   "message-tags",
   "middle-click-autoscroll",

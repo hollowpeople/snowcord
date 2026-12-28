@@ -476,7 +476,7 @@ fn answer(cx: &mut Cx, interface: &str, func: &str, args: &[Val]) -> Result<Opti
             cx.data_mut().storage.insert(string(&args[0]), json);
             ok(None)
         }
-        ("settings", "define-page") => {
+        ("settings", "define" | "define-page") => {
             let Val::List(fields) = &args[0] else { bail!("define") };
             let host = cx.data_mut();
             host.fields.clear();
@@ -544,6 +544,10 @@ fn answer(cx: &mut Cx, interface: &str, func: &str, args: &[Val]) -> Result<Opti
             let spot = spot(cx, &args[0])?;
             let json = at(cx, &spot);
             match method {
+                "[method]value.kind" => Val::Enum(match json {
+                    Json::Null => "null", Json::Bool(_) => "boolean", Json::Number(_) => "number",
+                    Json::String(_) => "text", Json::Array(_) => "array", Json::Object(_) => "object",
+                }.to_owned()),
                 "[method]value.text" => some(json.as_str().map(text)),
                 "[method]value.boolean" => some(json.as_bool().map(Val::Bool)),
                 "[method]value.number" => some(json.as_f64().map(Val::Float64)),
@@ -1361,6 +1365,12 @@ async fn run_harness() -> Result<()> {
     let engine = Engine::new(&config)?;
     let host = Host { picture: include_bytes!("../../picture.png").to_vec(), channel: CHANNEL, status: "online".to_owned(), ..Host::default() };
     let mut run = Run::new(engine, path.into(), host);
+    if std::env::var("ONLY").as_deref() == Ok("platform-indicators") {
+        platform_indicators(&mut run).await?;
+        println!("{} passed, {} failed", run.passed, run.failed);
+        if run.failed > 0 { std::process::exit(1); }
+        return Ok(());
+    }
     // ONLY=apps skips straight to the last part. ONLY=menus or sending isolates a suite.
     if std::env::var("ONLY").as_deref() == Ok("sending") {
         Box::pin(sending(&mut run)).await?;
