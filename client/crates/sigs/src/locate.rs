@@ -1645,6 +1645,17 @@ pub const LOCATORS: &[Locator] = &[
    },
    #[cfg(desktop_locators)]
    Locator {
+      name: "Phoenix Dev content",
+      families: DESKTOP,
+      run: |ix| {
+         if !matches!(ix.isa, crate::index::Isa::X86_64 { win64: true }) {
+            return Ok("not applicable on this platform".into());
+         }
+         settings::settings_dev_content(ix).map(|gate| format!("{:#x}", gate.site))
+      },
+   },
+   #[cfg(desktop_locators)]
+   Locator {
       name:     "settings sidebar rows",
       families: DESKTOP,
       run:      |ix| {

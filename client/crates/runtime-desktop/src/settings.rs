@@ -331,6 +331,19 @@ pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
    if !gpui::locate(ix) || !patch_page_visibility(image, ix) {
       return;
    }
+   #[cfg(windows)]
+   match crate::located::get("locate::settings_dev_content", || locate::settings_dev_content(ix)) {
+      Ok(gate) => {
+         // The locator bounds this branch to the native Phoenix Dev renderer.
+         if image.read(gate.site, 6) == Some(&gate.shipped) {
+            match unsafe { image.write_code(gate.site, &[0x90; 6]) } {
+               Ok(()) => log::info!("Phoenix Dev: native content enabled"),
+               Err(err) => log::warn!("Phoenix Dev: {err}"),
+            }
+         }
+      },
+      Err(err) => log::warn!("Phoenix Dev content: {err}"),
+   }
    gpui::locate_select(ix);
    gpui::hosted::locate(ix);
    let Some(page_offset) = hook_section(image, Ok(section)) else {

@@ -1,5 +1,10 @@
 # Snowcord
 
+## Local Phoenix Dev fix
+
+- Enabled native Phoenix Dev content after its separate sidebar and content visibility checks diverged on Windows 2.0.101989. The page retains Discord's own renderer and controls.
+
+
 ## Snowcord 2026.12.28.0002
 
 - ShowBadgesInChat draws 16 px Discord icons only beside author names. Repeated messages do not receive a separate badge row. Profile-only badges appear after Discord loads the profile.

@@ -1898,3 +1898,33 @@ pub fn settings_layer(ix: &Index<'_>) -> Found<usize> {
    };
    render.one("settings layer render").map(|func| func.start)
 }
+
+/// Phoenix Dev has a second local visibility check inside its native renderer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+pub struct DevContent {
+   pub site: usize,
+   pub shipped: [u8; 6],
+}
+
+/// Resolve only the Windows renderer's early empty-content branch. Sidebar visibility
+/// alone leaves this guard active. Never change the shared predicate or user flags.
+pub fn settings_dev_content(ix: &Index<'_>) -> Found<DevContent> {
+   if !matches!(ix.isa, crate::index::Isa::X86_64 { win64: true }) {
+      return Err("Phoenix Dev content locator supports Windows x64".into());
+   }
+   let func = ix.literal(b"DESKTOP_PHOENIX_FOLDERS").one("Phoenix Dev folders renderer")?;
+   let anchor = ix.text(b"DESKTOP_PHOENIX_FOLDERS");
+   let steps = func.flat_steps();
+   let heading = steps.iter().find(|step| matches!(step.op, Op::Addr { target, .. } if anchor.contains(&target)))
+      .ok_or("Phoenix Dev folder heading load missing")?.at;
+   let sites = steps.iter().filter_map(|step| {
+      let Op::Branch(target) = step.op else { return None };
+      if step.at >= heading || target <= heading || target >= func.end { return None }
+      let start = step.at.checked_sub(2)?;
+      let bytes = ix.image.read(start, 8)?;
+      (bytes[..4] == [0x84, 0xc0, 0x0f, 0x84]).then_some(DevContent {
+         site: step.at, shipped: bytes[2..].try_into().ok()?,
+      })
+   }).collect::<Vec<_>>();
+   only(sites, "Phoenix Dev content visibility branch")
+}
