@@ -105,6 +105,7 @@ SHOWN = {
     "message-header": "in the message header",
     "message-content": "under the message",
     "message-content-markup": "in the message itself",
+    "message-edits": "above the message",
     "message-row": "behind the message",
     "message-mark": "on the message, as a mark",
     "author-name": "beside names in the chat",
@@ -205,7 +206,7 @@ def key(name):
 
 for name, text in {
     "FakeMuteAndDeafen": "There is no button. Choose in the options how you look, then join a call, or mute and unmute once.",
-    "MessageLogger": "Use /message-logs to view and clear this session\'s edit/delete text logs. Only messages observed in the open channel are kept. No inline restoration, attachments, visual diffs or disk logging.",
+    "MessageLogger": "Enable MessageLogger in Plugins. In the open chat, observed deletions stay red and earlier edits appear above the message. Image previews depend on Discord's cache and attachment availability.",
     "GatewayLogger": "There is no button. The names go to Snowcord's log.",
 }.items():
     use[name] = [text]

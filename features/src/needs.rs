@@ -20,8 +20,7 @@ pub const NEEDS: &[(&str, &[F])] = &[
     ("CHANNEL_UPDATE", &[F::CleanChannelName, F::MoreUserTags]),
     ("MESSAGE_CREATE", RECENT),
     ("MESSAGE_UPDATE", &[F::MessageLogger, F::PinIcon, F::MessageBurst, F::SedEnhanced, F::SendTrail]),
-    ("MESSAGE_DELETE", &[F::MessageLogger, F::PinIcon, F::ReactionTimestamps, F::MessageBurst, F::SedEnhanced, F::SendTrail, F::BetterPlusReacts, F::QuickReply]),
-    ("MESSAGE_DELETE_BULK", &[F::MessageLogger]),
+    ("MESSAGE_DELETE", &[F::PinIcon, F::ReactionTimestamps, F::MessageBurst, F::SedEnhanced, F::SendTrail, F::BetterPlusReacts, F::QuickReply]),
     ("MESSAGE_ACK", &[F::UnreadCountBadge, F::OnePingPerDM]),
     ("MESSAGE_REACTION_ADD", &[F::ReactionTimestamps]),
     ("MESSAGE_REACTION_REMOVE", &[F::ReactionTimestamps]),
@@ -56,6 +55,8 @@ pub const NEEDS: &[(&str, &[F])] = &[
 
 /// Which features change events before Discord sees them.
 pub const REWRITES: &[(&str, &[F])] = &[
+    ("MESSAGE_DELETE", &[F::MessageLogger]),
+    ("MESSAGE_DELETE_BULK", &[F::MessageLogger]),
     ("READY", &[F::ShowResourceChannels]),
     ("GUILD_CREATE", &[F::ShowResourceChannels]),
     ("CHANNEL_CREATE", &[F::ShowResourceChannels]),
@@ -85,6 +86,9 @@ pub const HOOKED: &[F] = &[
 
 /// Where each feature draws, as the SDK's `Decoration` names it.
 pub const PLACES: &[(F, &str)] = &[
+    (F::MessageLogger, "message-content"),
+    (F::MessageLogger, "message-row"),
+    (F::MessageLogger, "message-edits"),
     (F::MoreUserTags, "message-header"),
     (F::MoreUserTags, "member-name"),
     (F::MessageLinkEmbeds, "message-content"),
@@ -246,7 +250,7 @@ pub const ANSWERS: &[F] = &[F::MessageFetchTimer, F::RelationshipNotifier, F::Us
 
 /// Which plugins ask for the web. The first ones fetch from it, the next open or show its links, and
 /// the last send on text that may hold a link, which Sunbird stops without the permission.
-pub const WEB: &[F] = &[F::MessageLogger,
+pub const WEB: &[F] = &[
     F::ServerInfo, F::FlattenCopyServerInfo, F::DirectFileDownload, F::ImageFilename, F::CopyFileContents, F::CustomStreamPreview, F::DownloadAllAttachments, F::ExpressionManager, F::GitHubRepos, F::GuildPickerDumper, F::Quoter, F::ScamLinkDetector, F::ServerCloner,
     F::ThemeLibrary, F::ZipPreview, F::OSINTToolkit, F::MusicRichPresence, F::RichPresence, F::TriviaAI, F::MoreStickers, F::XSOverlay, F::FileUpload, F::VoiceMessageTranscriber,
     F::SekaiStickers, F::ImageLink, F::CustomFolderIcons, F::CustomRPC, F::HopOn, F::ReplaceGoogleSearch, F::ShowConnections, F::SongLink,
@@ -255,7 +259,7 @@ pub const WEB: &[F] = &[F::MessageLogger,
 ];
 
 /// Which plugins have shortcuts, buttons or pages with something to press.
-pub const PRESSED: &[F] = &[F::MessageLogger,
+pub const PRESSED: &[F] = &[
     F::BetterSessions,
     F::BetterSearch, F::QuickReply, F::QuickThemeSwitcher, F::RecentDMSwitcher, F::ChannelTabs, F::ThemeLibrary, F::SilentEdit, F::ZipPreview, F::ReactionTimestamps, F::SecureBookmarks,
     F::ShowRolesInChat, F::AdvancedPermissions, F::CustomUserColors, F::Timezones, F::ShowConnections, F::MutualGroupDMs, F::GitHubRepos, F::ServerInfo, F::BoostCounts, F::InRole, F::ScheduledMessages, F::SendTrail, F::IRememberYou,
@@ -298,7 +302,6 @@ pub enum Given {
 
 /// Each command: its plugin, tag, name and description, and its options.
 pub const COMMANDS: &[(F, u32, &str, &str, &[(&str, &str, Given)])] = &[
-    (F::MessageLogger, 30, "message-logs", "Show observed edits and deletions in this session", &[]),
     (F::ScheduledMessages, 0, "schedule", "Send a message here later", &[("when", "Like 10m, 2 hours or 15:30", Given::Text), ("message", "What to send", Given::Text)]),
     (F::ScheduledMessages, 1, "scheduled", "Your scheduled messages", &[]),
     (F::SendTrail, 2, "trail", "What you sent since Discord started", &[]),

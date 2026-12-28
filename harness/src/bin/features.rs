@@ -575,6 +575,13 @@ fn answer(cx: &mut Cx, interface: &str, func: &str, args: &[Val]) -> Result<Opti
             some(Some(hand(cx, "value", Object::Json { root, path })?.0))
         }
         ("gateway" | "entities", method) => entity(cx, method, args)?,
+        ("rewrite", "destination-for") => some(Some(record(vec![("front", Val::U64(ME)), ("store", some(None))]))),
+        ("rewrite", "enqueue-for") => {
+            let json = string(&args[2]);
+            serde_json::from_str::<Json>(&json)?;
+            cx.data_mut().enqueued.push((string(&args[1]), json));
+            ok(None)
+        }
         ("rewrite", "enqueue") => {
             let json = string(&args[1]);
             serde_json::from_str::<Json>(&json).map_err(|err| wasmtime::Error::msg(format!("enqueued bad JSON: {err}")))?;

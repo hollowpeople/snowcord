@@ -15,8 +15,6 @@ const TAB: u32 = 200_000;
 /// What pressing, ticking or submitting a part does.
 #[derive(Clone)]
 pub enum Act {
-    MessageLogs(usize),
-    ClearMessageLogs,
     Go(Option<u64>, u64, Option<u64>),
     Copy(String),
     CopyAndClose(String),

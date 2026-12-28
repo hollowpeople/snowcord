@@ -528,8 +528,6 @@ async fn command(tag: u32, invocation: &Invocation, place: Place) -> Result<Opti
         _ => String::new(),
     };
     match tag {
-        #[cfg(plugin = "MessageLogger")]
-        30 => logger::show(0),
         #[cfg(plugin = "BetterSessions")]
         28 => devices::show().await?,
         #[cfg(plugin = "InRole")]

@@ -153,6 +153,7 @@ const LIST: &[(&str, &str)] = &[
    ("messagelatency", "The clock shows beside the message's time."),
    ("messagelinkembeds", "The ID list matches the linked server/channel or the linking author. Blacklist is the default. Angle-bracketed links stay suppressed. Up to five distinct accessible messages get text previews. Use /clear-message-cache to refresh previews. Rich/automod layouts and background colors are unavailable.\nType /clear-message-cache in the message box: clear linked message previews and fetch them again.\nIt shows under the message."),
    ("messagenotifier", "Right-click a person and pick “Notify Me of Messages, or Stop”."),
+   ("messagelogger", "Enable MessageLogger in Plugins. In the open chat, observed deletions stay red and earlier edits appear above the message. Image previews depend on Discord's cache and attachment availability."),
    ("messagepeek", "It shows beside names in the member list and your DMs."),
    ("messagetags", "Type /tags in the message box to make a tag, then /its-name to send it."),
    ("middleclickautoscroll", "There is no button. It works by itself while it is on."),

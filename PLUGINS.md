@@ -111,7 +111,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | MessageColors | A swatch for colors like #FF0042 |
 | MessageFetchTimer | Shows the time spent fetching a channel’s newest messages in the channel list and with /fetch-time |
 | MessageLinkEmbeds | Text previews below message links, with an ID allow/block list. Rich embeds and background styling are unavailable |
-| MessageLogger | Session-only edit/delete text logs for messages observed in the open channel. Use /message-logs; no inline restoration, attachments or visual diffs |
+| MessageLogger | Keeps observed deleted messages red in the open chat. Cached or still available attachments can stay visible. Shows earlier edits inline |
 | MessageNotifier | Popup when chosen people write anywhere. Toggle it in a person's menu |
 | MessagePeek | Shows the last message beside each person in your DM list |
 | MoreStickers | Sticker packs from LINE's store, sent as pictures. /sticker-add adds one, /stickers shows them |
@@ -325,14 +325,14 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | HomeTyping | `TypingFriends`: beside the person, not on the home button |
 | IGP | `Securecord` locks messages with a password. No PGP keys |
 | IllegalcordAnnouncements | The Changelog tab shows what changed in Illegalcord |
-| IllegalMessageLogger | `MessageLogger` session text log only: no persistence, imports or ghost ping alerts |
+| IllegalMessageLogger | `MessageLogger` inline edit and deletion markers. No persistent archive, imports or ghost-ping alerts |
 | InvisibleChat | `Securecord` locks messages, but doesn't hide that they are locked |
 | JumpToTop | `JumpTo`: a menu row, not a button |
 | KeyboardNavigation | `CommandPalette`: Ctrl+Shift+P |
 | LarpCord | Sunbird's `edit-users`: names only |
 | MessageClickActions | Sunbird's `taptap`: double click only |
 | MessageLinkTooltip | `MessageLinkEmbeds`: under the message, not on hover |
-| MessageLoggerEnhanced | `MessageLogger` session text log only: no persistence, image cache, ghost ping alerts or imports |
+| MessageLoggerEnhanced | `MessageLogger` inline edit and deletion markers with native previews while available. No persistent archive, image cache, ghost-ping alerts or imports |
 | MiddleClickTweaks | Sunbird's `middle-click-autoscroll` |
 | NewPluginsManager | The Changelog tab marks the new plugins |
 | NoNitroUpsell | Sunbird's `no-ads` hides the Nitro row and Gift button. Other promotions can still appear |

@@ -1091,7 +1091,12 @@ pub fn rewrite(payload: &Payload) -> Verdict {
     Verdict::Keep
 }
 
-#[cfg(not(plugin = "ShowResourceChannels"))]
+#[cfg(plugin = "MessageLogger")]
+pub fn rewrite(payload: &Payload) -> Verdict {
+    crate::logger::rewrite(payload)
+}
+
+#[cfg(not(any(plugin = "ShowResourceChannels", plugin = "MessageLogger")))]
 pub fn rewrite(payload: &Payload) -> Verdict {
     let Some(message) = payload.message() else { return Verdict::Keep };
     if !cleaned(&message) {

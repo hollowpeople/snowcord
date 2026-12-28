@@ -60,6 +60,8 @@ pub fn render(tag: u32, id: u64) -> Option<Rendered> {
     }
     let (known, of) = *PLACES.get((tag / 1000).checked_sub(1)? as usize)?;
     if known != feature { return None }
+    #[cfg(plugin = "MessageLogger")]
+    if feature == F::MessageLogger { return crate::logger::render(of, id); }
     match of {
         "author-name" | "member-name" => person(feature, id, of),
         "channel-end" | "channel-label" => channel(feature, id),

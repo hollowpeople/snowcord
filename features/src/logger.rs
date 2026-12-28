@@ -1,75 +1,219 @@
 //! MessageLogger behavior adapted from Vencord/Illegalcord (GPL-3.0-or-later).
-//! Copyright (c) 2024 Vendicated and contributors. Phoenix session-log UI by Snowcord contributors.
+//! Copyright (c) 2024 Vendicated and contributors.
 
-use command_core::message_log::{Ignore, Message};
-use crate::{catalog::F, pages::{self, Act, Item}, state::{self, flag, id, ids, me, short, with}, sunbird::plugin::{gateway::Payload, host, ui}};
+use std::{collections::VecDeque, fmt::Write};
 
-fn ignore() -> Ignore {
-    Ignore { bots: flag(F::MessageLogger,"ignoreBots"), myself: flag(F::MessageLogger,"ignoreSelf"), my_edits: flag(F::MessageLogger,"ignoreSelfEdits"),
-        users: ids(F::MessageLogger,"ignoreUsers"), channels: ids(F::MessageLogger,"ignoreChannels"), guilds: ids(F::MessageLogger,"ignoreGuilds") }
+use command_core::message_log::{LIMIT, Ignore, Log, Message};
+use crate::{
+    catalog::F,
+    state::{self, Verdict, flag, id, ids, me, redraw, with},
+    sunbird::plugin::{
+        gateway::Payload, host, json::Value, rewrite::{self, Destination}, stores::drawn_message,
+        ui::{self, Piece, Rendered},
+    },
+};
+
+const LOGGER: F = F::MessageLogger;
+const RED: u32 = 0xfff2_3f43;
+
+#[derive(Default)]
+pub struct Inline {
+    owner: u64,
+    log: Log,
+    kept: VecDeque<(u64, u64, Option<u64>)>,
 }
 
-pub fn clear() { with(|s| s.message_log.clear()); }
+fn ignore() -> Ignore {
+    Ignore {
+        bots: flag(LOGGER, "ignoreBots"),
+        myself: flag(LOGGER, "ignoreSelf"),
+        my_edits: flag(LOGGER, "ignoreSelfEdits"),
+        users: ids(LOGGER, "ignoreUsers"),
+        channels: ids(LOGGER, "ignoreChannels"),
+        guilds: ids(LOGGER, "ignoreGuilds"),
+    }
+}
+
+// The destination API can read an unambiguous account without a source event only
+// when one account is active. Never retain a row from a parallel account's store.
+fn destination() -> Option<Destination> {
+    let owner = me();
+    let target = rewrite::destination_for(None).filter(|target| target.front == owner && owner != 0);
+    with(|s| {
+        let inline = &mut s.message_log;
+        if inline.owner != owner {
+            *inline = Inline { owner, ..Inline::default() };
+        }
+        inline.log.account(owner);
+    });
+    target
+}
+
+// This replays a local delete through the native handler without a server request.
+fn remove(target: Destination, (channel, message, guild): (u64, u64, Option<u64>)) {
+    let mut json = format!(r#"{{"id":"{message}","channel_id":"{channel}""#);
+    if let Some(guild) = guild {
+        let _ = write!(json, r#","guild_id":"{guild}""#);
+    }
+    json.push('}');
+    if rewrite::enqueue_for(target, "MESSAGE_DELETE", &json).is_err() {
+        state::warn("Message Logger couldn't remove a retained row. Reload the channel to refresh it.");
+    }
+}
+
+pub fn clear() {
+    let target = destination();
+    let kept = with(|s| {
+        s.message_log.log.clear();
+        std::mem::take(&mut s.message_log.kept)
+    });
+    if let Some(target) = target {
+        for row in kept {
+            remove(target, row);
+        }
+    }
+    redraw(LOGGER, None);
+}
+
+fn observe(json: &Value, message: u64, channel: u64, guild: Option<u64>) {
+    if id(json, "flags").unwrap_or(0) & 64 != 0 || !matches!(id(json, "type").unwrap_or(0), 0 | 19) {
+        return;
+    }
+    let Some(author) = json.get("author") else { return };
+    let Some(author_id) = id(&author, "id") else { return };
+    let bot = author.get("bot").and_then(|value| value.boolean()).unwrap_or(false);
+    let text = json.get("content").and_then(|value| value.text()).unwrap_or_default();
+    let ignore = ignore();
+    with(|s| s.message_log.log.observe(Message { id: message, channel, guild, author: author_id, bot, text }, &ignore));
+}
 
 pub fn event(payload: &Payload) {
-    let owner=me();
-    with(|s| s.message_log.account(owner));
-    let place=ui::current_place();
-    let Some(channel)=payload.channel().filter(|channel| Some(*channel)==place.channel) else {return;};
-    if owner==0 {return;}
-    let json=payload.json();
-    // Ephemeral/system payloads and attachments are never retained.
-    if id(&json,"flags").unwrap_or(0) & 64 != 0 { return; }
-    let ignore=ignore();
-    let (edits,deletes)=(flag(F::MessageLogger,"logEdits"),flag(F::MessageLogger,"logDeletes"));
+    let place = ui::current_place();
+    let Some(channel) = payload.channel().filter(|channel| Some(*channel) == place.channel) else { return };
+    let Some(message) = payload.id() else { return };
+    if destination().is_none() {
+        return;
+    }
     match payload.event().as_str() {
-        "MESSAGE_CREATE" => {
-            let (Some(message_id),Some(author),Some(text))=(payload.id(),json.get("author").and_then(|a| id(&a,"id")),payload.content()) else {return;};
-            if id(&json,"type").unwrap_or(0) != 0 {return;}
-            let bot=json.get("author").and_then(|a|a.get("bot")).and_then(|v|v.boolean()).unwrap_or(false);
-            with(|s|s.message_log.observe(Message{id:message_id,channel,guild:place.guild,author,bot,text},&ignore));
-        }
+        "MESSAGE_CREATE" => observe(&payload.json(), message, channel, place.guild),
         "MESSAGE_UPDATE" => {
-            // Embed-only updates carry no content and must not be interpreted as deletions/edits.
-            if let (Some(id),Some(text))=(payload.id(),payload.content()) {
-                with(|s|s.message_log.change(channel,id,Some(&text),host::now(),edits,&ignore));
-            }
-        }
-        "MESSAGE_DELETE" => if let Some(id)=payload.id() {
-            with(|s|s.message_log.change(channel,id,None,host::now(),deletes,&ignore));
-        },
-        "MESSAGE_DELETE_BULK" => {
-            let ids=state::list(&json,"ids");
-            for value in ids.iter().take(1000) {
-                if let Some(id)=value.unsigned() {
-                    with(|s|s.message_log.change(channel,id,None,host::now(),deletes,&ignore));
+            if let Some(text) = payload.content() {
+                let ignore = ignore();
+                let enabled = flag(LOGGER, "logEdits");
+                let now = host::now();
+                with(|s| s.message_log.log.change(channel, message, Some(&text), now, enabled, &ignore));
+                if enabled {
+                    redraw(LOGGER, Some(message));
                 }
             }
         }
-        _=>{}
+        _ => {}
     }
 }
 
-pub fn show(page: usize) {
-    with(|s|s.message_log.account(me()));
-    let entries=with(|s|s.message_log.entries.iter().rev().cloned().collect::<Vec<_>>());
-    let page=page.min(entries.len().saturating_sub(1)/20);
-    let mut items=vec![Item::Line("Session-only text history for messages observed in the open channel while enabled. No recovery of earlier messages, attachments or inline restoration.".into())];
-    items.push(Item::Line("Inline restoration is not implemented: this port uses a separate log page, without native chat-store/rendering integration. Attachments are not retained because there is no attachment cache or download handling.".into()));
-    items.push(Item::Row(format!("{} logged changes - page {}",entries.len(),page+1),vec![("Clear Message Log",Act::ClearMessageLogs)]));
-    if entries.is_empty() {items.push(Item::Line("No edited or deleted messages have been observed yet.".into()));}
-    for entry in entries.iter().skip(page*20).take(20) {
-        let kind=if entry.after.is_some(){"Edited"}else{"Deleted"};
-        items.push(Item::Heading(format!("{kind} - user {} - channel {} - {} ms",entry.message.author,entry.message.channel,entry.at)));
-        items.push(Item::Line(format!("Before: {}",short(&entry.message.text,500))));
-        if let Some(after)=&entry.after {items.push(Item::Line(format!("After: {}",short(after,500))));}
-        let copy=format!("{kind} message {} in channel {}\nBefore: {}{}",entry.message.id,entry.message.channel,entry.message.text,
-            entry.after.as_ref().map(|text|format!("\nAfter: {text}")).unwrap_or_default());
-        items.push(Item::Row("Local history only".into(),vec![("Copy",Act::Copy(copy))]));
+pub fn rewrite(payload: &Payload) -> Verdict {
+    let place = ui::current_place();
+    let Some(channel) = payload.channel().filter(|channel| Some(*channel) == place.channel) else { return Verdict::Keep };
+    let Some(target) = destination() else { return Verdict::Keep };
+    if !flag(LOGGER, "logDeletes") || with(|s| s.marks.is_empty()) {
+        return Verdict::Keep;
     }
-    let mut buttons=vec![];
-    if page>0 {buttons.push(("Previous",false,Act::MessageLogs(page-1)));}
-    if (page+1)*20<entries.len() {buttons.push(("Next",false,Act::MessageLogs(page+1)));}
-    if !buttons.is_empty(){items.push(Item::Buttons(buttons));}
-    pages::open("Message Logger",items);
+
+    let ignore = ignore();
+    let keep = |message| {
+        with(|s| s.message_log.kept.iter().any(|row| (row.0, row.1) == (channel, message))
+            || s.message_log.log.can_keep(channel, message, &ignore))
+    };
+    let (retained, verdict) = match payload.event().as_str() {
+        "MESSAGE_DELETE" => {
+            let Some(message) = payload.id().filter(|&message| keep(message)) else { return Verdict::Keep };
+            (vec![message], Verdict::Drop)
+        }
+        "MESSAGE_DELETE_BULK" => {
+            let json = payload.json();
+            let ids = state::list(&json, "ids");
+            // Discord bulk deletes have at most 100 IDs. Leave malformed events alone.
+            if ids.len() > 100 {
+                return Verdict::Keep;
+            }
+            let mut retained = Vec::new();
+            let mut remaining = Vec::new();
+            for value in ids {
+                let Some(message) = value.unsigned() else { return Verdict::Keep };
+                if keep(message) {
+                    retained.push(message);
+                } else {
+                    remaining.push(value.to_text());
+                }
+            }
+            if retained.is_empty() {
+                return Verdict::Keep;
+            }
+            if remaining.is_empty() {
+                (retained, Verdict::Drop)
+            } else {
+                if !json.set("ids", &format!("[{}]", remaining.join(","))) {
+                    return Verdict::Keep;
+                }
+                (retained, Verdict::Keep)
+            }
+        }
+        _ => return Verdict::Keep,
+    };
+
+    for message in retained {
+        let evicted = with(|s| {
+            let inline = &mut s.message_log;
+            if inline.kept.iter().any(|row| (row.0, row.1) == (channel, message)) {
+                return None;
+            }
+            inline.log.change(channel, message, None, 0, false, &ignore);
+            inline.kept.push_back((channel, message, place.guild));
+            if inline.kept.len() <= LIMIT {
+                return None;
+            }
+            let row = inline.kept.pop_front()?;
+            inline.log.forget(row.0, row.1);
+            Some(row)
+        });
+        if let Some(row) = evicted {
+            remove(target, row);
+            redraw(LOGGER, Some(row.1));
+        }
+        redraw(LOGGER, Some(message));
+    }
+    verdict
+}
+
+pub fn render(place: &str, message: u64) -> Option<Rendered> {
+    let channel = ui::current_place().channel?;
+    destination()?;
+    let deleted = with(|s| s.message_log.kept.iter().any(|row| (row.0, row.1) == (channel, message)));
+    match place {
+        "message-content" if deleted => Some(Rendered {
+            tint: Some(RED),
+            pieces: vec![Piece { text: "Deleted".into(), color: Some(RED), icons: vec![] }],
+        }),
+        "message-row" if deleted => Some(Rendered { tint: Some(0x24f2_3f43), pieces: vec![] }),
+        "message-edits" if flag(LOGGER, "logEdits") => {
+            let mut pieces = with(|s| s.message_log.log.entries.iter().rev()
+                .filter(|entry| (entry.message.channel, entry.message.id) == (channel, message) && entry.after.is_some())
+                .take(4)
+                .map(|entry| Piece { text: entry.message.text.clone(), color: None, icons: vec![] })
+                .collect::<Vec<_>>());
+            pieces.reverse();
+            (!pieces.is_empty()).then_some(Rendered { tint: None, pieces })
+        }
+        "message-content" => {
+            // Catch rows already in chat when the plugin was enabled or history is opened.
+            if let Some(row) = drawn_message(message) {
+                let json = row.json();
+                if id(&json, "channel_id") == Some(channel) {
+                    observe(&json, message, channel, ui::current_place().guild);
+                }
+            }
+            None
+        }
+        _ => None,
+    }
 }

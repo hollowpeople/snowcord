@@ -2416,46 +2416,60 @@ async fn autocomplete_cases(run: &mut Run) -> Result<()> {
 
 async fn message_logger_cases(run: &mut Run) -> Result<()> {
     run.only(&["MessageLogger"]).await?;
-    run.command("message-logs", &[]).await?;
-    let page=run.page();
-    run.check("MessageLogger: empty and honest scope",page.contains("No edited or deleted") && page.contains("No recovery"),&page);
-    run.emit("MESSAGE_CREATE",message(980,ANN,"logger original",json!({}))).await?;
-    run.emit("MESSAGE_UPDATE",json!({"id":"980","channel_id":CHANNEL.to_string(),"content":"logger edited"})).await?;
-    run.emit("MESSAGE_UPDATE",json!({"id":"980","channel_id":CHANNEL.to_string(),"embeds":[]})).await?;
-    run.emit("MESSAGE_DELETE",json!({"id":"980","channel_id":CHANNEL.to_string()})).await?;
-    run.command("message-logs", &[]).await?;
-    let page=run.page();
-    run.check("MessageLogger: edits and deletes",page.contains("2 logged changes") && page.contains("Before: logger original") && page.contains("After: logger edited") && page.contains("Deleted"),&page);
-    run.click("Copy").await?;
-    let copied=run.host().copied.last().cloned().unwrap_or_default();
-    let local=run.host().writes.is_empty() && run.host().asks.is_empty();
-    run.check("MessageLogger: copy remains local",copied.contains("logger edited") && local,&copied);
-    run.click("Clear Message Log").await?;
-    let page=run.page();run.check("MessageLogger: clear",page.contains("0 logged changes") && !page.contains("logger edited"),&page);
-    run.emit("MESSAGE_CREATE",message(981,ANN,"bot hidden",json!({"author":{"id":ANN.to_string(),"bot":true}}))).await?;
-    run.emit("MESSAGE_DELETE",json!({"id":"981","channel_id":CHANNEL.to_string()})).await?;
-    run.emit("MESSAGE_CREATE",message(982,ANN,"background hidden",json!({"channel_id":DM.to_string()}))).await?;
-    run.emit("MESSAGE_DELETE",json!({"id":"982","channel_id":DM.to_string()})).await?;
-    run.emit("MESSAGE_CREATE",message(983,ANN,"ephemeral hidden",json!({"flags":64}))).await?;
-    run.emit("MESSAGE_DELETE",json!({"id":"983","channel_id":CHANNEL.to_string()})).await?;
-    run.emit("MESSAGE_DELETE",json!({"id":"999","channel_id":CHANNEL.to_string()})).await?;
-    run.command("message-logs", &[]).await?;
-    let page=run.page();run.check("MessageLogger: ignores bots background ephemeral and uncached",page.contains("0 logged changes"),&page);
-    run.emit("MESSAGE_CREATE",message(984,ANN,"bulk original",json!({}))).await?;
-    run.emit("MESSAGE_DELETE_BULK",json!({"ids":["984"],"channel_id":CHANNEL.to_string()})).await?;
-    run.command("message-logs", &[]).await?;
-    let page=run.page();run.check("MessageLogger: bulk deletion",page.contains("bulk original") && page.contains("1 logged changes"),&page);
-    run.set("MessageLogger_logEdits",yes(false)).await?;
-    run.emit("MESSAGE_CREATE",message(985,ANN,"no edit log",json!({}))).await?;
-    run.emit("MESSAGE_UPDATE",json!({"id":"985","channel_id":CHANNEL.to_string(),"content":"latest version"})).await?;
-    run.emit("MESSAGE_DELETE",json!({"id":"985","channel_id":CHANNEL.to_string()})).await?;
-    run.command("message-logs", &[]).await?;
-    let page=run.page();run.check("MessageLogger: disabled edits still advance deletion snapshot",page.contains("1 logged changes") && page.contains("latest version") && !page.contains("no edit log"),&page);
-    run.set("MessageLogger_ignoreUsers",typed(&ANN.to_string())).await?;
-    run.emit("MESSAGE_CREATE",message(986,ANN,"ignored user",json!({}))).await?;
-    run.emit("MESSAGE_DELETE",json!({"id":"986","channel_id":CHANNEL.to_string()})).await?;
-    run.command("message-logs", &[]).await?;
-    let page=run.page();run.check("MessageLogger: changing privacy settings clears previous logs",page.contains("0 logged changes") && !page.contains("latest version"),&page);
+    let remove = |id: u64, channel: u64| json!({"id":id.to_string(),"channel_id":channel.to_string()});
+    let view = "MessageLogger";
+    run.check("MessageLogger: no command", run.store.data().commands.is_empty(), ());
+    let image = message(980, ANN, "", json!({"attachments":[{"id":"20","filename":"snow.png","url":"https://cdn.discordapp.com/attachments/10/20/snow.png","width":400,"height":300}]}));
+    run.show(image.clone());
+    let visible = run.drawn_in(view, 980, Some("message-content")).await?;
+    run.check("MessageLogger: existing image message has no marker before deletion", visible.is_none(), &visible);
+    let verdict = run.rewritten("MESSAGE_DELETE", remove(980, CHANNEL)).await?;
+    let label = run.drawn_in(view, 980, Some("message-content")).await?;
+    let tint = run.drawn_in(view, 980, Some("message-row")).await?;
+    let stored = &run.store.data().roots[run.store.data().messages[&980]];
+    let same_attachment = stored["attachments"] == image["attachments"];
+    run.check("MessageLogger: deleted image row retains original attachment with red treatment",
+        verdict.is_none() && same_attachment && label.as_deref() == Some("Deletedtint U32(4294065987)") && tint.is_some(),
+        (verdict, same_attachment, label, tint));
+    let repeat = run.rewritten("MESSAGE_DELETE", remove(980, CHANNEL)).await?;
+    run.check("MessageLogger: repeated delete preserves the visible row", repeat.is_none(), repeat);
+
+    for (id, info, delete_channel) in [
+        (981, json!({"author":{"id":ANN.to_string(),"bot":true}}), CHANNEL),
+        (982, json!({"channel_id":DM.to_string()}), DM),
+        (983, json!({"flags":64}), CHANNEL),
+    ] {
+        run.emit("MESSAGE_CREATE", message(id, ANN, "excluded", info)).await?;
+        let gone = run.rewritten("MESSAGE_DELETE", remove(id, delete_channel)).await?;
+        run.check("MessageLogger: excluded rows delete normally", gone.is_some(), gone);
+    }
+    run.emit("MESSAGE_CREATE", message(984, ANN, "first", json!({}))).await?;
+    run.emit("MESSAGE_UPDATE", json!({"id":"984","channel_id":CHANNEL.to_string(),"content":"edited"})).await?;
+    run.emit("MESSAGE_UPDATE", json!({"id":"984","channel_id":CHANNEL.to_string(),"embeds":[]})).await?;
+    let edits = run.drawn_in(view, 984, Some("message-edits")).await?;
+    run.check("MessageLogger: edits stay inline", edits.as_deref() == Some("first"), edits);
+    let bulk = json!({"ids":["984","999"],"channel_id":CHANNEL.to_string(),"guild_id":GUILD.to_string()});
+    let forwarded = run.rewritten("MESSAGE_DELETE_BULK", bulk).await?;
+    run.check("MessageLogger: mixed bulk delete forwards only unobserved IDs",
+        forwarded.as_ref().is_some_and(|json| json["ids"] == json!(["999"]) && json["guild_id"] == GUILD.to_string()),
+        forwarded);
+    let tint = run.drawn_in(view, 984, Some("message-row")).await?;
+    run.check("MessageLogger: bulk deletion shades retained row", tint.is_some(), tint);
+
+    run.set("MessageLogger_ignoreUsers", typed(&ANN.to_string())).await?;
+    let drops = run.store.data().enqueued.iter().map(|(event, body)| {
+        assert_eq!(event, "MESSAGE_DELETE");
+        serde_json::from_str::<Json>(body).unwrap()["id"].as_str().unwrap().to_owned()
+    }).collect::<Vec<_>>();
+    run.check("MessageLogger: settings changes release retained rows", drops == ["980","984"], &drops);
+    run.emit("MESSAGE_CREATE", message(985, ANN, "ignored author", json!({}))).await?;
+    let gone = run.rewritten("MESSAGE_DELETE", remove(985, CHANNEL)).await?;
+    run.check("MessageLogger: updated exclusions apply", gone.is_some(), gone);
+    run.set("MessageLogger_logDeletes", yes(false)).await?;
+    run.emit("MESSAGE_CREATE", message(986, BOB, "logging disabled", json!({}))).await?;
+    let gone = run.rewritten("MESSAGE_DELETE", remove(986, CHANNEL)).await?;
+    let local = run.store.data().writes.is_empty() && run.store.data().fetched.is_empty();
+    run.check("MessageLogger: disabled deletion retention and no outbound operations", gone.is_some() && local, (gone, local));
     Ok(())
 }
 

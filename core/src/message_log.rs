@@ -70,6 +70,10 @@ impl Log {
         while self.seen.len() > LIMIT { self.seen.pop_front(); }
     }
 
+    pub fn can_keep(&self, channel: u64, id: u64, ignore: &Ignore) -> bool {
+        self.seen.iter().any(|message| (message.channel, message.id) == (channel, id) && !ignore.excludes(message, self.owner, false))
+    }
+
     pub fn change(&mut self, channel: u64, id: u64, after: Option<&str>, at: u64, enabled: bool, ignore: &Ignore) {
         let Some(index) = self.seen.iter().position(|m| (m.channel, m.id) == (channel, id)) else { return; };
         let before = self.seen[index].clone();
