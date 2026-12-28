@@ -1064,13 +1064,12 @@ fn launcher() -> Option<PathBuf> {
          path.is_file()
             && path
                .file_name()
-               .is_some_and(|name| name.eq_ignore_ascii_case("legalcord.exe"))
+               .is_some_and(|name| name.eq_ignore_ascii_case("sunbird.exe") || name.eq_ignore_ascii_case("legalcord.exe"))
       });
    started.or_else(|| {
-      let installed = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
-         .join("Legalcord")
-         .join("legalcord.exe");
-      installed.is_file().then_some(installed)
+      let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
+      [local.join("Sunbird/sunbird.exe"), local.join("Legalcord/legalcord.exe")]
+         .into_iter().find(|path| path.is_file())
    })
 }
 

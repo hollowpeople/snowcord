@@ -28,7 +28,8 @@ use std::{
 use crate::Error;
 
 pub fn set(icon: Option<&Path>) -> Result<(), Error> {
-   shortcuts(icon)
+   shortcuts(icon)?;
+   taskbar(icon)
 }
 
 #[repr(C)]
@@ -235,6 +236,11 @@ fn point(shortcut: &Path, launcher: &Path, icon: &[u16]) -> Result<(), Error> {
          (shell.set_icon)(link.0, icon.as_ptr(), 0),
          "SetIconLocation",
       )?;
+      let mut raw = ptr::null_mut();
+      check((shell.unknown.query_interface)(link.0, &PROPERTY_STORE, &raw mut raw), "IPropertyStore")?;
+      let store = Com(raw);
+      property(&store, 5, OsStr::new(APP_ID))?;
+      check((store.vtable::<PropertyStore>().commit)(store.0), "Commit")?;
       check((persist.save)(file.0, ptr::null(), 1), "Save")?;
       SHChangeNotify(
          UPDATE_ITEM.0,
@@ -302,4 +308,108 @@ fn shortcuts(icon: Option<&Path>) -> Result<(), Error> {
       unsafe { CoUninitialize() };
    }
    pointed
+}
+
+const PROPERTY_STORE: Guid = Guid::new(0x886D_8EEB_8CF2_4446_8D02_CDBA_1DBD_CF99);
+const APP_ID: &str = "Snowcord.Phoenix";
+
+#[repr(C)]
+struct PropertyKey {
+   format: Guid,
+   id: u32,
+}
+
+#[repr(C)]
+struct Variant {
+   kind: u16,
+   reserved: [u16; 3],
+   value: [usize; 2],
+}
+
+#[repr(C)]
+struct PropertyStore {
+   unknown: Unknown,
+   _getters: [usize; 3],
+   set: unsafe extern "system" fn(*mut c_void, *const PropertyKey, *const Variant) -> i32,
+   commit: unsafe extern "system" fn(*mut c_void) -> i32,
+}
+
+fn property(store: &Com, id: u32, text: &OsStr) -> Result<(), Error> {
+   let text = wide(text);
+   let key = PropertyKey { format: Guid::new(0x9F4C_2855_9F79_4B39_A8D0_E1D4_2DE1_D5F3), id };
+   let value = Variant { kind: 31, reserved: [0; 3], value: [text.as_ptr() as usize, 0] };
+   // SAFETY: IPropertyStore copies the borrowed LPWSTR before returning.
+   check(unsafe { (store.vtable::<PropertyStore>().set)(store.0, &raw const key, &raw const value) }, "SetValue")
+}
+
+#[link(name = "shell32")]
+unsafe extern "system" {
+   fn SetCurrentProcessExplicitAppUserModelID(id: *const u16) -> i32;
+   fn SHGetPropertyStoreForWindow(window: *mut c_void, iid: *const Guid, out: *mut *mut c_void) -> i32;
+}
+
+#[link(name = "user32")]
+unsafe extern "system" {
+   fn EnumWindows(each: unsafe extern "system" fn(*mut c_void, isize) -> i32, context: isize) -> i32;
+   fn GetWindowThreadProcessId(window: *mut c_void, process: *mut u32) -> u32;
+   fn GetClassNameW(window: *mut c_void, class: *mut u16, count: i32) -> i32;
+}
+
+fn taskbar(icon: Option<&Path>) -> Result<(), Error> {
+   let Some(launcher) = super::launcher() else { return Ok(()) };
+   let exe = std::env::current_exe().map_err(|err| Error::Platform { message: err.to_string() })?;
+   let icon = format!("{},0", icon.unwrap_or(&exe).display());
+   let command = if let Some(start) = std::env::var_os("SUNBIRD_RESTART_EXE") {
+      format!("\"{}\" {}", PathBuf::from(start).display(), std::env::var("SUNBIRD_RESTART_ARGS").unwrap_or_default())
+   } else {
+      format!("\"{}\" --discord \"{}\"", launcher.display(), exe.parent().and_then(Path::parent).unwrap_or(&exe).display())
+   };
+   let app = wide(APP_ID);
+   // SAFETY: the string stays live through the shell call.
+   check(unsafe { SetCurrentProcessExplicitAppUserModelID(app.as_ptr()) }, "Set app identity")?;
+   struct Context { icon: String, command: String, done: bool, failure: Option<Error> }
+   unsafe extern "system" fn each(window: *mut c_void, context: isize) -> i32 {
+      let mut process = 0;
+      // SAFETY: window comes from EnumWindows and process is an initialized output.
+      unsafe { GetWindowThreadProcessId(window, &raw mut process) };
+      if process != std::process::id() { return 1; }
+      let mut class = [0u16; 32];
+      // SAFETY: the window is live and class has room for the declared output.
+      let count = unsafe { GetClassNameW(window, class.as_mut_ptr(), 32) }.max(0) as usize;
+      if String::from_utf16_lossy(&class[..count.min(32)]) != "Zed::Window" { return 1; }
+      // SAFETY: context is uniquely borrowed synchronously for this enumeration.
+      let context = unsafe { &mut *(context as *mut Context) };
+      let mut raw = ptr::null_mut();
+      // SAFETY: the window is live and raw is the property-store output.
+      if unsafe { SHGetPropertyStoreForWindow(window, &PROPERTY_STORE, &raw mut raw) } >= 0 {
+         let store = Com(raw);
+         let applied = property(&store, 2, OsStr::new(&context.command))
+            .and_then(|()| property(&store, 3, OsStr::new(&context.icon)))
+            .and_then(|()| property(&store, 4, OsStr::new("Snowcord")))
+            .and_then(|()| property(&store, 5, OsStr::new(APP_ID)));
+         context.done = true;
+         if let Err(err) = applied { context.failure = Some(err); }
+      }
+      1
+   }
+   // SAFETY: initializes this worker thread for the property-store interfaces.
+   let started = unsafe { CoInitializeEx(ptr::null_mut(), APARTMENT_THREADED) } >= 0;
+   let mut context = Context { icon, command, done: false, failure: None };
+   // Startup sets the icon before GPUI creates its window on some builds.
+   // This runs on the icon worker, never the Discord UI thread.
+   for _ in 0..1200 {
+      // SAFETY: each borrows context only during this call.
+      unsafe { EnumWindows(each, (&raw mut context).addr().cast_signed()) };
+      if context.done { break; }
+      std::thread::sleep(std::time::Duration::from_millis(100));
+   }
+   if started {
+      // SAFETY: balances the successful initialization after COM objects were released.
+      unsafe { CoUninitialize() };
+   }
+   if let Some(err) = context.failure { return Err(err); }
+   if !context.done {
+      return Err(Error::Platform { message: "Snowcord window was not created before the icon timeout".into() });
+   }
+   Ok(())
 }
