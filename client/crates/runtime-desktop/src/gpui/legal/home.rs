@@ -13,7 +13,6 @@ use super::{
       RELEASE,
       RawDiv,
       general,
-      gpui_px,
    },
    buttons,
    flip,
@@ -126,32 +125,23 @@ pub(in super::super) fn render_tab(
    b.push_div(root, about)
 }
 
-/// What Snowcord is and whose work it builds on. A column, so that long
-/// lines wrap inside the card.
+/// Credits and links stay in flow instead of sharing the title's row.
 fn support(b: &Builder) -> RawDiv {
-   const NAVY: [f32; 4] = [0.60, 0.45, 0.12, 1.0];
-   let mut banner = b.v_stack(10.0);
-   b.style_div(&mut banner, |s| {
-      s.pad_xy(24.0, 20.0);
-      s.lengths(&s.at.corner_radii, gpui_px(14.0));
-      s.solid_background(NAVY);
-   });
-   banner = b.push_div(
-      banner,
-      b.text_block(
-         "Snowcord",
-         "An independent Phoenix plugin build. Preview releases and updates are available from \
-          heavenlysnow/snow-phoenix.",
-      ),
-   );
-   b.push_div(
-      banner,
-      b.text_block(
-         "Credits",
-         "Based on Legalcord Phoenix by conciers, Sunbird and the Illegalcord / Equicord / Vencord \
-          plugin projects.",
-      ),
-   )
+   let mut card = b.card(10.0, 18.0, 12.0, 0.18);
+   card = b.push_div(card, b.text_block(
+      "Welcome to Snowcord",
+      "Start with a few plugins, choose a theme and make this client your own.",
+   ));
+   if let Some(credits) = b.text_line(
+      "Based on Legalcord Phoenix by conciers, Sunbird and the Illegalcord / Equicord / Vencord projects.",
+      b.theme.muted, 12.0,
+   ) {
+      card = b.push_div(card, credits);
+   }
+   b.push_div(card, buttons(b, vec![
+      ("snowcord-repository", "Releases", BtnVariant::Secondary, link("https://github.com/hollowpeople/snowcord/releases")),
+      ("snowcord-support", "Help & Support", BtnVariant::Secondary, link("mailto:snowcord.inquiry@gmail.com")),
+   ]))
 }
 
 /// Switches backed by a theme file, by Windows or by a plugin of Sunbird's, in Illegalcord's order.

@@ -82,23 +82,6 @@ fn message(feature: F, id: u64, message: &Message) -> Option<Rendered> {
                 && (state::flag(feature, "showWebhookTagFully") || state::id(&json, "type") != Some(0) || json.get("message_reference").is_none());
             user_tag(user, message.guild(), message.channel(), true, webhook)
         }
-        #[cfg(plugin = "ShowBadgesInChat")]
-        F::ShowBadgesInChat => {
-            let author = message.json().get("author")?;
-            let user = state::id(&author, "id")?;
-            let mut badges = Vec::new();
-            if state::flag(feature, "showDiscordProfile") {
-                let flags = state::id(&author, "public_flags").or_else(|| state::id(&author, "flags")).or_else(|| with(|state| state.flags.get(&user).copied())).unwrap_or(0);
-                let names = reading::badges(flags);
-                if !names.is_empty() { badges.push((state::number(feature, "DiscordProfilePosition"), names.join(" · "))); }
-            }
-            if state::flag(feature, "showDiscordNitro") {
-                let name = match state::id(&author, "premium_type").or_else(|| with(|state| state.premiums.get(&user).copied())).unwrap_or(0) { 1 => Some("Discord Nitro Classic"), 2 => Some("Discord Nitro"), 3 => Some("Discord Nitro Basic"), _ => None };
-                if let Some(name) = name { badges.push((state::number(feature, "DiscordNitroPosition"), name.to_owned())); }
-            }
-            badges.sort_by(|a, b| a.0.total_cmp(&b.0));
-            if badges.is_empty() { None } else { beside(badges.into_iter().map(|(_, label)| label).collect::<Vec<_>>().join(" · "), GOLD) }
-        }
         #[cfg(plugin = "UserMessagesPronouns")]
         F::UserMessagesPronouns => {
             let json = message.json();
@@ -302,6 +285,11 @@ pub fn tag_data(json: &Value) -> Option<(u64, Vec<command_core::allowed::Overwri
 }
 
 fn person(feature: F, user: u64, place: &str) -> Option<Rendered> {
+    #[cfg(plugin = "ShowBadgesInChat")]
+    if feature == F::ShowBadgesInChat {
+        ask(feature, user, || Job::BadgeUser(user));
+        return crate::badges::render(user);
+    }
     let guild = ui::current_place().guild;
     match feature {
         #[cfg(plugin = "MoreUserTags")]
@@ -592,18 +580,6 @@ pub async fn kinds() {
         }
     });
     redraw(F::ChannelBadges, None);
-}
-
-/// Keeps only badge metadata from profiles Discord already requested.
-#[cfg(plugin = "ShowBadgesInChat")]
-pub fn badge_profile(json: &Value) {
-    let Some(who) = json.get("user") else { return };
-    let Some(user) = id(&who, "id") else { return };
-    with(|state| {
-        if let Some(flags) = id(&who, "public_flags").or_else(|| id(&who, "flags")) { state.flags.insert(user, flags); }
-        if let Some(premium) = id(json, "premium_type").or_else(|| id(&who, "premium_type")) { state.premiums.insert(user, premium); }
-    });
-    redraw(F::ShowBadgesInChat, None);
 }
 
 /// Keeps the pronouns of a profile Discord just loaded.

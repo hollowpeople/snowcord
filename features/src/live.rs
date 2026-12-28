@@ -262,6 +262,11 @@ fn read_up(channel: u64) {
 }
 
 async fn message(seen: Seen, json: &Value) {
+    #[cfg(plugin = "ShowBadgesInChat")]
+    if let Some(author) = json.get("author") {
+        crate::badges::author(&author, false);
+        return;
+    }
     let me = me();
     let mine = seen.author == me;
     let here = ui::current_place().channel == Some(seen.channel);

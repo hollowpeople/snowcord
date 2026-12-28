@@ -1650,6 +1650,7 @@ impl Builder {
          s.lengths(&s.at.corner_radii, gpui_px(radius_px));
          s.lengths(&s.at.padding, gpui_px(pad_px));
          s.hsla(s.at.border_color, border);
+         s.solid_background(self.theme.surface);
       });
       d
    }
@@ -1685,9 +1686,8 @@ impl Builder {
    #[cfg(any(windows, target_os = "linux"))]
    fn progress_bar(&self, done: f32) -> RawDiv {
       const BAR_PX: f32 = 6.0;
-      let pal = crate::mana_theme::sunbird_palette();
-      let track = crate::mana_theme::color_to_hsla(pal.border, Some(0.35));
-      let fill = crate::mana_theme::color_to_hsla(pal.accent, None);
+      let track = chrome::Theme::alpha(self.theme.border, 0.18);
+      let fill = self.theme.accent;
       let mut bar = self.raw_div();
       self.style_div(&mut bar, |s| {
          s.length(s.at.size[0], W_FULL);
@@ -3453,7 +3453,8 @@ pub fn render_sunbird_page(
    let Some(sym) = SYMBOLS.get() else {
       return false;
    };
-   let b = Builder::new(sym);
+   let mut b = Builder::new(sym);
+   b.theme = chrome::Theme::settings(b.theme);
 
    ACTIONS
       .lock()

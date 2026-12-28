@@ -11,6 +11,8 @@ macro_rules! is {
 }
 
 mod apps;
+#[cfg(plugin = "ShowBadgesInChat")]
+mod badges;
 mod calls;
 mod catalog;
 mod extra;
@@ -444,6 +446,8 @@ async fn run(job: Job) {
         Job::Guild(id) => marks::guild(id).await,
         #[cfg(any(plugin = "ShowRolesInChat", plugin = "ShowBadgesInChat", plugin = "MoreUserTags"))]
         Job::Member { guild, user } => marks::member(guild, user).await,
+        #[cfg(plugin = "ShowBadgesInChat")]
+        Job::BadgeUser(user) => badges::cached_user(user).await,
         #[cfg(plugin = "GuildPickerDumper")]
         Job::Dump(guild) => said(menus::dump(guild).await),
         #[cfg(plugin = "TypingFriends")]

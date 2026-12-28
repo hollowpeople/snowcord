@@ -97,6 +97,7 @@ def stage(args):
         for name in ["LICENSE", "CONTRIBUTORS.md", "docs/BRANDING.md"]:
             archive.write(ROOT / name, name)
         archive.write(ROOT / "client/LICENSE", "LICENSES/Sunbird-EUPL-1.2.txt")
+        archive.write(ROOT / "client/crates/runtime-desktop/src/native/assets/oneko/LICENSE", "LICENSES/Oneko-MIT.txt")
         archive.write(ROOT / "injector/assets/Inter-LICENSE.txt", "LICENSES/Inter-LICENSE.txt")
     origin = []
     for name in INPUTS:

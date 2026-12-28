@@ -59,7 +59,7 @@ SPECIAL = {
     "ImageFilename": "Labels appear under the message. Enable showFullUrl for full image links; Tenor, Giphy and Imgur always show their URL. Hover tooltips are unavailable.",
     "BetterPollDetails": "Counts and percentages appear below polls when Discord supplies results. Missing results are shown as unavailable. Voting controls stay unchanged.",
     "MoreUserTags": 'Labels use channel permissions and loaded member roles. Customize tagSettings with JSON such as {"ADMINISTRATOR":{"text":"Admin","showInChat":true,"showInNotChat":false}}. Missing fields use upstream defaults. Invalid JSON hides labels. Native APP tag replacement and profile badges are unavailable.',
-    "ShowBadgesInChat": "Show Discord profile and Nitro badge names separately, and change their order with the position options. Donor/contributor badges and icon layouts are unavailable.",
+    "ShowBadgesInChat": "Show small icons beside chat names. Open a profile to load extra badges. Use the profile and Nitro switches and positions to choose visibility and order.",
     "ShowSongName": "Shows Spotify activity already supplied by Discord, including initial server presences. Discord's own activity text stays unchanged.",
     "UserMessagesPronouns": "Uses the loaded server profile, falling back to global pronouns. Bot, system and automod messages stay unlabelled. Lowercase is the default; Capitalized preserves the profile's spelling.",
     "ShowHiddenThings": "Right-click a person in the open server for their timeout expiry, or a server for its invite pause status. Only data Discord returns is shown. Native timeout icons, server tooltips and the moderation dashboard are unavailable.",

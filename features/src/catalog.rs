@@ -135,7 +135,7 @@ features! {
         ScamLinkDetector "Warns about links on the Discord AntiScam list" [switch("toast", "Also show a popup", true)]
         UrlHighlighter "Tints messages with links that match" [lines("patterns", "Regular expressions, one per line", ""), color("tint", "Tint", "#faa61a")]
         PinIcon "Marks pinned messages" []
-        ShowBadgesInChat "Names Discord profile and Nitro badges in message headers. Donor/contributor badges and icon layouts are unavailable" [switch("showDiscordProfile", "Show Discord profile badges", true), switch("showDiscordNitro", "Show Nitro badges", true), number("DiscordProfilePosition", "Profile badge order", 6.0), number("DiscordNitroPosition", "Nitro badge order", 7.0)]
+        ShowBadgesInChat "Shows small Discord badge icons beside chat names. Some badges appear after opening a profile" [switch("showDiscordProfile", "Show Discord profile badges", true), switch("showDiscordNitro", "Show Nitro badges", true), number("DiscordProfilePosition", "Profile badge order", 6.0), number("DiscordNitroPosition", "Nitro badge order", 7.0)]
         ShowRolesInChat "Shows an author's highest visible role beside their name. Hide roles from the server menu" [switch("showBots", "Show roles on bots", false), switch("useRoleColor", "Use the role's color", true), text("excludedRoles", "Role IDs to hide, separated by commas", "")]
         UserMessagesPronouns "Shows pronouns beside names after Discord has loaded the person's profile" [pick("pronounsFormat", "Pronoun format", &[("LOWERCASE", "Lowercase"), ("CAPITALIZED", "Capitalized")]), switch("showSelf", "Show your own pronouns", true)]
         IrcColors "Puts a dot in each person's own color beside their name" []

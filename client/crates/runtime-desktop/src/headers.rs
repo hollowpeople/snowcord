@@ -794,6 +794,11 @@ fn append_icons(
    let mut parent = holder.unwrap_or(node);
    for icon in icons {
       let path = icon.path();
+      if let Some(index) = crate::icons::badge_index(path) {
+         parent = crate::composer::buttons::push_badge(parent, index);
+         if parent.is_null() { return if holder.is_some() { node } else { parent } }
+         continue;
+      }
       let mut leaf = [0u64; LEAF_WORDS];
       let leaf = leaf.as_mut_ptr().cast::<u8>();
       // SAFETY: the layout fits LEAF_WORDS. Discord copies the path and moves

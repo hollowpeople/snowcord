@@ -161,7 +161,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | ServerCloner | Copy Server in a server's menu makes a new server with the same roles and channels |
 | ServerInfo | Server details and locally loaded friends, blocked and ignored users. Native mutual-user tabs and profile popouts are unavailable |
 | ServerSearch | Ctrl+Shift+S or /servers finds a server by name |
-| ShowBadgesInChat | Names Discord profile and Nitro badges in message headers. Donor/contributor badges and icon layouts are unavailable |
+| ShowBadgesInChat | Shows small Discord badge icons beside chat names. Some badges appear after opening a profile |
 | ShowConnections | Linked accounts and public GitHub organizations from the user menu. Native profile icons, spacing and modal placement are unavailable |
 | ShowHiddenChannels | Lists the names and topics of channels closed to you, in a server's menu |
 | ShowHiddenThings | Member timeouts and invite pause status from person/server menus. Native icons, tooltips and mod view are unavailable |

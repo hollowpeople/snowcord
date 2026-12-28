@@ -26,6 +26,7 @@ use phoenix_runtime::{
 mod activity;
 mod apps;
 mod lock;
+mod oneko;
 mod overlay;
 mod sound;
 mod wave;

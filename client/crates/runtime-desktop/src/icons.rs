@@ -42,6 +42,7 @@ type SvgPathFn = unsafe extern "C" fn(*mut u8, *mut u8, *const u8, usize) -> *mu
 static ORIG_SVG_PATH: OnceLock<SvgPathFn> = OnceLock::new();
 
 const PREFIX: &str = "sunbird/icons/";
+pub(crate) const SNOWCORD_MARK: &str = "sunbird/icons/snowcord-mark-santa.png";
 /// Longest accepted icon value.
 pub const MAX_SVG: usize = 64 * 1024;
 const MAX_ICONS: usize = 1024;
@@ -282,8 +283,64 @@ fn mana_icon(path: &str) -> Option<String> {
    Some(phoenix_themes::icon_name(name))
 }
 
+static BADGES: &[(&str, &[u8])] = include!("badge_assets.in");
+// Append-only so indices held by live GPUI nodes stay valid. Limit new CDN entries.
+static EXTRA: RwLock<Vec<&'static str>> = RwLock::new(Vec::new());
+
+pub(crate) fn badge_path(uri: &str) -> Option<&'static str> {
+   let file = uri.strip_prefix("https://cdn.discordapp.com/badge-icons/")?;
+   let hash = file.strip_suffix(".png")?;
+   if !matches!(hash.len(), 32 | 64) || !hash.bytes().all(|c| c.is_ascii_hexdigit()) {
+      return None;
+   }
+   if let Some(&(path, _)) = BADGES.iter().find(|(p, _)| p.ends_with(file)) {
+      return Some(path);
+   }
+   let mut extra = EXTRA.write().ok()?;
+   if let Some(path) = extra.iter().find(|p| **p == uri) { return Some(*path) }
+   if extra.len() >= 256 { return None }
+   let path = gpui::intern_str(uri);
+   extra.push(path);
+   Some(path)
+}
+
+pub(crate) fn badge_index(path: &str) -> Option<usize> {
+   if path.starts_with("sunbird/icons/discord-badges/") {
+      return BADGES.iter().position(|(name, _)| *name == path);
+   }
+   if !path.starts_with("https://cdn.discordapp.com/badge-icons/") { return None }
+   EXTRA.read().ok()?.iter().position(|p| *p == path).map(|i| BADGES.len() + i)
+}
+
+pub(crate) fn badge_source(index: usize) -> Option<&'static str> {
+   if let Some(&(path, _)) = BADGES.get(index) { return Some(path) }
+   EXTRA.read().ok()?.get(index - BADGES.len()).copied()
+}
+
+#[test]
+fn badge_sources_are_restricted_and_stable() {
+   for (index, &(path, bytes)) in BADGES.iter().enumerate() {
+      assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+      let url = path.replace("sunbird/icons/discord-badges/", "https://cdn.discordapp.com/badge-icons/");
+      assert_eq!(badge_path(&url), Some(path));
+      assert_eq!(badge_index(path), Some(index));
+      assert_eq!(badge_source(index), Some(path));
+   }
+   for uri in ["https://example.com/a.png", "https://cdn.discordapp.com/badge-icons/../a.png",
+               "https://cdn.discordapp.com/badge-icons/0123456789abcdef0123456789abcdef.png?q"] {
+      assert!(badge_path(uri).is_none());
+   }
+}
+
 /// The icon at `path` in a fresh `Vec` from Discord's allocator.
+
 fn copy_icon(path: &str) -> Option<Loaded> {
+   if let Some((_, bytes)) = BADGES.iter().find(|(name, _)| *name == path) {
+      return copy_bytes(bytes);
+   }
+   if path == SNOWCORD_MARK {
+      return copy_bytes(include_bytes!("gpui/assets/snowcord-mark-santa.png"));
+   }
    let svg = ICONS
       .read()
       .unwrap_or_else(PoisonError::into_inner)

@@ -19,6 +19,12 @@ use windows_sys::Win32::{
       WPARAM,
    },
    Graphics::Gdi::{
+      BI_RGB,
+      BITMAPINFO,
+      BITMAPINFOHEADER,
+      DIB_RGB_COLORS,
+      RGBQUAD,
+      SetDIBitsToDevice,
       CreateSolidBrush,
       DeleteObject,
       Ellipse,
@@ -62,6 +68,7 @@ use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
 use super::{
    Hold,
    newest,
+   oneko,
    windows::{
       KEYS,
       in_front,
@@ -185,7 +192,7 @@ fn run() {
    }
    // SAFETY: the window just made, by the thread that owns it.
    unsafe { SetLayeredWindowAttributes(window, CLEAR, 0, LWA_COLORKEY) };
-   let mut scene = Scene { place: None, flakes: Vec::new(), dice: Dice(0x9e37_79b9), animal: (0.0, 0.0), steps: 0, bits: Vec::new(), keys: KEYS.load(Ordering::Relaxed) };
+   let mut scene = Scene { place: None, flakes: Vec::new(), dice: Dice(0x9e37_79b9), animal: (0.0, 0.0), cat: oneko::Cat::default(), steps: 0, bits: Vec::new(), keys: KEYS.load(Ordering::Relaxed) };
    loop {
       let (snow, animal, party) = wanted();
       if (snow, animal, party) == (None, None, None) {
@@ -236,6 +243,7 @@ struct Scene {
    dice:   Dice,
    animal: (f32, f32),
    steps:  u32,
+   cat:    oneko::Cat,
    bits:   Vec<Bit>,
    /// Keys the confetti was thrown for.
    keys:   u32,
@@ -298,7 +306,8 @@ impl Scene {
          let mut mouse = POINT { x: 0, y: 0 };
          // SAFETY: writes the point only.
          unsafe { GetCursorPos(&raw mut mouse) };
-         self.follow((mouse.x - left) as f32, (mouse.y - top) as f32, wide, high);
+         let movement = self.follow((mouse.x - left) as f32, (mouse.y - top) as f32, wide, high);
+         self.cat.step(movement, self.steps);
          self.draw(on, animal);
       }
       // SAFETY: the DC taken above.
@@ -338,7 +347,8 @@ impl Scene {
    }
 
    /// Runs towards the pointer and stops a little below it.
-   fn follow(&mut self, x: f32, y: f32, wide: i32, high: i32) {
+   fn follow(&mut self, x: f32, y: f32, wide: i32, high: i32) -> (f32, f32) {
+      let before = self.animal;
       let (dx, dy) = (x + 14.0 - self.animal.0, y + 18.0 - self.animal.1);
       let far = dx.hypot(dy);
       if far > 26.0 {
@@ -348,15 +358,41 @@ impl Scene {
       }
       self.animal.0 = self.animal.0.clamp(0.0, (wide - 36).max(0) as f32);
       self.animal.1 = self.animal.1.clamp(0.0, (high - 36).max(0) as f32);
+      (self.animal.0 - before.0, self.animal.1 - before.1)
    }
 
    fn draw(&self, on: HDC, animal: Animal) {
       let (x, y) = (self.animal.0 as i32, self.animal.1 as i32);
+      if animal == Animal::Cat {
+         let pixels = self.cat.pixels();
+         let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+               biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+               biWidth: oneko::SIDE as i32,
+               biHeight: -(oneko::SIDE as i32),
+               biPlanes: 1,
+               biBitCount: 32,
+               biCompression: BI_RGB,
+               biSizeImage: 0,
+               biXPelsPerMeter: 0,
+               biYPelsPerMeter: 0,
+               biClrUsed: 0,
+               biClrImportant: 0,
+            },
+            bmiColors: [RGBQUAD { rgbBlue: 0, rgbGreen: 0, rgbRed: 0, rgbReserved: 0 }],
+         };
+         // SAFETY: a live DC, a top-down 32-bit bitmap, and all 32 rows in pixels.
+         unsafe {
+            SetDIBitsToDevice(on, x, y, 32, 32, 0, 0, 0, 32,
+               pixels.as_ptr().cast(), &raw const info, DIB_RGB_COLORS);
+         }
+         return;
+      }
       let hop = i32::from(self.steps / 5 % 2 == 0);
-      let (body, dark) = match animal {
-         Animal::Cat => (Paint::new(0x0045_a5f5), Paint::new(0x0020_2020)),
-         Animal::Dog => (Paint::new(0x0055_80a8), Paint::new(0x0020_2020)),
-         Animal::Ghost => (Paint::new(WHITE), Paint::new(0x0040_2020)),
+      let (body, dark) = if animal == Animal::Ghost {
+         (Paint::new(WHITE), Paint::new(0x0040_2020))
+      } else {
+         (Paint::new(0x0055_80a8), Paint::new(0x0020_2020))
       };
       if animal == Animal::Ghost {
          body.dot(on, x + 5, y + hop, 24, 26);
@@ -369,7 +405,7 @@ impl Scene {
             body.dot(on, x + foot, y + 26 + (hop + foot) % 2, 5, 7);
          }
          body.dot(on, x + 28, y + 10 - hop, 5, 12);
-         let ears = if animal == Animal::Cat { (0, 6, 8) } else { (-1, 9, 10) };
+         let ears = (-1, 9, 10);
          body.dot(on, x + 2, y + ears.0 + hop, ears.1, ears.2);
          body.dot(on, x + 14, y + ears.0 + hop, ears.1, ears.2);
          body.dot(on, x + 2, y + 4 + hop, 19, 16);

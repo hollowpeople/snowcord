@@ -960,7 +960,8 @@ struct Run {
 impl Run {
     fn new(engine: Engine, folder: std::path::PathBuf, host: Host) -> Self {
         let store = Store::new(&engine, host);
-        let names = catalog::LIST.iter().map(|plugin| plugin.key.to_owned()).collect();
+        let excluded = include_str!("../../../excluded-plugins.txt");
+        let names = catalog::LIST.iter().filter(|plugin| !excluded.lines().any(|name| plugin.key == name)).map(|plugin| plugin.key.to_owned()).collect();
         Self { engine, folder, known: BTreeMap::new(), kept: BTreeMap::new(), on: String::new(), store, instance: None, names, seen: BTreeSet::new(), failed: 0, passed: 0, slowest: BTreeMap::new() }
     }
 
@@ -1133,6 +1134,29 @@ impl Run {
 
     fn index(&self, feature: &str) -> u32 {
         catalog::LIST.iter().find(|plugin| plugin.key == feature).unwrap_or_else(|| panic!("no plugin {feature}")).id as u32
+    }
+
+    /// Require exactly one name decorator and read its icon-only output.
+    async fn badge_icons(&mut self, user: u64) -> Result<Vec<String>> {
+        let index = self.index("ShowBadgesInChat");
+        let entries: Vec<_> = self.host().decorators.values().filter(|(tag, _)| tag % 1000 == index).cloned().collect();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].1, "author-name");
+        let mut icons = vec![];
+        let Val::Option(rendered) = self.call("ui-handler", "render", &[Val::U32(entries[0].0), Val::U64(user)], true).await? else { bail!("render") };
+        if let Some(rendered) = rendered {
+            let Val::List(pieces) = field(&rendered, "pieces") else { bail!("pieces") };
+            for piece in pieces {
+                assert!(string(field(piece, "text")).is_empty());
+                let Val::List(images) = field(piece, "icons") else { bail!("icons") };
+                for image in images {
+                    let Val::Option(Some(uri)) = field(image, "uri") else { bail!("badge URI") };
+                    let path = string(uri);
+                    icons.push(path.strip_prefix("https://cdn.discordapp.com/badge-icons/").unwrap().strip_suffix(".png").unwrap().to_owned());
+                }
+            }
+        }
+        Ok(icons)
     }
 
     /// The words `feature` draws for `id`, drawing twice so that work done in between counts.

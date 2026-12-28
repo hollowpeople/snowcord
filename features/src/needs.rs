@@ -110,7 +110,7 @@ pub const PLACES: &[(F, &str)] = &[
     (F::MarkdownTables, "message-content-markup"),
     (F::UrlHighlighter, "message-row"),
     (F::PinIcon, "message-mark"),
-    (F::ShowBadgesInChat, "message-header"),
+    (F::ShowBadgesInChat, "author-name"),
     (F::ShowRolesInChat, "author-name"),
     (F::UserMessagesPronouns, "message-header"),
     (F::IrcColors, "author-name"),

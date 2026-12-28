@@ -608,29 +608,61 @@ pub mod buttons {
       if empty {
          return node;
       }
-      let Some(fns) = ACCOUNT_NODE_FNS.get() else {
-         return node;
-      };
-      let Some(rc) = gpui::alloc_rc_u64(1) else {
-         return node;
-      };
+      push_component(node, ACCOUNT_NODE_KEY, 1, &ACCOUNT_NODE_VTBL).unwrap_or(node)
+   }
+
+   fn push_component(
+      node: *mut c_void,
+      key: &'static str,
+      value: u64,
+      vtable: &'static RcFnVtbl,
+   ) -> Option<*mut c_void> {
+      let fns = ACCOUNT_NODE_FNS.get()?;
+      let rc = gpui::alloc_rc_u64(value)?;
       let mut element = gpui::Scratch::<ACCOUNT_NODE_CAP>::zeroed();
-      // SAFETY: `fns` was located and ABI-checked from Discord's `row-ring`
-      // builder; `element` holds the component struct, `rc` is owned by the
-      // component and freed by Discord using `ACCOUNT_NODE_VTBL`, and `push`
-      // moves `element` into `node`.
+      // SAFETY: the located component owns the Rc<u64> and the node takes the leaf.
       unsafe {
          let fallback = (fns.node_new)();
-         (fns.component)(
-            element.as_mut_ptr(),
-            ACCOUNT_NODE_KEY.as_ptr(),
-            ACCOUNT_NODE_KEY.len(),
-            rc,
-            &raw const ACCOUNT_NODE_VTBL,
-            fallback,
-         );
-         (fns.push)(node, element.as_mut_ptr())
+         (fns.component)(element.as_mut_ptr(), key.as_ptr(), key.len(), rc, vtable, fallback);
+         Some((fns.push)(node, element.as_mut_ptr()))
       }
+   }
+
+   pub(crate) fn push_badge(node: *mut c_void, index: usize) -> *mut c_void {
+      let Some(path) = crate::icons::badge_source(index) else { return node };
+      if node.is_null() || !gpui::located() { return node }
+      push_component(node, path, index as u64, &BADGE_VTBL).unwrap_or(node)
+   }
+
+   static BADGE_VTBL: RcFnVtbl = RcFnVtbl {
+      drop_in_place: noop_drop as *const c_void,
+      ..RcFnVtbl::for_u64(call_badge as *const c_void)
+   };
+
+   fn badge_element(index: u64, app: usize) -> Option<RawAnyElement> {
+      panic::catch_unwind(AssertUnwindSafe(|| {
+         let path = crate::icons::badge_source(usize::try_from(index).ok()?)?;
+         gpui::with_app(ptr::with_exposed_provenance_mut(app), || {
+            gpui::image_any(path, 16.0, 16.0, 0.0)
+         })
+      })).ok().flatten().or_else(|| gpui::div_any(raw_div()?))
+   }
+
+   #[cfg(not(arm64_desktop))]
+   unsafe extern "C" fn call_badge(
+      out: *mut RawAnyElement, data: *const u64, _window: usize, app: usize,
+   ) -> *mut RawAnyElement {
+      // SAFETY: the component carries an Rc<u64> and Discord supplies the return slot.
+      if let Some(element) = badge_element(unsafe { *data }, app) {
+         unsafe { out.write(element) };
+      }
+      out
+   }
+
+   #[cfg(arm64_desktop)]
+   unsafe extern "C" fn call_badge(data: *const u64, _window: usize, app: usize) -> RawAnyElement {
+      // SAFETY: the component carries the badge index as an Rc<u64>.
+      badge_element(unsafe { *data }, app).unwrap_or_else(RawAnyElement::zeroed)
    }
 
    static ACCOUNT_NODE_VTBL: RcFnVtbl = RcFnVtbl {

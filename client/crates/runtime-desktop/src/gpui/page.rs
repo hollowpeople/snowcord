@@ -16,7 +16,6 @@ use super::{
    BtnSize,
    BtnVariant,
    Builder,
-   RELEASE,
    RawAnyElement,
    RawDiv,
    SELECT_FN_VTBL,
@@ -49,18 +48,17 @@ pub(super) fn render(
    b.style_div(&mut page, |s| {
       s.length(s.at.size[0], W_FULL);
       s.set(s.at.align_items, ALIGN_CENTER);
+      s.pad_xy(20.0, 24.0);
+      s.solid_background(b.theme.canvas);
    });
-   let mut column = b.v_stack(14.0);
+   let mut column = b.v_stack(20.0);
    b.style_div(&mut column, |s| {
       s.length(s.at.size[0], W_FULL);
       s.length(s.at.max_size[0], gpui_px(chrome::CONTENT_WIDTH));
    });
 
-   if ui.tab == Tab::Catalog {
-      column = b.push_div(column, hero(b, all));
-   } else if matches!(ui.tab, Tab::General | Tab::Plugins | Tab::Themes | Tab::Updater)
-      && let Some(chips) = chips(b)
-   {
+   column = b.push_div(column, header(b, ui.tab, all));
+   if let Some(chips) = chips(b) {
       column = b.push_div(column, chips);
    }
    if !crate::settings::has_sidebar_pages() {
@@ -100,57 +98,68 @@ pub(super) fn render(
    b.write_any(page, sret);
 }
 
-/// The one card above every tab: which Sunbird this is, what state it is in,
-/// and the two actions that matter everywhere.
-fn hero(b: &Builder, all: &[PluginInfo]) -> RawDiv {
-   let total = all.len();
+/// A compact brand header shared by every settings page.
+fn header(b: &Builder, tab: Tab, all: &[PluginInfo]) -> RawDiv {
    let enabled = all.iter().filter(|plugin| plugin.state.is_on()).count();
-   let counts = if total == 0 {
-      format!("v{RELEASE} · No plugins installed yet")
-   } else {
-      format!("v{RELEASE} · {enabled} of {total} plugins on")
-   };
-
-   let mut hero = b.card(10.0, 18.0, 12.0, 0.24);
-   let mut top = b.h_row(16.0, true);
+   let mut header = b.card(12.0, 20.0, 12.0, 0.18);
+   let mut top = b.h_row(14.0, false);
+   if let Some(mut mark) = super::image_any(crate::icons::SNOWCORD_MARK, 52.0, 52.0, 10.0) {
+      b.push_any(&mut top, &mut mark);
+   }
    let mut names = b.v_stack(4.0);
-   // The styled lines need optional symbols; a build without them still names
-   // Sunbird and its version through the required text block.
+   b.style_div(&mut names, |s| {
+      s.length(s.at.min_size[0], gpui_px(0.0));
+      s.length(s.at.size[0], W_FULL);
+      s.float(s.at.flex_shrink, 1.0);
+   });
+   if let Some(brand) = b.text_line_weighted("SNOWCORD", b.theme.accent, 12.0, Some(600.0)) {
+      names = b.push_div(names, brand);
+   }
+   let title = if tab == Tab::General { "Personalise your client" } else { tab.title() };
+   let subtitle = match tab {
+      Tab::General => "Your plugins, your themes, your Snowcord.",
+      Tab::Plugins => "Find your favourites and make Discord work for you.",
+      Tab::Themes => "A new look, with your own colours and finishing touches.",
+      Tab::Updater => "Keep your plugins and client up to date.",
+      Tab::Changelog => "What's new and what's changed in Snowcord.",
+      Tab::Cloud => "Keep your settings in sync through a folder you choose.",
+      Tab::Backup => "Save your setup or bring an existing one with you.",
+      Tab::Diagnostics => "See what your client and plugins use on this computer.",
+      Tab::ProfileSets => "Keep your profile styles together.",
+      Tab::Hardened => "Choose what your client should trust.",
+      Tab::Osint => "Public information tools and service lookups.",
+      Tab::Mutual => "This plugin has been retired from current Snowcord builds.",
+      Tab::Presence => "Try presence ideas in a local sandbox.",
+      Tab::Trail => "Review your activity from this session.",
+      Tab::Catalog => "Browse the Sunbird plugin catalog.",
+   };
    match (
-      b.text_line_weighted("Snowcord", b.theme.text, 24.0, Some(600.0)),
-      b.text_line(&counts, b.theme.muted, 14.0),
+      b.text_line_weighted(title, b.theme.text, 24.0, Some(600.0)),
+      b.text_line(subtitle, b.theme.muted, 13.0),
    ) {
-      (Some(title), Some(sub)) => {
+      (Some(title), Some(subtitle)) => {
          names = b.push_div(names, title);
-         names = b.push_div(names, sub);
+         names = b.push_div(names, subtitle);
       },
-      _ => names = b.push_div(names, b.text_block("Snowcord", &counts)),
+      _ => names = b.push_div(names, b.text_block(title, subtitle)),
    }
-   top = b.push_div(top, names);
-
-   let mut actions = b.h_row(8.0, false);
-   actions = b.push_button(
-      actions,
-      "sunbird-header-reload",
-      "Reload All",
-      BtnVariant::Secondary,
-      BtnSize::Medium,
-      Action::ReloadAll,
-   );
-   actions = b.push_button(
-      actions,
-      "sunbird-header-devtools",
-      "DevTools",
-      BtnVariant::Secondary,
-      BtnSize::Medium,
-      Action::OpenDevTools,
-   );
-   top = b.push_div(top, actions);
-   hero = b.push_div(hero, top);
-   match chips(b) {
-      Some(chips) => b.push_div(hero, chips),
-      None => hero,
+   header = b.push_div(header, b.push_div(top, names));
+   if let Some(counts) = b.text_line(
+      &format!("{enabled} of {} plugins enabled", all.len()), b.theme.accent, 12.0,
+   ) {
+      header = b.push_div(header, counts);
    }
+   if tab == Tab::Catalog {
+      let mut actions = b.h_row(8.0, false);
+      for (id, label, action) in [
+         ("sunbird-header-reload", "Reload All", Action::ReloadAll),
+         ("sunbird-header-devtools", "DevTools", Action::OpenDevTools),
+      ] {
+         actions = b.push_button(actions, id, label, BtnVariant::Secondary, BtnSize::Medium, action);
+      }
+      header = b.push_div(header, actions);
+   }
+   header
 }
 
 /// Chips for what needs a look, if anything does.

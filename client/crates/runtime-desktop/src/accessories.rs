@@ -268,6 +268,18 @@ impl RenderedAccessory {
 fn icon_of(glyph: &Glyph) -> Option<gpui::Icon> {
    /// Frames an animated icon keeps, so one plugin cannot fill the icon store.
    const MAX_FRAMES: usize = 60;
+   // The WASM host checked image grants. Limit header images to Discord badge hashes.
+   if let Some(uri) = glyph.uri.as_deref()
+      && let Some(path) = crate::icons::badge_path(uri)
+   {
+      return Some(gpui::Icon {
+         frames: [path].into(),
+         frame_ms: 100,
+         color: None,
+         uri: Some(path.into()),
+         radius: 0,
+      });
+   }
    let frames = glyph
       .frames
       .iter()

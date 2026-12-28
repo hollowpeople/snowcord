@@ -1,5 +1,23 @@
 # Snowcord
 
+## Snowcord 2026.12.28.0002
+
+- ShowBadgesInChat draws 16 px Discord icons only beside author names. Repeated messages do not receive a separate badge row. Profile-only badges appear after Discord loads the profile.
+
+## Snowcord 2026.12.28.0001 CursorBuddy artwork
+
+- Replaced CursorBuddy's procedural Cat with the classic Oneko sprite sheet used by Vencord, from adryd325/oneko.js. Preserved the upstream MIT notice and source attribution.
+- Added native eight-direction walking, resting, grooming and sleeping frames. Sprite data is decoded at build time and bundled; no upstream JavaScript runs and no runtime download is needed.
+- Retained Dog/Ghost drawings, existing animal settings, pointer following and click-through overlay behavior. The native icy-blue settings changes are included.
+
+## Snowcord 2026.12.27.0005 native settings styling
+
+- Brought the icy-blue settings design into the native GPUI pages: charcoal surfaces, blue headings and borders, a compact shared brand header, and the approved S logo with Santa hat.
+- Kept the 15 sidebar destinations, native controls, plugin settings, search/filter actions and 20-card pagination. Plugin cards use muted descriptions, clearer enabled borders and hover outlines.
+- Scoped settings colors so chat decorations and Discord's global theme stay unchanged. Light themes keep native surfaces with a darker blue accent.
+- Replaced the old home banner with flowing welcome/credits content and current release/support links. The retired MutualScanner tab displays a notice instead of offering installation.
+- Local build and test validation is recorded in docs/NATIVE_SETTINGS.md in the main project. Live native layout remains unverified until installed and checked in settings.
+
 ## Snowcord 2026.12.27.0004 diagnostics note
 
 - Added a note below the diagnostics memory counters explaining whole-process working-set memory, shared pages, Task Manager differences and peak usage. The measurements and labels are unchanged.

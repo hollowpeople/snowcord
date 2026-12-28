@@ -231,7 +231,7 @@ const LIST: &[(&str, &str)] = &[
    ("serversearch", "Press Ctrl+Shift+S to search your servers.\nType /servers in the message box: find one of your servers."),
    ("sessionnotifier", "There is no button. It works by itself while it is on."),
    ("shortcutscreenshare", "Set the shortcuts in its options. They work in any window."),
-   ("showbadgesinchat", "Show Discord profile and Nitro badge names separately, and change their order with the position options. Donor/contributor badges and icon layouts are unavailable.\nIt shows in the message header."),
+   ("showbadgesinchat", "Show small icons beside chat names. Open a profile to load extra badges. Use the profile and Nitro switches and positions to choose visibility and order.\nIt shows beside names in the chat."),
    ("showconnections", "The user-menu list includes verified labels, account links and optional public GitHub organizations. Organization lookups contact GitHub only when opening this list with the option enabled. Native profile icons, spacing, modal placement and OpenInApp integration are unavailable.\nRight-click a person and pick “Show Connections”."),
    ("showhiddenchannels", "Right-click a server's icon and pick “Hidden Channels”."),
    ("showhiddenthings", "Right-click a person in the open server for their timeout expiry, or a server for its invite pause status. Only data Discord returns is shown. Native timeout icons, server tooltips and the moderation dashboard are unavailable.\nRight-click a person and pick “Member Timeout”.\nRight-click a server's icon and pick “Invite Pause Status”."),

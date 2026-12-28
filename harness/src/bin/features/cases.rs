@@ -1,7 +1,7 @@
 /// Every plugin started by itself: no warnings, and something to do.
 async fn each(run: &mut Run) -> Result<()> {
     let names = run.names.clone();
-    run.check("206 plugins", names.len() == 206, names.len());
+    run.check("203 plugins", names.len() == 203, names.len());
     for name in names {
         run.only(&[&name]).await?;
         let hooks = run.host().live.len();
@@ -9,7 +9,7 @@ async fn each(run: &mut Run) -> Result<()> {
         let logs: Vec<String> = logs.into_iter().filter(|line| !line.starts_with("info")).collect();
         run.check(&format!("start {name}"), logs.is_empty(), logs);
         // The clock, looks and settings tabs need no hook of their own.
-        let bare = ["OSINTToolkit", "MutualScanner", "PresenceLab", "ScheduledMessages", "StatusCycler", "ClanSwitcher", "KeepCurrentChannel", "FavoriteEmojiFirst", "FontLoader", "CustomFolderIcons", "MusicRichPresence", "RichPresence", "GpuBinder", "ClientIcon"].contains(&name.as_str());
+        let bare = ["OSINTToolkit", "PresenceLab", "ScheduledMessages", "StatusCycler", "ClanSwitcher", "KeepCurrentChannel", "FavoriteEmojiFirst", "FontLoader", "CustomFolderIcons", "MusicRichPresence", "RichPresence", "GpuBinder", "ClientIcon"].contains(&name.as_str());
         run.check(&format!("start {name}: hooks"), hooks > 0 || bare, hooks);
         let file = std::fs::read(run.folder.join(format!("{name}.wasm")))?;
         let says = |part: &str| file.windows(part.len()).any(|bytes| bytes == part.as_bytes());
@@ -393,11 +393,9 @@ async fn marks(run: &mut Run) -> Result<()> {
     }
 
     run.only(&["ShowBadgesInChat"]).await?;
-    let mut json = said(202, "hi");
-    json["author"]["public_flags"] = json!(1 << 22);
-    run.emit("MESSAGE_CREATE", json).await?;
-    let drawn = run.under("ShowBadgesInChat", message(900, ANN, "hi", json!({"author": {"id": ANN.to_string(), "public_flags": 1 << 22}}))).await?;
-    run.check("ShowBadgesInChat", drawn.as_deref() == Some(" Active Developer"), drawn);
+    run.emit("MESSAGE_CREATE", message(202, ANN, "hi", json!({"author": {"id": ANN.to_string(), "public_flags": 1 << 22}}))).await?;
+    let drawn = run.badge_icons(ANN).await?;
+    run.check("ShowBadgesInChat: author only", drawn == ["6bdc42827a38498929a4920da12695d9"], drawn);
     run.only(&["ShowRolesInChat"]).await?;
     let drawn = run.drawn("ShowRolesInChat", BOB).await?;
     run.check("ShowRolesInChat", drawn.as_deref() == Some(" Admin"), drawn);
@@ -1188,27 +1186,6 @@ async fn tabs(run: &mut Run) -> Result<()> {
     let page = run.page();
     run.check("OSINTToolkit: status", page.contains("API: operational"), &page);
 
-    run.only(&["MutualScanner"]).await?;
-    run.tab().await?;
-    run.click("Scan Chosen Servers").await?;
-    let told = run.shown("Switch on a server");
-    let seen = run.host().shown.clone();
-    run.check("MutualScanner: none chosen", told, &seen);
-    run.click("Rustaceans").await?;
-    run.click("Scan Chosen Servers").await?;
-    run.settle(2).await?;
-    let page = run.page();
-    run.check("MutualScanner", page.contains("Cat, friends with Ann") && page.contains("Looked at 1 people") && page.contains("Found (1 of 1"), &page);
-    run.click("Scan Chosen Servers").await?;
-    run.settle(2).await?;
-    let page = run.page();
-    run.check("MutualScanner: once each", page.contains("Looked at 0 people"), &page);
-    let writes = run.host().writes.clone();
-    run.check("MutualScanner: only reads", writes.is_empty(), &writes);
-    run.click("Forget Results").await?;
-    let page = run.page();
-    run.check("MutualScanner: forget", page.contains("Found (0 of 0"), &page);
-
     run.only(&["PresenceLab"]).await?;
     run.tab().await?;
     run.fill(0, "Night shift").await?;
@@ -1346,12 +1323,6 @@ async fn native(run: &mut Run) -> Result<()> {
 }
 
 async fn calls(run: &mut Run) -> Result<()> {
-    run.only(&["AutoModBypass"]).await?;
-    run.sends("AutoModBypass", "ab <@1> https://a.b/c <:cat:31>d", "\u{1D51E}\u{1D51F} <@1> https://a.b/c <:cat:31>\u{1D521}").await?;
-    run.set("AutoModBypass_style", typed("fullWidth")).await?;
-    run.sends("AutoModBypass: another style", "Hi!", "\u{FF28}\u{FF49}!").await?;
-    run.set("AutoModBypass_style", typed("fraktur")).await?;
-
     let still = json!({});
     for (name, want) in [("StaffDetector", ["Staff in your call | Ann can", "Staff in your call | Bob can"].as_slice()), ("DetectBlock", &["Blocked | Bob is in your call"])] {
         run.only(&[name]).await?;
@@ -1372,17 +1343,6 @@ async fn calls(run: &mut Run) -> Result<()> {
     run.menu("DetectBlock", "user", None, ANN).await?;
     let good = run.shown("Bob seems to have blocked you") && run.shown("Ann hasn't blocked you");
     run.check("DetectBlock: from the menu", good, ());
-
-    run.only(&["FakeMuteAndDeafen"]).await?;
-    let frame = json!({"guild_id": GUILD.to_string(), "channel_id": VOICE.to_string(), "self_mute": false, "self_deaf": false, "self_video": false});
-    let out = sent_voice(run, &frame).await?;
-    run.check("FakeMuteAndDeafen: muted", out["self_mute"] == true && out["self_deaf"] == false && out["channel_id"] == frame["channel_id"], &out);
-    run.set("FakeMuteAndDeafen_deafen", Val::Variant("switch".to_owned(), Some(Box::new(Val::Bool(true))))).await?;
-    let out = sent_voice(run, &frame).await?;
-    run.check("FakeMuteAndDeafen: deafened", out["self_mute"] == true && out["self_deaf"] == true, &out);
-    let gone = json!({"guild_id": null, "channel_id": null, "self_mute": false, "self_deaf": false});
-    let out = sent_voice(run, &gone).await?;
-    run.check("FakeMuteAndDeafen: leaving", out == gone, &out);
 
     run.only(&["RandomVoice"]).await?;
     let none = run.command("random-voice", &[]).await?;
@@ -1409,12 +1369,6 @@ async fn calls(run: &mut Run) -> Result<()> {
     let quiet = !run.shown("You were in this call");
     run.check("VoiceRejoin", back && quiet, (back, quiet));
     Ok(())
-}
-
-/// The voice state that goes out for `frame`.
-async fn sent_voice(run: &mut Run, frame: &Json) -> Result<Json> {
-    let verdict = run.call("gateway-send-handler", "on-send", &[Val::U32(0), Val::U32(4), text(frame.to_string())], true).await?;
-    Ok(if let Val::Variant(_, Some(new)) = verdict { serde_json::from_str(&string(&new)).unwrap() } else { frame.clone() })
 }
 
 /// The presence that goes out for `frame`.
@@ -1796,28 +1750,30 @@ async fn apps(run: &mut Run) -> Result<()> {
     run.check("ForceOwnerCrown ownership changes", before.as_deref() == Some(" 👑") && partial == before && old.is_none() && new == before, (before, partial, old, new));
 
     run.only(&["ShowBadgesInChat"]).await?;
-    let badge_message = |flags, premium| message(921, ANN, "hi", json!({"author": {"id": ANN.to_string(), "public_flags": flags, "premium_type": premium}}));
-    let default = run.under("ShowBadgesInChat", badge_message(1 << 22, 3)).await?;
+    let nitro = "43aa87a32b12a410943ab55ccf290b34";
+    let staff = "5e74e9b61934fc1f67c65515d1f7e60d";
+    let tier = "4f33c4a9c64ce221936bd256c356f91f";
+    for mid in [921, 922] {
+        run.emit("MESSAGE_CREATE", message(mid, ANN, "hi", json!({"author":{"id":ANN.to_string(),"public_flags":1,"premium_type":3}}))).await?;
+    }
+    let initial = run.badge_icons(ANN).await?;
+    let other = run.badge_icons(BOB).await?;
+    run.check("ShowBadgesInChat grouped and isolated", initial == [staff, nitro] && other.is_empty(), (initial, other));
     run.set("ShowBadgesInChat_DiscordNitroPosition", variant("number", Some(Val::Float64(0.0)))).await?;
-    let reordered = run.under("ShowBadgesInChat", badge_message(1 << 22, 3)).await?;
+    let reordered = run.badge_icons(ANN).await?;
     run.set("ShowBadgesInChat_showDiscordProfile", yes(false)).await?;
-    let nitro = run.under("ShowBadgesInChat", badge_message(1 << 22, 1)).await?;
+    let solo = run.badge_icons(ANN).await?;
     run.set("ShowBadgesInChat_showDiscordNitro", yes(false)).await?;
-    let hidden = run.under("ShowBadgesInChat", badge_message(1 << 22, 2)).await?;
-    run.check("ShowBadgesInChat settings and order", default.as_deref() == Some(" Active Developer · Discord Nitro Basic") && reordered.as_deref() == Some(" Discord Nitro Basic · Active Developer") && nitro.as_deref() == Some(" Discord Nitro Classic") && hidden.is_none(), (default, reordered, nitro, hidden));
+    let hidden = run.badge_icons(ANN).await?;
+    run.check("ShowBadgesInChat order and switches", reordered == [nitro, staff] && solo == [nitro] && hidden.is_empty(), (reordered, solo, hidden));
     run.set("ShowBadgesInChat_showDiscordProfile", yes(true)).await?;
-    let clear = run.under("ShowBadgesInChat", badge_message(0, 0)).await?;
-    run.check("ShowBadgesInChat removed badges", clear.is_none(), clear);
     run.set("ShowBadgesInChat_showDiscordNitro", yes(true)).await?;
-    let cached_message = message(921, ANN, "old message", json!({"author": {"id": ANN.to_string()}}));
-    let (body, _) = run.json("body", json!({"user": {"id": ANN.to_string(), "public_flags": 1 << 22}, "premium_type": 2}))?;
-    run.call("discord-handler", "on-response", &[Val::U32(7), request("get", &format!("/users/{ANN}/profile")), Val::U16(200), body], false).await?;
-    let cached = run.under("ShowBadgesInChat", cached_message.clone()).await?;
-    let (body, _) = run.json("body", json!({"user": {"id": ANN.to_string(), "public_flags": 0}, "premium_type": 0}))?;
-    run.call("discord-handler", "on-response", &[Val::U32(7), request("get", &format!("/users/{ANN}/profile")), Val::U16(200), body], false).await?;
-    let cleared = run.under("ShowBadgesInChat", cached_message).await?;
-    run.check("ShowBadgesInChat loaded profiles and badge removal", cached.as_deref() == Some(" Discord Nitro · Active Developer") && cleared.is_none(), (cached, cleared));
-
+    for (flags, badges, expected) in [(1, json!([{"id":"staff","icon":staff},{"id":"staff","icon":staff},{"id":"premium","icon":nitro},{"id":"premium_tenure_1_month_v2","icon":tier},{"id":"junk","icon":"../oops"}]), vec![tier,staff]), (0,json!([]),vec![])] {
+        let (body, _) = run.json("body", json!({"user":{"id":ANN.to_string(),"public_flags":flags},"premium_type":flags,"badges":badges}))?;
+        run.call("discord-handler", "on-response", &[Val::U32(7), request("get", &format!("/users/{ANN}/profile")), Val::U16(200), body], false).await?;
+        let actual = run.badge_icons(ANN).await?;
+        run.check("ShowBadgesInChat profile deduplication and removal", actual == expected, actual);
+    }
 
     run.only(&["ShowSongName"]).await?;
     run.emit("READY", json!({"guilds": [{"id": GUILD.to_string(), "presences": [{"user": {"id": ANN.to_string()}, "activities": [{"name": "Spotify", "type": 2, "details": "Initial title"}]}]}]})).await?;

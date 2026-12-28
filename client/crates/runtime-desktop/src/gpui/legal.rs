@@ -107,7 +107,7 @@ pub(super) fn quick(b: &Builder, all: Vec<(&str, &str, Action)>) -> RawDiv {
          b.style_div(&mut cell, |s| {
             s.pad_xy(10.0, 9.0);
             s.lengths(&s.at.corner_radii, gpui_px(6.0));
-            s.solid_background(Theme::alpha(b.theme.text, 0.07));
+            s.solid_background(b.theme.code);
          });
          push_icon(b, &mut cell, icon, 20.0, b.theme.text);
          if let Some(line) = b.text_line_weighted(label, b.theme.text, 15.0, Some(500.0)) {
@@ -130,7 +130,7 @@ pub(super) fn push_icon(b: &Builder, div: &mut RawDiv, svg: &str, side: f32, col
 
 /// A blue box with something to know.
 pub(super) fn info(b: &Builder, text: &str) -> RawDiv {
-   let blue = [0.58, 0.9, 0.7, 1.0];
+   let blue = b.theme.accent;
    let mut card = b.card(0.0, 12.0, 8.0, 0.0);
    b.style_div(&mut card, |s| {
       s.hsla(s.at.border_color, blue);
@@ -163,7 +163,7 @@ pub(super) fn link(url: impl Into<String>) -> Action {
 /// A heading over a group of cards, with a line about it.
 pub(super) fn section(b: &Builder, mut root: RawDiv, title: &str, about: &str) -> RawDiv {
    let mut head = b.v_stack(2.0);
-   if let Some(line) = b.text_line_weighted(title, b.theme.text, 16.0, Some(600.0)) {
+   if let Some(line) = b.text_line_weighted(title, b.theme.accent, 16.0, Some(600.0)) {
       head = b.push_div(head, line);
    }
    if !about.is_empty()

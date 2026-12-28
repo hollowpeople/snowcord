@@ -349,15 +349,22 @@ fn card(b: &Builder, plugin: &PluginInfo) -> RawDiv {
          ),
       );
    }
-   titled(b, &plugin.name, &desc, badge, controls)
+   titled(b, &plugin.name, &desc, badge, controls, plugin.state.is_on())
 }
 
 /// A half-width card as Illegalcord has them: the name and `controls` on one line, then what it does
 /// over the whole width, then any `badge`.
-fn titled(b: &Builder, name: &str, desc: &str, badge: Option<RawDiv>, controls: RawDiv) -> RawDiv {
+fn titled(
+   b: &Builder,
+   name: &str,
+   desc: &str,
+   badge: Option<RawDiv>,
+   controls: RawDiv,
+   enabled: bool,
+) -> RawDiv {
    let (Some(mut title), Some(line)) = (
       b.text_line_weighted(name, b.theme.text, 16.0, Some(700.0)),
-      b.text_line(desc, b.theme.text, 13.0),
+      b.text_line(desc, b.theme.muted, 13.0),
    ) else {
       return frame(b, card_text(b, name, desc, badge), controls);
    };
@@ -370,12 +377,16 @@ fn titled(b: &Builder, name: &str, desc: &str, badge: Option<RawDiv>, controls: 
    let mut card = b.v_stack(7.0);
    b.style_div(&mut card, |s| {
       s.lengths(&s.at.border_widths, gpui_px(1.0));
-      s.lengths(&s.at.corner_radii, gpui_px(8.0));
-      s.lengths(&s.at.padding, gpui_px(12.0));
-      s.hsla(s.at.border_color, Theme::alpha(b.theme.border, 0.24));
-      s.solid_background(Theme::alpha(b.theme.text, 0.03));
+      s.lengths(&s.at.corner_radii, gpui_px(12.0));
+      s.lengths(&s.at.padding, gpui_px(16.0));
+      s.hsla(s.at.border_color, Theme::alpha(b.theme.border, if enabled { 0.5 } else { 0.18 }));
+      s.solid_background(b.theme.surface);
       s.length(s.at.size[0], fraction(0.5));
       s.length(s.at.min_size[0], gpui_px(0.0));
+   });
+   #[cfg(x86_desktop)]
+   super::hover_style(&mut card, &format!("snowcord-card-{name}"), |s| {
+      s.hsla(s.at.border_color, Theme::alpha(b.theme.accent, 0.6));
    });
    let head = b.push_div(b.push_div(b.h_row(8.0, true), title), controls);
    card = b.push_div(b.push_div(card, head), line);

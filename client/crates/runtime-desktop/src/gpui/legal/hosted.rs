@@ -158,6 +158,11 @@ pub(in crate::gpui) fn render_tab(
    window: *mut c_void,
    app: *mut c_void,
 ) -> RawDiv {
+   if tab == Tab::Mutual {
+      return b.push_div(root, super::info(
+         b, "MutualScanner has been removed from Snowcord. This page no longer offers scanning or installation.",
+      ));
+   }
    let Some((plugin, about)) = super::made_by(tab) else {
       return root;
    };
