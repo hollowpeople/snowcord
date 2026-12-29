@@ -102,7 +102,10 @@ def stage(args):
     origin = []
     for name in INPUTS:
         path = args.inputs / name
-        origin.append({"name": name, "bytes": path.stat().st_size, "sha256": sha(path), "disposition": "Retained untouched as a local input; rebuilt clean assets replace it"})
+        if path.is_file():
+            origin.append({"name": name, "bytes": path.stat().st_size, "sha256": sha(path), "disposition": "Retained untouched as a local input; rebuilt clean assets replace it"})
+        else:
+            origin.append({"name": name, "disposition": "Original local input is no longer present; not included in this rebuilt release"})
     assets = [copied, *launcher_assets, distro, tar_path, zip_path, readme]
     manifest = {
         "project": NAME, "version": args.version, "published": False,

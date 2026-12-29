@@ -1,3 +1,4 @@
 AutoModBypass
 FakeMuteAndDeafen
 MutualScanner
+PlatformIndicatorsSpoofer

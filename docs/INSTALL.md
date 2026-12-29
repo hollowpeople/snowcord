@@ -1,7 +1,7 @@
 # How to install and update Snowcord
 
 
-## First installation — run the installer once
+## First installation - run the installer once
 
 1. Install Sunbird and launch Discord Phoenix with it once. Snowcord requires that setup.
 2. Download **Snowcord.Installer.exe** and **Snowcord.Launcher.exe** from the newest
@@ -12,12 +12,11 @@
 5. In Discord, open **User Settings → Snowcord Settings → Plugins** and enable only the
    plugins you want. Plugins start switched off.
 
-## Later updates — use the launcher only
+## Later updates - use the launcher only
 
-Open your existing **Snowcord Launcher**, click **Check updates**, close Discord and
-choose **Install / Update** for the newest stable client release. You do not need to
-download or run a fresh installer yourself; the launcher downloads and verifies the
-release payload for you. Use **Start Discord** when the update finishes.
+Open your existing **Snowcord Launcher** and choose **Check for updates**. When an update is available, choose **Update Snowcord**. Close Discord before updating. You do not need to download or run another installer yourself; the launcher downloads and verifies the release payload for you. Use **Launch Snowcord** when the update finishes.
+
+Launcher versions before 0.6.0 label the same actions **Check updates**, **Install / Update** and **Start Discord**. Use **Preferences** for installation selection, repair and advanced update controls in the new design.
 
 Starting with Launcher **0.5.0**, launcher updates also appear inside the launcher.
 Click **Update launcher** to download and verify the new executable, replace the old
@@ -34,3 +33,7 @@ Discord installation and in-use launcher replacement remain separate validation 
 ## Help and support
 
 Email: snowcord.inquiry@gmail.com
+
+## Launcher and installer appearance
+
+Use Preferences for snowfall, ambient glow, interface animations and automatic update checks. Manual Check updates remains available when automatic checks are off. These appearance choices are saved locally and shared by the installer and launcher.

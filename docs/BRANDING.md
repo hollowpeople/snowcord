@@ -1,8 +1,8 @@
 # Snowcord
 
-Snowcord is an independent continuation of Legalcord Phoenix, created by conciers. heavenlysnow maintains and helped develop this fork. The runtime derives from Sunbird; plugin credits and licenses for Illegalcord, Equicord, Vencord and their contributors remain intact.
+Snowcord is an independent continuation of Legalcord Phoenix, created by conciers. hollowpeople maintains and helped develop this fork. The runtime derives from Sunbird; plugin credits and licenses for Illegalcord, Equicord, Vencord and their contributors remain intact.
 
-The local rebrand uses a navy/ice-blue installer palette and an original procedural snowflake mark. Client headings, settings labels and notification attribution use Snowcord. The old project logo, donation banner and community invite are no longer presented as this fork's own branding. Upstream source links are explicitly labeled as credits.
+The current local design uses ice-blue #8BCCFF accents, a black split layout in the launcher and installer, and a larger centered white Clyde symbol on an ice-blue circular mark. The icon has no snow decorations; animated snowfall remains in the application background. Client headings, settings labels and notification attribution use Snowcord. The old project logo, donation banner and community invite are no longer presented as this fork's own branding. Upstream source links are explicitly labeled as credits.
 
 Internal `legalcord:` capability names, stored setting keys, crate identifiers and the existing `%LOCALAPPDATA%/Legalcord` installation path remain compatible. The new shortcut is Snowcord; switching back to Sunbird removes both legacy and new shortcuts.
 

@@ -1,4 +1,4 @@
-<h1 align="left"><img src=".github/assets/snowcord-mark.png?v=2" alt="" width="28" height="28" align="absmiddle"> Snowcord</h1>
+<h1 align="left"><img src=".github/assets/snowcord-mark.png?v=3" alt="" width="28" height="28" align="absmiddle"> Snowcord</h1>
 
 > This repository is an independent project, unaffiliated with [Paperclover's Snowcord](https://paperclover.net/snowcord/announcement).
 

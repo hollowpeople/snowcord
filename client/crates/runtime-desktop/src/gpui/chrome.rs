@@ -41,17 +41,17 @@ impl Theme {
       }
    }
 
-   /// Light themes keep native surfaces and use a darker lavender for contrast.
+   /// Light themes keep native surfaces and use a darker ice blue for contrast.
    pub(super) fn settings(mut live: Self) -> Self {
       if live.text[2] < 0.5 {
-         live.accent = rgb(0x67, 0x4B, 0xB6);
+         live.accent = rgb(0x18, 0x69, 0xA4);
          return live;
       }
       Self {
          text: rgb(0xF2, 0xF3, 0xF5),
          muted: rgb(0xAE, 0xB3, 0xBD),
-         accent: rgb(0xB5, 0xA3, 0xED),
-         border: rgb(0xB5, 0xA3, 0xED),
+         accent: rgb(0x8B, 0xCC, 0xFF),
+         border: rgb(0x8B, 0xCC, 0xFF),
          code: rgb(0x0D, 0x0F, 0x1E),
          surface: rgb(0x19, 0x1E, 0x38),
          canvas: rgb(0x14, 0x17, 0x2B),
