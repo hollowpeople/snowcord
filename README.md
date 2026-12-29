@@ -1,63 +1,44 @@
-<h1 align="left"><img src=".github/assets/snowcord-mark.png?v=3" alt="" width="28" height="28" align="absmiddle"> Snowcord</h1>
+<h1 align="left"><img src=".github/assets/snowcord-mark.png?v=4" alt="" width="28" height="28" align="absmiddle"> Snowcord</h1>
 
 > This repository is an independent project, unaffiliated with [Paperclover's Snowcord](https://paperclover.net/snowcord/announcement).
 
 > **Disclaimer:** Snowcord is an unofficial, independent modification built from the open-source Sunbird runtime and credited plugin projects. It is not a leaked Discord Phoenix client build and does not distribute Discord’s client executable or proprietary source code. Obtain Discord Phoenix separately. Snowcord is not affiliated with, endorsed by, or supported by Discord or the upstream projects. Client modifications may violate Discord’s terms; use is at your own risk. This preview software has compatibility limits and no security or stability guarantee.
 
-Snowcord is an independent plugin build for Discord Phoenix (very very early version), based on Legalcord Phoenix and
-Sunbird. It carries 203 standalone ports of Illegalcord, Equicord and Vencord plugins, each with its
-own card, switch and settings, plus a local installer.
-
-Illegalcord carries 456 plugins, and not all can exist on Phoenix. [PLUGINS.md](PLUGINS.md) says
-what became of each. The [source comparison](docs/COMPARISON.md) lists upstream entry points and settings alongside Phoenix registrations. The [desktop blocker inventory](docs/BLOCKERS.md) groups the remaining ports and sets the shared-hook build order.
-
-Phoenix has no JavaScript for those mods to hook into, so everything is rewritten in Rust.
-Snowcord is an independent fork of Legalcord Phoenix by [conciers](https://github.com/conciers/legalcord-phoenix), built on [Sunbird](https://github.com/sunbird-tools/sunbird), a mod loader
-for Phoenix, and the plugins are WebAssembly that it runs. Sunbird's launcher does the injecting,
-so it has to be installed. Discord's own files and Sunbird's stay as they are.
-
-Client mods break Discord's Terms of Service, so an account that uses one can be banned. This is an
-unofficial project, not made or supported by Discord, Sunbird, Illegalcord, Equicord or Vencord.
+Snowcord adds plugins, themes and client settings to Discord Phoenix on Windows. It builds on
+[Legalcord Phoenix](https://github.com/conciers/legalcord-phoenix) by [conciers](https://github.com/conciers)
+and uses [Sunbird](https://github.com/sunbird-tools/sunbird) to run plugins compiled to WebAssembly.
 
 ## How to install and update
 
+**Run the installer once. Use the launcher for every update after that.**
 
-1. Install Sunbird and launch Discord Phoenix with it once.
-2. Download and run **Snowcord.Installer.exe once** for the initial setup. Close Discord before installing.
-3. Keep **Snowcord.Launcher.exe** in a permanent folder you own.
-4. **For every later update, use the launcher only:** Check updates, close Discord, then Install / Update.
-5. Launcher 0.5.0 also offers **Update launcher** and reopens itself after a verified update.
+1. Install Sunbird, start Discord Phoenix through it once, then close Discord Phoenix.
+2. Download `Snowcord.Installer.exe` and `Snowcord.Launcher.exe` from the [latest stable release](https://github.com/hollowpeople/snowcord/releases/latest).
+3. Open the installer, confirm the Discord Phoenix folder and select **Install Snowcord**.
+4. Save the launcher in a folder you can write to. Open it and select **Launch Snowcord**.
+5. In Discord, go to **User Settings → Snowcord Settings → Plugins**. Plugins start disabled on a fresh install. Enable the ones you want.
 
-Existing 0.4.0 launchers need one manual upgrade to 0.5.0 to gain self-updates.
-[Full installation guide](docs/INSTALL.md). Every release package includes this guide as README.md.
+### Keeping Snowcord up to date
 
-## Use
+- **Client updates** — Open the launcher and select **Check for updates**. When **Update Snowcord** appears, close Discord Phoenix, apply the update and launch Snowcord again. The launcher skips prereleases.
+- **Launcher updates** — Open **Preferences** and select **Update launcher** when available. The launcher verifies the download and reopens itself. If you still use 0.4.0, download the latest launcher once to enable self-updates.
+- **Appearance** — In **Preferences**, you can switch off the opening animation, falling stars and snowflakes, or ambient glow. The installer and launcher share these settings.
 
-The **Snowcord hook compatibility preview** supports Windows Phoenix **2.0.101989**: the offline check finds all 188 registered locators, including the previous 29 misses and native autocomplete. The Sunbird 0.8.8 client and updated settings card are retained. Live UI validation and plugin-specific parity gaps remain pending. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+See the [installation guide](docs/INSTALL.md) and [launcher guide](docs/LAUNCHER.md) for repair, removal and older button labels.
 
-Install Sunbird and start Discord with it once. Download `Snowcord.Installer.exe` from the [Snowcord preview releases](https://github.com/hollowpeople/snowcord/releases). This preview has passed local build and mock tests; live Discord installation and native UI validation remain pending. See [release staging](docs/RELEASE_STAGING.md):
+## Current development build
 
-| Button             | What it does                                                         |
-| ------------------ | -------------------------------------------------------------------- |
-| Install            | Puts in Snowcord and every plugin that is missing or older          |
-| Reinstall / Repair | Writes everything again                                              |
-| Uninstall          | Takes it all out. Sunbird and other plugins stay                     |
-| Start Discord      | Starts Discord with Snowcord, asking first when it has to close it  |
+The ice-blue **S** and phoenix-red **C** appear in the launcher, installer and Snowcord settings.
+The running Windows client keeps its ice-blue Discord taskbar icon. The launcher and installer
+open on black for one second before the logo fades in and slides left.
 
-Later, start Discord from any of its shortcuts. The installer points Sunbird's own shortcuts, its taskbar
-pin and its start with Windows at Snowcord too, and removing Snowcord points them back. Changing
-"start with Windows" in Discord's settings sets that one back to Sunbird; press Install again after it.
+This build includes 202 standalone plugin ports and 59 Sunbird plugins. Friendship ranks no longer
+appear beside names in chat. The installer removes the old Snowcord copy of FriendshipRanks when you update.
 
-Every plugin starts switched off. In Discord, open Settings and turn on what you want in Plugins,
-under Snowcord Settings. A plugin that is off isn't loaded at all. The installer also carries 58 of
-Sunbird's own plugins, off as well.
-
-## Updating launcher
-
-The locally built **Snowcord Launcher.exe** checks for stable releases and offers an in-window
-**Install / Update** action. Keep one launcher; client updates come from GitHub Releases.
-Launcher updates are offered inside Launcher 0.5.0 and later. Preview client
-releases are skipped. See [launcher usage and publishing](docs/LAUNCHER.md).
+See [plugin coverage](PLUGINS.md) for individual ports, the [source comparison](docs/COMPARISON.md)
+for upstream settings and the [blocker inventory](docs/BLOCKERS.md) for remaining work.
+Check [Windows compatibility](docs/COMPATIBILITY.md) for details on Phoenix 2.0.101989.
+Published downloads may differ from this development build.
 
 ## Settings tabs
 
@@ -66,7 +47,7 @@ releases are skipped. See [launcher usage and publishing](docs/LAUNCHER.md).
 | Snowcord           | Quick actions, the notification log, and switches for the client                |
 | Plugins             | All plugins, each with the icon of the mod it comes from                        |
 | Themes              | Your themes and icon packs, QuickCSS, and importing from a link or a file       |
-| Updater             | Plugin updates. Client updates use the separate Snowcord Launcher; this tab manages plugins     |
+| Updater             | Plugin updates. Use the launcher for client updates     |
 | Changelog           | What changed in Illegalcord, and which plugins are new here                     |
 | Cloud               | Keeps your settings in step through a folder you pick, like one in OneDrive     |
 | Backup & Restore    | Exports to one file, and imports it or one from Illegalcord, Equicord or Vencord |
@@ -76,10 +57,14 @@ releases are skipped. See [launcher usage and publishing](docs/LAUNCHER.md).
 ProfileSets, DiscordHardened, OSINTToolkit, PresenceLab and SendTrail are in **Plugins**.
 Enable the plugin, open its cog and choose **Open plugin panel** for its tools.
 
-The same program takes `install`, `repair`, `uninstall`, `start` and `status` as commands, and
-`--discord <folder>` for a Discord Phoenix that isn't in its usual place.
+## Help and support
 
-The installer leaves RelationshipNotifier out, since Sunbird has its own `relationship-notifier`.
+If the Snowcord tabs are missing, close Discord Phoenix and use **Launch Snowcord** in the launcher.
+The first start after an update can take up to two minutes. If you still need help, email
+[snowcord.inquiry@gmail.com](mailto:snowcord.inquiry@gmail.com).
+
+For command-line use, the installer accepts `install`, `repair`, `uninstall`, `start` and `status`.
+Use `--discord <folder>` to select a different Discord Phoenix installation.
 
 ## Themes
 
@@ -147,4 +132,6 @@ the changed build of it, is EUPL-1.2. Its source is in `client/`, and the instal
 the runtime. `tools/fiber` is from wasmtime, Apache-2.0 with the LLVM exception.
 
 The window uses the Inter font, under the SIL Open Font License in `injector/assets/Inter-LICENSE.txt`.
-The installer derives from the GPL-3.0 Illegalcord installer. Snowcord adds its own charcoal layout, icy-blue S mark and animated falling snow; original copyright and license notices are retained.
+The installer derives from the GPL-3.0 Illegalcord installer. The SC mark adapts the
+[Vencord logo](https://vencord.dev/assets/logo.png) with a new first letter and colors.
+See [branding and credits](docs/BRANDING.md) and [contributors](CONTRIBUTORS.md).
