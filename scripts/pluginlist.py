@@ -64,6 +64,9 @@ def states():
             continue
         keys = set(re.findall(r"^    (?:async )?(\w+)(?=[:(,<])", plugin, re.M))
         name = re.search(r'name: "(\w+)"', plugin)[1]
+        # Its list calls some plugins by their folder.
+        if file.parent.name.lower() in unfinished:
+            unfinished.add(name.lower())
         if name not in IMPOSSIBLE and keys <= told and not re.search(rf'["./:]{name}["./]', engine):
             empty.add(name.lower())
     return unfinished, empty

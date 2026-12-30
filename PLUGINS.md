@@ -139,7 +139,7 @@ The ones marked `partly` have something missing. [Equicord-2's own list](engine/
 | FakeProfileThemes | Vencord | partly | Allows profile theming by hiding the colors in your bio thanks to invisible 3y3 encoding |
 | FastDeleteChannels | Equicord |  | Adds a trash icon to delete channels |
 | FavoriteAnything | Equicord | partly | Favorite any image, video, or file attachment |
-| FavoriteEmojiFirst | Vencord, changed by Equicord |  | Puts your favorite emoji first in the emoji autocomplete and also has emoji alias. |
+| FavoriteEmojiFirst | Vencord, changed by Equicord | partly | Puts your favorite emoji first in the emoji autocomplete and also has emoji alias. |
 | FileUpload | Equicord | partly | Upload files to hosting services like Zipline, Nest, and Catbox |
 | FindReply | Equicord | partly | Jumps to the earliest reply to a message in a channel (lets you follow past conversations more easily). |
 | FixCodeblockGap | Vencord | partly | Removes the gap between codeblocks and text below it |
@@ -301,7 +301,7 @@ The ones marked `partly` have something missing. [Equicord-2's own list](engine/
 | ReadAllNotificationsButton | Vencord |  | Read all server notifications with a single button click! |
 | RecentDMSwitcher | Equicord | partly | Ctrl+Tab between most recently used DMs (Ctrl+Shift+Tab reverse) |
 | RelationshipNotifier | Vencord | partly | Notifies you when a friend, group chat, or server removes you. |
-| RemixRevived | Equicord |  | Edit an image from a message or local file and save the result. |
+| RemixRevived | Equicord | partly | Edit an image from a message or local file and save the result. |
 | RepeatMessages | Equicord |  | Allows you to repeat messages quickly. If you hold shift while clicking the Repeat option, it will reply to the message. |
 | ReplaceGoogleSearch | Vencord | partly | Replaces the Google search with different Engine(s) |
 | ReplyPingControl | Equicord |  | Control whether to always or never get pinged on message replies, with whitelist and blacklist features |
@@ -362,7 +362,7 @@ The ones marked `partly` have something missing. [Equicord-2's own list](engine/
 | Snowfall | Equicord | partly | Let it snow on Discord |
 | SongLink | Equicord |  | Adds streaming service buttons below song links |
 | SongSpotlight | Equicord | partly | Show off songs on your profile |
-| SortFriends | Vencord, changed by Equicord |  | Sorts friend requests by date of receipt |
+| SortFriends | Vencord, changed by Equicord | partly | Sorts friend requests by date of receipt |
 | SoundcloudRPC | Snowcord |  | Shows SoundCloud playback from WebNowPlaying as Discord Rich Presence. |
 | SoundPad | Snowcord |  | Routes local audio files through a virtual microphone device. (Beta) Require https://vb-audio.com/Cable/ |
 | SplitLargeMessages | Equicord | partly | Splits oversized messages into Discord-sized chunks before sending. |
@@ -404,7 +404,7 @@ The ones marked `partly` have something missing. [Equicord-2's own list](engine/
 | UniversalMention | Equicord | partly | Mention any user, regardless of channel access. |
 | UnlimitedAccounts | Equicord |  | Increases the amount of accounts you can add. |
 | UnlockedAvatarZoom | Vencord |  | Allows you to zoom in further in the image crop tool when changing your avatar |
-| UnreadCountBadge | Equicord |  | Shows unread message count badges on channels in the channel list |
+| UnreadCountBadge | Equicord | partly | Shows unread message count badges on channels in the channel list |
 | UnsuppressEmbeds | Vencord |  | Allows you to unsuppress embeds in messages |
 | UrlHighlighter | Equicord | partly | Highlights URLs in messages that match your patterns. |
 | UserMessagesPronouns | Vencord | partly | Adds pronouns to chat user messages |
@@ -419,7 +419,7 @@ The ones marked `partly` have something missing. [Equicord-2's own list](engine/
 | ViewRaw | Vencord | partly | Copy and view the raw content/data of any message, channel or guild |
 | VoiceButtons | Equicord | partly | Adds chat, mute and deafen buttons to voice participants. |
 | VoiceChannelLog | Equicord |  | Logs voice channel activity including joins, leaves, soundboard, mute, camera, screenshare, and more. |
-| VoiceChatDoubleClick | Vencord |  | Join voice chats via double click instead of single click |
+| VoiceChatDoubleClick | Vencord | partly | Join voice chats via double click instead of single click |
 | VoiceChatUtilities | Equicord |  | This plugin allows you to perform multiple actions on an entire channel (move, mute, disconnect, etc.) (originally by dutake) |
 | VoiceDownload | Vencord |  | Adds a download to voice messages. (Opens a new browser tab) |
 | VoiceJoinMessages | Equicord |  | Recieve client-side ephemeral messages when your friends join voice channels |
