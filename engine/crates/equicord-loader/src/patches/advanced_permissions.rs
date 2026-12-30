@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use iced_x86::Register;
 
 use super::clickable_roles::{AnyVtable, type_id};
-use super::locate::{OUTSIDE_DIRECT_AND_SLOT_CALLS, box_pool_click_field, box_pool_make_mut, functions_referencing};
+use super::locate::{OUTSIDE_DIRECT_AND_SLOT_CALLS, RoleClickLookup, adapter_candidates, functions_referencing};
 use crate::api::{SharedString, settings_model};
 use crate::components::gpui::locate::{Base, field_load};
 use crate::components::gpui::{self, Gpui};
@@ -231,31 +231,15 @@ fn locate_click(image: &Image, make_mut: usize, callers: &[usize]) -> Result<(us
 
 fn locate_adapter(image: &Image, message: &[u8]) -> Result<usize, String> {
     let downcast = unique(functions_referencing(image, message), "PermsMsg downcast")?;
-    let callers: BTreeSet<usize> = image
-        .callers(downcast)
-        .into_iter()
-        .filter_map(|site| image.function_start(site))
-        .collect();
-    unique(
-        callers
-            .iter()
-            .copied()
-            .filter(|&caller| {
-                let mut reached = vec![caller];
-                for _ in 0..3 {
-                    reached = reached
-                        .into_iter()
-                        .flat_map(|at| image.callees(at, OUTSIDE_DIRECT_AND_SLOT_CALLS))
-                        .collect();
-                }
-                callers.iter().any(|other| *other != caller && reached.contains(other))
-            })
-            .collect(),
-        "PermsMsg adapter",
-    )
+    unique(adapter_candidates(image, downcast, OUTSIDE_DIRECT_AND_SLOT_CALLS), "PermsMsg adapter")
 }
 
+#[cfg(test)]
 pub fn locate(image: &Image) -> Result<Targets, String> {
+    locate_with_click(image, &RoleClickLookup::default())
+}
+
+fn locate_with_click(image: &Image, click_lookup: &RoleClickLookup) -> Result<Targets, String> {
     let advanced_header = unique(functions_referencing(image, b"ch-advanced-block"), "advanced header")?;
     let simple_view_layout = unique(
         image
@@ -293,11 +277,10 @@ pub fn locate(image: &Image) -> Result<Targets, String> {
         image,
         b"discord_desktop_channel_list_view::channel_permissions::PermsMsg",
     )?;
-    let (make_mut, callers) = box_pool_make_mut(image).ok_or("AdvancedPermissions: no box_pool.rs make_mut")?;
-    let click = box_pool_click_field(image, make_mut, &callers)
-        .ok()
-        .map(|field| (make_mut, field))
-        .or_else(|| locate_click(image, make_mut, &callers).ok());
+    let found = click_lookup.get(image).ok_or("AdvancedPermissions: no box_pool.rs make_mut")?;
+    let make_mut = found.make_mut;
+    let click = found.field.as_ref().ok().map(|&field| (make_mut, field))
+        .or_else(|| locate_click(image, make_mut, &found.callers).ok());
     let drop_slow = unique(
         image
             .callees(make_mut, OUTSIDE_DIRECT_AND_SLOT_CALLS)
@@ -595,8 +578,8 @@ fn hookable(image: &Image, targets: &Targets) -> Result<(), String> {
         .map_err(|refusal| refusal.describe("AdvancedPermissions: hook target"))
 }
 
-pub fn install(image: &Image) -> String {
-    let targets = match locate(image) {
+pub fn install(image: &Image, click_lookup: &RoleClickLookup) -> String {
+    let targets = match locate_with_click(image, click_lookup) {
         Ok(targets) => targets,
         Err(err) => return err,
     };

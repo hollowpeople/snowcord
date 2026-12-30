@@ -1,10 +1,11 @@
+use std::cell::OnceCell;
 use std::collections::{BTreeSet, HashMap};
 use std::ops::ControlFlow;
 
 use iced_x86::{Decoder, DecoderOptions, Instruction, OpKind};
 
 use crate::utils::flow::{self, Holder, Value};
-use crate::utils::image::{Arm64Jumps, Arm64Rule, Callees, Follow, Image, Own};
+use crate::utils::image::{Arm64Jumps, Arm64Rule, Callees, Follow, Image, Own, source_hash};
 use crate::utils::ops::{self, Op, Target};
 
 pub(super) const BL_CALLS: Callees = Callees {
@@ -49,7 +50,98 @@ pub(super) fn x86_code(image: &Image, start: usize, end: usize) -> Vec<Instructi
         .collect()
 }
 
-pub(super) fn box_pool_make_mut(image: &Image) -> Option<(usize, Vec<usize>)> {
+/// The code the saved answers below come from. Changing any of it has them worked out again.
+const RULES: [u32; 5] = [
+    source_hash(include_bytes!("locate.rs")),
+    source_hash(include_bytes!("../utils/flow.rs")),
+    source_hash(include_bytes!("../utils/ops.rs")),
+    source_hash(include_bytes!("../utils/arguments.rs")),
+    source_hash(include_bytes!("../utils/arm64.rs")),
+];
+
+/// The two role views use the same BoxPool call sites. Resolve them before
+/// the first hook goes in and reuse the answer for this image's attach.
+#[derive(Default)]
+pub(crate) struct RoleClickLookup(OnceCell<Option<RoleClick>>);
+
+pub(super) struct RoleClick {
+    pub make_mut: usize,
+    pub callers: Vec<usize>,
+    pub field: Result<usize, Vec<(usize, usize)>>,
+}
+
+impl RoleClickLookup {
+    pub(super) fn get(&self, image: &Image) -> Option<&RoleClick> {
+        self.0.get_or_init(|| {
+            let (make_mut, callers) = box_pool_make_mut(image)?;
+            // Walking the thousands of callers takes most of a second, and gives the same field for the same build.
+            let name = format!("role click field {:x} {} {RULES:x?}", make_mut - image.base, callers.len());
+            let mut unclear = Vec::new();
+            let field = image
+                .derived(&name, || match box_pool_click_field(image, make_mut, &callers) {
+                    Ok(field) => Some(vec![u32::try_from(field).ok()?]),
+                    Err(counted) => {
+                        unclear = counted;
+                        None
+                    }
+                })
+                .and_then(|field| Some(*field.first()? as usize))
+                .ok_or(unclear);
+            Some(RoleClick { make_mut, callers, field })
+        }).as_ref()
+    }
+}
+
+/// Find callers that reach a different caller at exactly three call edges.
+pub(super) fn adapter_candidates(image: &Image, downcast: usize, rule: Callees) -> BTreeSet<usize> {
+    let name = format!("adapters {:x} {rule:?} {RULES:x?}", downcast - image.base);
+    let found = image.derived(&name, || {
+        let found = search_adapters(image, downcast, rule);
+        found.into_iter().map(|at| u32::try_from(at - image.base).ok()).collect()
+    });
+    found.into_iter().flatten().map(|at| image.base + at as usize).collect()
+}
+
+fn search_adapters(image: &Image, downcast: usize, rule: Callees) -> BTreeSet<usize> {
+    let callers = image.callers(downcast).into_iter().filter_map(|site| image.function_start(site)).collect();
+    let mut decoded = HashMap::new();
+    three_call_candidates(&callers, |at, next| {
+        next.extend(decoded.entry(at).or_insert_with(|| image.callees(at, rule)).iter().copied());
+    })
+}
+
+fn three_call_candidates(callers: &BTreeSet<usize>, mut add_edges: impl FnMut(usize, &mut BTreeSet<usize>)) -> BTreeSet<usize> {
+    callers.iter().copied().filter(|&root| {
+        let mut layer = BTreeSet::from([root]);
+        for _ in 0..3 {
+            let mut next = BTreeSet::new();
+            for node in layer {
+                add_edges(node, &mut next);
+            }
+            layer = next;
+        }
+        layer.iter().any(|target| *target != root && callers.contains(target))
+    }).collect()
+}
+
+#[cfg(test)]
+#[test]
+fn adapter_search_preserves_depth_and_deduplicates_paths() {
+    let callers = BTreeSet::from([1, 5, 6]);
+    let found = three_call_candidates(&callers, |at, next| {
+        let edges: &[usize] = match at {
+            1 => &[2, 2, 3],
+            2 | 3 => &[4],
+            4 => &[5],
+            6 => &[5],
+            _ => &[],
+        };
+        next.extend(edges);
+    });
+    assert_eq!(found, BTreeSet::from([1]));
+}
+
+fn box_pool_make_mut(image: &Image) -> Option<(usize, Vec<usize>)> {
     image
         .functions_at_column(b"leyline/src/box_pool.rs", 47)
         .into_iter()
@@ -57,7 +149,7 @@ pub(super) fn box_pool_make_mut(image: &Image) -> Option<(usize, Vec<usize>)> {
         .max_by_key(|(start, callers)| (callers.len(), *start))
 }
 
-pub(super) fn box_pool_click_field(
+fn box_pool_click_field(
     image: &Image,
     make_mut: usize,
     callers: &[usize],

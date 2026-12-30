@@ -21,7 +21,7 @@ already-installed client can still be started. Client updates and repairs requir
 
 ## Prerelease launcher
 
-The v1.0.4 installer includes Launcher 0.7.1 and puts **Snowcord Launcher** in the Start menu. It is also on the [prerelease page](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.4) by itself. It needs no Sunbird and offers no client older than 1.0.0. Follow the [prerelease instructions](INSTALL.md#v104-prerelease) for updates.
+The v1.0.5 installer includes Launcher 0.7.1 and puts **Snowcord Launcher** in the Start menu. It is also on the [prerelease page](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.5) by itself. It needs no Sunbird and offers no client older than 1.0.0. Follow the [prerelease instructions](INSTALL.md#v105-prerelease) for updates.
 
 ## Publishing client updates
 
