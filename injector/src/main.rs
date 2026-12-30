@@ -71,7 +71,10 @@ fn main() -> ExitCode {
         eprintln!("The design preview accepts no installation commands.");
         return ExitCode::FAILURE;
     }
-    if env::args().len() > 1 {
+    let folder = if cfg!(feature = "launcher") && env::args_os().len() == 3 && env::args_os().nth(1).is_some_and(|s| s == "--open-discord") {
+        env::args_os().nth(2).map(PathBuf::from)
+    } else { None };
+    if folder.is_none() && env::args().len() > 1 {
         borrow_console();
         return match run(env::args().skip(1)) {
             Ok(said) => {
@@ -84,7 +87,7 @@ fn main() -> ExitCode {
             }
         };
     }
-    match window::open() {
+    match window::open(folder) {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
             rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title(window::TITLE).set_description(format!("The window can't open: {why}")).show();

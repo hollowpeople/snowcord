@@ -26,7 +26,9 @@ case $1 in
   test-launcher) CARGO_TARGET_DIR="$BUILD/target-test" CARGO_PROFILE_WINDOW_PANIC=unwind CARGO_PROFILE_WINDOW_OPT_LEVEL=1 \
           cargo rustc -q --profile window $J -p legalcord-installer --bin legalcord-installer --features launcher -- --test $LINK &&
         "$BUILD/target-test/window/legalcord-installer.exe" ;;
-  build) cargo rustc -q --profile window $J -p legalcord-installer --bin legalcord-installer -- $LINK &&
+  build) cargo rustc -q --profile window $J -p legalcord-installer --bin legalcord-installer --features launcher -- $LINK &&
+        cp "$CARGO_TARGET_DIR/window/legalcord-installer.exe" "dist/Snowcord Launcher.exe" &&
+        cargo rustc --features bundle-launcher -q --profile window $J -p legalcord-installer --bin legalcord-installer -- $LINK &&
         cp "$CARGO_TARGET_DIR/window/legalcord-installer.exe" "dist/Snowcord Installer.exe" && ls -la dist ;;
   *) sed -n 2p "$0"; exit 1 ;;
 esac

@@ -7,7 +7,7 @@ use eframe::egui::{
     TextureHandle, Ui, Vec2, ViewportBuilder, ViewportCommand, pos2, vec2,
 };
 
-use crate::places::{Count, PLUGINS_ID, Places, RUNTIME_ID, SUNBIRD};
+use crate::places::{Count, PLUGINS_ID, Places, RUNTIME_ID};
 
 pub const TITLE: &str = if cfg!(feature = "launcher") { "Snowcord Launcher" } else { "Snowcord Installer" };
 const SUPPORT: &str = "Discord starts without the Snowcord tabs: start it from here, not from its own shortcut.\nIt takes long to open: the first start after an update can take two minutes. Don't open it again meanwhile.\nIt keeps crashing: after two bad starts it opens with every plugin off. Turn off the last ones you turned on.\nSomething is missing: press Reinstall / Repair, then restart Discord.\n\nEmail: snowcord.inquiry@gmail.com";
@@ -46,7 +46,6 @@ enum Job {
 enum Press {
     Close,
     Start,
-    Sunbird,
 }
 
 struct Popup {
@@ -105,7 +104,8 @@ struct Window {
 fn intro(elapsed:f32,motion:bool)->(f32,f32,f32) {
     if !motion {return (1.0,1.0,1.0);}
     let ease=|v:f32| {let v=v.clamp(0.0,1.0);v*v*v*(v*(v*6.0-15.0)+10.0)};
-    (ease((elapsed-0.2)/0.55),ease((elapsed-0.95)/0.95),ease((elapsed-1.9)/0.5))
+    let t=elapsed-1.0; // Hold a completely black window before the logo fades in.
+    (ease(t/0.55),ease((t-0.75)/0.95),ease((t-1.7)/0.5))
 }
 
 fn regular(size: f32) -> FontId {
@@ -162,7 +162,7 @@ fn link(ui: &Ui, x: f32, y: f32, words: &str) -> (f32, bool) {
 /// after what the install said. The install itself is fine either way.
 fn restart(places: &Places) -> String {
     if !places.running() {
-        return ".\nIt runs the next time you start Discord from here".to_owned();
+        return ".\nOpen Snowcord Launcher from the Start menu and choose Launch Snowcord".to_owned();
     }
     if let Some(left) = places.settling() {
         thread::sleep(left);
@@ -413,7 +413,7 @@ impl Window {
     /// What is in the chosen Discord. Where the words end.
     fn badge(&self, ui: &Ui, x: f32, y: f32, places: &Places) -> f32 {
         let (words, color) = if !self.preview && !places.has_sunbird() {
-            ("Launcher missing", YELLOW)
+            ("Setup needed", YELLOW)
         } else if cfg!(feature = "launcher") && self.count.some() {
             ("Installed", GREEN)
         } else if self.count.whole() { ("Installed", GREEN) }
@@ -424,11 +424,13 @@ impl Window {
 
     fn activate(&mut self,job:Job,places:&Places,ctx:&egui::Context) {
         let running=!self.preview && places.running();
-        if !self.preview && job != Job::Uninstall && !places.has_sunbird() {
-            let mut popup = Popup::new("Sunbird is missing", YELLOW, "Sunbird's launcher is what starts Snowcord. Install it and start Discord with it once, then come back.");
-            popup.buttons = vec![("Take me there!", Press::Sunbird), ("Cancel", Press::Close)];
-            self.popup = Some(popup);
-        } else if job == Job::Start && running {
+        if !self.preview && matches!(job, Job::Start | Job::Install | Job::Repair) {
+            if let Err(why) = places.check_conflicts() {
+                self.popup = Some(Popup::new("Check this Phoenix installation", YELLOW, why));
+                return;
+            }
+        }
+        if job == Job::Start && running {
             let mut popup = Popup::new("Restart Discord?", YELLOW, "This closes Discord and ends any call you're in.");
             popup.buttons = vec![("Restart", Press::Start), ("Cancel", Press::Close)];
             self.popup = Some(popup);
@@ -438,31 +440,31 @@ impl Window {
     }
 
     fn reference_form(&mut self,ui:&Ui,body:Rect,top:f32,places:&Places) -> f32 {
-        let ready=self.preview || self.count.some();
+        let ready=self.preview || (self.count.some() && places.has_sunbird());
         let release=self.available.client.as_ref().map(|r|r.tag.as_str()).unwrap_or("Stable channel");
-        for (index,title,value) in [(0,"Snowcord",release),(1,"Discord Phoenix",if self.preview {"Ready"} else if !places.found() {"Not found"} else if !places.has_sunbird() {"Sunbird required"} else {"Installed"})] {
-            let rect=Rect::from_min_size(pos2(body.left(),top+index as f32*66.0),vec2(body.width(),56.0));
+        for (index,title,value) in [(0,"Snowcord",release),(1,"Discord Phoenix",if self.preview {"Ready"} else if !places.found() {"Not found"} else if !places.has_sunbird() {"Auto-setup Sunbird"} else {"Installed"})] {
+            let rect=Rect::from_min_size(pos2(body.left(),top+index as f32*78.0),vec2(body.width(),64.0));
             ui.painter().rect(rect,CornerRadius::same(14),Color32::from_rgb(15,15,16),Stroke::new(1.0,Color32::from_rgb(31,31,34)),StrokeKind::Inside);
-            write(ui,rect.left()+18.0,rect.center().y,title,bold(13.0),SOFT);
-            ui.painter().text(pos2(rect.right()-18.0,rect.center().y),Align2::RIGHT_CENTER,value,regular(11.0),FAINT);
+            write(ui,rect.left()+20.0,rect.center().y,title,bold(14.0),SOFT);
+            ui.painter().text(pos2(rect.right()-20.0,rect.center().y),Align2::RIGHT_CENTER,value,regular(13.0),FAINT);
         }
         let job=if cfg!(feature="launcher") && ready {Job::Start}else{Job::Install};
         let label=if job==Job::Install {"Install Snowcord"} else if !self.preview && places.running() {"Restart Snowcord"} else {"Launch Snowcord"};
-        if button(ui,Rect::from_min_size(pos2(body.left(),top+136.0),vec2(body.width(),51.0)),label,true,self.busy.is_none() && (self.preview || places.found()),14.0) {self.activate(job,places,ui.ctx());}
+        if button(ui,Rect::from_min_size(pos2(body.left(),top+160.0),vec2(body.width(),58.0)),label,true,self.busy.is_none() && (self.preview || places.found()),15.0) {self.activate(job,places,ui.ctx());}
         if cfg!(feature="launcher") {
             let update=self.available.client.is_some() && !self.available.installed;
             let label=if update {"Update Snowcord"} else {"Check for updates"};
-            if link(ui,body.left(),top+218.0,label).1 {
+            if link(ui,body.left(),top+250.0,label).1 {
                 if update {self.activate(Job::Install,places,ui.ctx());}
                 else if self.preview {self.popup=Some(Popup::new("Design preview",ACCENT,"This preview does not contact GitHub."));}
                 else {self.checked=None;self.manual_check=true;}
             }
             if self.checking.is_some() || (!self.update_status.is_empty() && self.available.client.is_none() && !self.preview) {
                 let text=ui.painter().layout(self.update_status.chars().take(170).collect(),regular(11.0),FAINT,body.width());
-                ui.painter().galley(pos2(body.left(),top+243.0),text,FAINT);
+                ui.painter().galley(pos2(body.left(),top+275.0),text,FAINT);
             }
-        } else { write(ui,body.left(),top+219.0,"Close Discord before installing.",regular(11.0),FAINT); }
-        top+295.0
+        } else { write(ui,body.left(),top+250.0,"Close Discord. Setup includes Sunbird and Snowcord Launcher.",regular(11.0),FAINT); }
+        top+327.0
     }
 
     fn buttons(&mut self, ui: &Ui, all: Rect, top: f32, places: &Places) {
@@ -553,10 +555,6 @@ impl Window {
         }
         match pressed {
             Some(Press::Start) => self.start(Job::Start, ui.ctx()),
-            Some(Press::Sunbird) => {
-                ui.ctx().open_url(egui::OpenUrl::new_tab(SUNBIRD));
-                self.popup = None;
-            }
             Some(Press::Close) => self.popup = None,
             None => {}
         }
@@ -564,6 +562,10 @@ impl Window {
 }
 
 impl eframe::App for Window {
+    fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] {
+        [0.0, 0.0, 0.0, 1.0]
+    }
+
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         ui.ctx().data_mut(|d|d.insert_temp(Id::unique("motion"),self.appearance.motion));
         let now=ui.input(|i|i.time);
@@ -578,6 +580,7 @@ impl eframe::App for Window {
         CentralPanel::default().frame(Frame::NONE).show(ui, |ui| {
             let all = ui.max_rect();
             ui.painter().rect_filled(all, CornerRadius::ZERO, DARK);
+            if logo_alpha == 0.0 { return; }
             ui.set_opacity(reveal);
             let t=if self.appearance.motion { ui.input(|i|i.time) as f32 } else { 0.0 };
             if self.appearance.glow {
@@ -602,33 +605,33 @@ impl eframe::App for Window {
                 ui.painter().text(pos2(left,title_top+index as f32*60.0),Align2::LEFT_TOP,line,bold(54.0),WHITE);
             }
             write(ui,left,title_top+146.0,if cfg!(feature="launcher") {"Launch and pick up right where you left off."} else {"Make yourself at home."},bold(15.0),FAINT);
-            let right=Rect::from_min_max(pos2(all.left()+all.width()*0.58,logo_top-10.0),pos2(all.right()-all.width()*0.09,all.bottom()-75.0));
+            let right=Rect::from_min_max(pos2(all.left()+all.width()*0.53,logo_top-35.0),pos2(all.right()-all.width()*0.09,all.bottom()-45.0));
             let half=right.width()/2.0;
-            let track=Rect::from_min_size(right.min,vec2(right.width(),46.0));
+            let track=Rect::from_min_size(right.min,vec2(right.width(),52.0));
             ui.painter().rect(track,CornerRadius::same(14),Color32::from_rgb(11,11,12),Stroke::new(1.0,Color32::from_rgb(31,31,34)),StrokeKind::Inside);
             for (index,label) in [if cfg!(feature="launcher") {"Launch"} else {"Install"},"Preferences"].into_iter().enumerate() {
-                let rect=Rect::from_min_size(pos2(right.left()+4.0+index as f32*(half-2.0),right.top()+4.0),vec2(half-4.0,38.0));
+                let rect=Rect::from_min_size(pos2(right.left()+4.0+index as f32*(half-2.0),right.top()+4.0),vec2(half-4.0,44.0));
                 let response=ui.interact(rect,Id::unique(("reference-tab",index)),if reveal>=1.0 {Sense::click()}else{Sense::hover()});
                 let selected=self.preferences==(index==1);
                 let active=ui.ctx().animate_bool_with_time(response.id.with("selected"),selected,if self.appearance.motion{0.18}else{0.0});
                 let hover=ui.ctx().animate_bool_with_time(response.id.with("hover"),response.hovered(),if self.appearance.motion{0.16}else{0.0});
                 ui.painter().rect_filled(rect,CornerRadius::same(11),mix(Color32::from_rgb(11,11,12),Color32::WHITE,active));
                 if hover>0.01 {ui.painter().rect_stroke(rect,CornerRadius::same(11),Stroke::new(1.0,ACCENT.gamma_multiply(hover*0.25)),StrokeKind::Inside);}
-                ui.painter().text(rect.center(),Align2::CENTER_CENTER,label,bold(13.0),mix(FAINT,Color32::BLACK,active));
+                ui.painter().text(rect.center(),Align2::CENTER_CENTER,label,bold(14.0),mix(FAINT,Color32::BLACK,active));
                 click_halo(ui,rect,response.id,response.clicked(),self.appearance.motion);
                 if response.clicked(){self.preferences=index==1;}
             }
-            let body=Rect::from_min_max(pos2(right.left(),right.top()+61.0),right.max);
+            let body=Rect::from_min_max(pos2(right.left(),right.top()+70.0),right.max);
             ui.scope_builder(egui::UiBuilder::new().max_rect(body),|ui| {
-                egui::ScrollArea::vertical().auto_shrink([false,false]).show(ui,|ui| {
+                egui::ScrollArea::vertical().id_salt(("main-panel",self.preferences)).auto_shrink([false,false]).show(ui,|ui| {
                     let start=ui.cursor().min.y;
                     let content=Rect::from_min_max(pos2(body.left()-SIDE,start-176.0),pos2(body.right()+SIDE,all.bottom()));
                     if self.preferences {
                         let mut y=start;
                         let mut changed=false;
                         for (label,value) in [("Check for updates on launch",&mut self.appearance.automatic),("Falling stars & snowflakes",&mut self.appearance.snow),("Soft ambient glow",&mut self.appearance.glow),("Interface animations",&mut self.appearance.motion)] {
-                            changed |= toggle(ui,Rect::from_min_size(pos2(body.left(),y),vec2(body.width(),48.0)),label,value);
-                            y+=54.0;
+                            changed |= toggle(ui,Rect::from_min_size(pos2(body.left(),y),vec2(body.width(),54.0)),label,value);
+                            y+=64.0;
                         }
                         if changed && !self.preview { self.appearance.save(); }
                         let end=self.installs(ui,content,y+5.0);
@@ -643,7 +646,7 @@ impl eframe::App for Window {
             });
             write(ui,all.left()+28.0,all.bottom()-22.0,&format!("Snowcord {}",env!("CARGO_PKG_VERSION")),regular(11.0),FAINT);
             if self.appearance.glow && self.appearance.motion { cursor_glow(ui,all); }
-            ui.set_opacity(1.0);
+            if reveal == 0.0 { return; }
             self.popup(ui, all);
             self.frame(ui, all);
         });
@@ -679,8 +682,8 @@ fn toggle(ui:&Ui,rect:Rect,label:&str,value:&mut bool)->bool {
     let p=position-1.0;
     let spring=if motion {(1.0+2.70158*p*p*p+1.70158*p*p).clamp(-0.06,1.06)}else{position};
     ui.painter().rect_filled(rect.shrink(press*0.4),CornerRadius::same(9),mix(LIGHT,HOVER,hover*0.65));
-    write(ui,rect.left()+14.0+if motion{hover*1.5}else{0.0},rect.center().y,label,regular(13.0),TEXT);
-    let track=Rect::from_center_size(pos2(rect.right()-32.0,rect.center().y),vec2(38.0,22.0));
+    write(ui,rect.left()+20.0+if motion{hover*1.5}else{0.0},rect.center().y,label,regular(14.0),TEXT);
+    let track=Rect::from_center_size(pos2(rect.right()-39.0,rect.center().y),vec2(38.0,22.0));
     if hover>0.01 { ui.painter().rect_stroke(track.expand(3.0),CornerRadius::same(14),Stroke::new(1.0,ACCENT.gamma_multiply(hover*0.25)),StrokeKind::Outside); }
     ui.painter().rect_filled(track,CornerRadius::same(11),mix(EDGE,ACCENT,position));
     ui.painter().circle_filled(pos2(track.left()+11.0+spring*16.0,track.center().y),7.0-press*0.5,WHITE);
@@ -744,9 +747,9 @@ fn fonts() -> FontDefinitions {
     fonts
 }
 
-pub fn open() -> Result<(), String> {
+pub fn open(folder: Option<PathBuf>) -> Result<(), String> {
     let preview = cfg!(feature = "installer-preview");
-    let usual = if preview { Places::preview() } else { Places::new(None)? };
+    let usual = if preview { Places::preview() } else { Places::new(folder)? };
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/snowcord-mark.png")).map_err(|why| format!("Could not load the Snowcord mark: {why}"))?;
     let picture = egui::ColorImage::from_rgba_unmultiplied([icon.width as usize, icon.height as usize], &icon.rgba);
     let viewport = ViewportBuilder::default().with_inner_size([1120.0, 780.0]).with_min_inner_size([1000.0, 720.0]).with_decorations(false).with_icon(icon);
@@ -776,17 +779,19 @@ mod tests {
     #[test]
     fn opening_reveals_controls_only_after_logo_arrives() {
         assert_eq!(intro(0.0,true),(0.0,0.0,0.0));
-        assert_eq!(intro(0.2,true),(0.0,0.0,0.0));
-        let (alpha,travel,reveal)=intro(0.475,true);
+        assert_eq!(intro(0.999,true),(0.0,0.0,0.0));
+        assert_eq!(intro(1.0,true),(0.0,0.0,0.0));
+        assert!(intro(1.05,true).0>0.0);
+        let (alpha,travel,reveal)=intro(1.275,true);
         assert!(alpha>0.0 && alpha<1.0 && travel==0.0 && reveal==0.0);
-        assert_eq!(intro(0.85,true),(1.0,0.0,0.0));
-        let (alpha,travel,reveal)=intro(1.4,true);
+        assert_eq!(intro(1.65,true),(1.0,0.0,0.0));
+        let (alpha,travel,reveal)=intro(2.2,true);
         assert_eq!(alpha,1.0);
         assert!(travel>0.0 && travel<1.0 && reveal==0.0);
-        let (alpha,travel,reveal)=intro(2.15,true);
+        let (alpha,travel,reveal)=intro(2.95,true);
         assert_eq!((alpha,travel),(1.0,1.0));
         assert!(reveal>0.0 && reveal<1.0);
-        assert_eq!(intro(2.5,true),(1.0,1.0,1.0));
+        assert_eq!(intro(3.25,true),(1.0,1.0,1.0));
         assert_eq!(intro(0.0,false),(1.0,1.0,1.0));
     }
 

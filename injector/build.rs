@@ -29,6 +29,21 @@ fn main() {
     }
     list.push_str("];\n");
     let out = env::var("OUT_DIR").unwrap();
+    // Windows Explorer reads the executable resource before the UI starts.
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        println!("cargo:rerun-if-env-changed=ZIG_EXE");
+        println!("cargo:rerun-if-changed=assets/snowcord.ico");
+        println!("cargo:rerun-if-changed=assets/snowcord.rc");
+        let resource = Path::new(&out).join("snowcord.res");
+        let zig = env::var_os("ZIG_EXE").unwrap_or_else(|| "zig".into());
+        let status = std::process::Command::new(zig)
+            .args(["rc", "--", "assets/snowcord.rc"])
+            .arg(&resource)
+            .status()
+            .expect("Set ZIG_EXE or add Zig to PATH to compile the Windows icon");
+        assert!(status.success(), "Failed to compile Snowcord icon");
+        println!("cargo:rustc-link-arg-bins={}", resource.display());
+    }
     let dist = folder.parent().unwrap();
     let (dll, source) = (dist.join("phoenix.dll"), dist.join("source.tar.gz"));
     for file in [&dll, &source] {

@@ -49,7 +49,6 @@ pub(super) fn render(
       s.length(s.at.size[0], W_FULL);
       s.set(s.at.align_items, ALIGN_CENTER);
       s.pad_xy(20.0, 24.0);
-      s.solid_background(b.theme.canvas);
    });
    let mut column = b.v_stack(20.0);
    b.style_div(&mut column, |s| {

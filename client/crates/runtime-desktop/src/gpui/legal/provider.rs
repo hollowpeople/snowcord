@@ -101,7 +101,7 @@ const LIST: &[(&str, Provider)] = &[
    ("fixspotifyembeds", V), ("flattencopyserverinfo", E), ("floep2pservice", I),
    ("foldernotificationsettings", E), ("followuser", I), ("followvoiceuser", E), ("fontloader", E),
    ("forceownercrown", V), ("frequentquickswitcher", E), ("friendcodes", E), ("friendinvites", V),
-   ("friendshipranks", E), ("friendtags", E), ("fullsearchcontext", V), ("fullvcpfp", E),
+   ("friendtags", E), ("fullsearchcontext", V), ("fullvcpfp", E),
    ("gameactivitytoggle", V), ("gatewaylogger", I), ("ghostclient", I), ("ghosted", E), ("ghostselfbot", I),
    ("gifcollections", E), ("gifmaker", E), ("gifpaste", V), ("gifproviderswitcher", V), ("githubrepos", E),
    ("globalbadges", E), ("googlethat", E), ("gpubinder", I), ("greetstickerpicker", V),

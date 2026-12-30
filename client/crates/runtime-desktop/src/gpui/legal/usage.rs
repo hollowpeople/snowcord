@@ -107,7 +107,6 @@ const LIST: &[(&str, &str)] = &[
    ("fontchanger", "Choose the font in the options."),
    ("fontloader", "Write the font's name in the options."),
    ("forceownercrown", "It shows beside names in the chat and beside names in the member list and your DMs."),
-   ("friendshipranks", "It shows beside names in the chat."),
    ("friendtags", "Right-click a person and pick “Tags…”.\nType /friend-tags in the message box: the people you tagged."),
    ("gameactivitytoggle", "Press its button beside Mute, at the bottom left."),
    ("gatewaylogger", "There is no button. The names go to Snowcord's log."),

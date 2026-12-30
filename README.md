@@ -12,11 +12,18 @@ and uses [Sunbird](https://github.com/sunbird-tools/sunbird) to run plugins comp
 
 **Run the installer once. Use the launcher for every update after that.**
 
-1. Install Sunbird, start Discord Phoenix through it once, then close Discord Phoenix.
-2. Download `Snowcord.Installer.exe` and `Snowcord.Launcher.exe` from the [latest stable release](https://github.com/hollowpeople/snowcord/releases/latest).
-3. Open the installer, confirm the Discord Phoenix folder and select **Install Snowcord**.
-4. Save the launcher in a folder you can write to. Open it and select **Launch Snowcord**.
-5. In Discord, go to **User Settings → Snowcord Settings → Plugins**. Plugins start disabled on a fresh install. Enable the ones you want.
+Already using stable Snowcord? Skip setup and select **Check for updates** in your launcher.
+
+1. Close Discord Phoenix. If you don't have Discord Phoenix yet, install it separately first.
+2. Download and run [Snowcord.Installer.exe](https://github.com/hollowpeople/snowcord/releases/latest/download/Snowcord.Installer.exe), confirm the Phoenix folder and choose **Install Snowcord**.
+3. Open **Snowcord Launcher** from the Start menu and choose **Launch Snowcord**.
+4. In Discord, open **User Settings → Snowcord Settings → Plugins** and enable the plugins you want.
+
+Setup installs the launcher and plugins automatically. It reuses an existing Sunbird launcher or downloads
+[Sunbird v0.8.8 for Windows x64](https://github.com/sunbird-tools/sunbird/releases/tag/v0.8.8)
+and checks its size and SHA-256 before saving a private copy. First-time setup requires internet access
+if Sunbird is missing. If setup detects a conflicting loader, select a clean Phoenix folder or use the
+other modification's uninstaller first. Snowcord won't remove it for you.
 
 ### Keeping Snowcord up to date
 
@@ -26,19 +33,19 @@ and uses [Sunbird](https://github.com/sunbird-tools/sunbird) to run plugins comp
 
 See the [installation guide](docs/INSTALL.md) and [launcher guide](docs/LAUNCHER.md) for repair, removal and older button labels.
 
-## Current development build
+## Snowcord v0.1.7
 
 The ice-blue **S** and phoenix-red **C** appear in the launcher, installer and Snowcord settings.
 The running Windows client keeps its ice-blue Discord taskbar icon. The launcher and installer
 open on black for one second before the logo fades in and slides left.
 
-This build includes 202 standalone plugin ports and 59 Sunbird plugins. Friendship ranks no longer
+This release includes 202 standalone plugin ports and 59 Sunbird plugins. Friendship ranks no longer
 appear beside names in chat. The installer removes the old Snowcord copy of FriendshipRanks when you update.
 
 See [plugin coverage](PLUGINS.md) for individual ports, the [source comparison](docs/COMPARISON.md)
 for upstream settings and the [blocker inventory](docs/BLOCKERS.md) for remaining work.
 Check [Windows compatibility](docs/COMPATIBILITY.md) for details on Phoenix 2.0.101989.
-Published downloads may differ from this development build.
+The [v1.0.0 prerelease](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.0) uses a separate engine and installer. Do not mix the two versions.
 
 ## Settings tabs
 

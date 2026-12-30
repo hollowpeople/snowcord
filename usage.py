@@ -220,6 +220,9 @@ for name in sorted(os.listdir(own)):
     if not name.startswith(".") and os.path.isdir(os.path.join(own, name)):
         rows.setdefault(key(name), OWN.get(name, [BY_ITSELF]))
 
+for removed in open("excluded-plugins.txt", encoding="utf-8").read().splitlines():
+    rows.pop(key(removed), None)
+
 out = ['//! How each plugin is used and where its buttons are. Written by `usage.py` from the table the\n//! plugins are built from, so it isn\'t edited by hand.\n\n/// How to use the plugin called `name`, a line each.\npub(in super::super) fn of(name: &str) -> Option<&\'static str> {\n   let key = super::provider::key(name);\n   LIST\n      .binary_search_by_key(&key.as_str(), |&(name, _)| name)\n      .ok()\n      .map(|at| LIST[at].1)\n}\n\n#[rustfmt::skip]\nconst LIST: &[(&str, &str)] = &[\n']
 for name, lines in sorted(rows.items()):
     text = "\\n".join(line.replace("\\", "\\\\").replace('"', '\\"') for line in lines)

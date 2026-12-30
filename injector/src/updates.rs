@@ -141,6 +141,41 @@ impl Work {
 }
 impl Drop for Work { fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); } }
 
+const HELPER_URL: &str = "https://github.com/sunbird-tools/sunbird/releases/download/v0.8.8/sunbird-windows-x86_64.exe";
+const HELPER_SIZE: u64 = 1073664;
+const HELPER_HASH: &str = "8cff96a527457e6e8991b84f7a855609c500b41925d34441c8bd53f466b643db";
+
+pub(crate) fn verify_helper(path: &Path) -> Result<(), String> {
+    if fs::metadata(path).map_err(|e| e.to_string())?.len() != HELPER_SIZE ||
+        format!("{:x}", Sha256::digest(fs::read(path).map_err(|e| e.to_string())?)) != HELPER_HASH {
+        return Err("Sunbird verification failed. Run Repair with an internet connection.".into());
+    }
+    Ok(())
+}
+
+pub(crate) fn prepare_helper(target: &Path) -> Result<(), String> {
+    if verify_helper(target).is_ok() { return Ok(()); }
+    let work = Work::new(target.parent().ok_or("Missing dependency folder")?)?;
+    let staged = work.0.join("sunbird.exe");
+    download(HELPER_URL, HELPER_SIZE, &staged).map_err(|e| format!("Sunbird setup failed. {e}"))?;
+    verify_helper(&staged)?;
+    fs::rename(staged, target).map_err(|e| format!("Could not install Sunbird: {e}"))
+}
+
+// Publish a complete launcher without replacing a user's newer self-updated copy.
+#[cfg(any(feature = "bundle-launcher", test))]
+pub(crate) fn install_launcher(target: &Path, bytes: &[u8]) -> Result<(), String> {
+    if target.is_file() { return Ok(()); }
+    let work = Work::new(target.parent().ok_or("Missing launcher folder")?)?;
+    let staged = work.0.join("launcher.exe");
+    fs::write(&staged, bytes).map_err(|e| e.to_string())?;
+    match fs::hard_link(staged, target) {
+        Ok(()) => Ok(()),
+        Err(_) if target.is_file() => Ok(()),
+        Err(e) => Err(format!("Could not save Snowcord Launcher: {e}")),
+    }
+}
+
 fn record(root: &Path, discord: &Path) -> PathBuf {
     let path = discord.to_string_lossy().replace('/', "\\").to_lowercase();
     root.join(format!("installed-{:x}.json", Sha256::digest(path.as_bytes())))
@@ -203,6 +238,7 @@ fn prepare(release: &Release, folder: &Path, mut fetch: impl FnMut(&str, u64, &P
 }
 
 pub fn apply(places: &Places, repair: bool) -> Result<String, String> {
+    places.check_conflicts()?;
     if places.running() { return Err("Close Discord before updating. Your call will not be interrupted by this launcher".into()); }
     // Refresh on the actual click: never apply an obsolete cached release after a newer install.
     let release = check(&places.discord)?.client.ok_or("No stable Snowcord release is available yet. Preview releases are not installed automatically")?;
@@ -216,6 +252,7 @@ pub fn apply(places: &Places, repair: bool) -> Result<String, String> {
     let work = Work::new(&root)?;
     let (installer, hash) = prepare(&release, &work.0, download)?;
     if places.running() { return Err("Discord opened during the download. Close it and retry; nothing was installed".into()); }
+    places.check_conflicts()?;
     finish(&release, &root, &places.discord, &work.0, &hash, || {
         let output = command(&installer).arg(if repair { "repair" } else { "install" }).arg("--discord").arg(&places.discord)
             .output().map_err(|e| format!("Could not start the verified installer: {e}"))?;

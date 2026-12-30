@@ -354,7 +354,7 @@ async fn wake() {
         let pronouns = words("global-pronouns");
         with(|state| state.pronouns = pronouns);
     }
-    #[cfg(any(plugin = "FriendshipRanks", plugin = "TypingFriends", plugin = "VoiceJoinMessages", plugin = "RelationshipNotifier", plugin = "CancelFriendRequest"))]
+    #[cfg(any(plugin = "TypingFriends", plugin = "VoiceJoinMessages", plugin = "RelationshipNotifier", plugin = "CancelFriendRequest"))]
     if with(|state| state.ties.is_empty()) {
         live::learn_ties().await;
     }

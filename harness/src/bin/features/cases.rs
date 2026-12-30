@@ -1,7 +1,7 @@
 /// Every plugin started by itself: no warnings, and something to do.
 async fn each(run: &mut Run) -> Result<()> {
     let names = run.names.clone();
-    run.check("203 plugins", names.len() == 203, names.len());
+    run.check("202 plugins", names.len() == 202, names.len());
     for name in names {
         run.only(&[&name]).await?;
         let hooks = run.host().live.len();
@@ -405,10 +405,6 @@ async fn marks(run: &mut Run) -> Result<()> {
     run.only(&["IrcColors"]).await?;
     let drawn = run.drawn("IrcColors", ANN).await?;
     run.check("IrcColors", drawn.as_deref() == Some(" ●"), drawn);
-    run.only(&["FriendshipRanks"]).await?;
-    run.emit("RELATIONSHIP_ADD", json!({"id": ANN.to_string(), "type": 1, "user": person(ANN, "Ann"), "since": "2025-01-15T00:00:00+00:00"})).await?;
-    let drawn = (run.drawn("FriendshipRanks", ANN).await?, run.drawn("FriendshipRanks", BOB).await?);
-    run.check("FriendshipRanks", drawn == (Some(" 👑 Royal".to_owned()), None), drawn);
     run.only(&["UserMessagesPronouns"]).await?;
     let (body, _) = run.json("body", discord("/users/1/profile").1)?;
     run.call("discord-handler", "on-response", &[Val::U32(7), request("get", "/users/1/profile"), Val::U16(200), body], false).await?;

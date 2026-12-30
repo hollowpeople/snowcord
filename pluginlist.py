@@ -181,7 +181,8 @@ NOTES |= {name: ("Sunbird", note) for name, note in SUNBIRD.items()}
 NOTES |= {name: ("Commands", note) for name, note in COMMANDS.items()}
 NOTES |= {name: ("Partly", note) for name, note in PARTLY.items()}
 REMOVED = set(open("excluded-plugins.txt", encoding="utf-8").read().splitlines())
-for name in REMOVED:
+# Retired local-only plugins aren't part of the upstream inventory.
+for name in REMOVED - {"PlatformIndicatorsSpoofer"}:
     NOTES.pop(name, None)
     NOTES[name] = ("Declined", "Removed by maintainer: moderation bypass, deceptive voice state or automated account scanning")
 FEATURES = {

@@ -44,8 +44,6 @@ pub struct Voice {
 pub struct Tie {
     /// 1 a friend, 3 asks you, 4 asked by you.
     pub kind: u64,
-    /// Unix seconds.
-    pub since: i64,
 }
 
 /// What a message event says, copied out of it.

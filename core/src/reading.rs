@@ -490,19 +490,6 @@ fn gif_tags() {
     assert!(gif_label(&"猫".repeat(301)).unwrap().ends_with("..."));
 }
 
-/// FriendshipRanks: the rank of a friendship `days` old.
-pub const fn rank(days: u64) -> (&'static str, &'static str) {
-    match days {
-        0..30 => ("🌱", "Sprout"),
-        30..90 => ("🌸", "Blooming"),
-        90..182 => ("🔥", "Burning"),
-        182..365 => ("⚔️", "Fighter"),
-        365..730 => ("⭐", "Star"),
-        730..1826 => ("👑", "Royal"),
-        _ => ("💎", "Besties"),
-    }
-}
-
 /// ShowBadgesInChat: the badges in a user's `public_flags`.
 pub fn badges(flags: u64) -> Vec<&'static str> {
     const BADGES: [(u32, &str); 13] = [
@@ -686,7 +673,6 @@ mod tests {
     #[test]
     fn counts_streaks() {
         assert_eq!([streak(&[7, 8, 9], 9), streak(&[7, 8, 9], 10), streak(&[7, 9], 11), streak(&[], 3)], [3, 3, 0, 0]);
-        assert_eq!(rank(400).1, "Star");
         assert_eq!(badges(1 << 22 | 1 << 6), ["Bravery", "Active Developer"]);
     }
 

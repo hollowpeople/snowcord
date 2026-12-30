@@ -1,16 +1,17 @@
 # Snowcord Launcher
 
 
-Keep one copy of **Snowcord Launcher.exe** somewhere permanent, such as a folder on your desktop.
-Launcher 0.6.0 and the matching installer use the approved dark split layout, a larger centered ice-blue icon, a serif headline, raised buttons, ambient glow and falling snow. Preferences let you turn off snowfall, glow, interface animations and automatic update checks. Preferences are saved locally; manual update checks remain available. The system headline font is loaded at runtime and is not redistributed.
+Run **Snowcord Installer** once. Open **Snowcord Launcher** from the Start menu for later updates.
+
+Launcher 0.6.1 and the matching installer use a dark split layout, the SC logo, a serif headline, raised buttons, ambient glow and falling snow. Preferences let you turn off snowfall, glow, interface animations and automatic update checks. Preferences are saved locally; manual update checks remain available. The system headline font is loaded at runtime and is not redistributed.
 It is a portable Windows launcher. Starting with 0.5.0, it can replace itself after you choose Update launcher; keep it in a writable folder.
-Sunbird and Discord Phoenix must already be installed.
+Discord Phoenix must already be installed. The matching installer handles Sunbird automatically.
 
 The launcher checks public releases from **hollowpeople/snowcord** on startup, every 30 minutes
-while open, and when you press **Check updates**. No GitHub login is needed.
-It shows the latest stable client release in the update card. Press **Install / Update** to
-download, verify and apply it, or **Repair** to reapply it. Close Discord first, then press
-**Start Discord** when the update finishes. Downloading never restarts Discord automatically.
+while open, and when you press **Check for updates**. No GitHub login is needed.
+It shows the latest stable client release on the Launch tab. Press **Update Snowcord** to
+download, verify and apply it, or **Preferences → Repair** to reapply it. Close Discord first, then press
+**Launch Snowcord** when the update finishes. Downloading never restarts Discord automatically.
 Existing plugin settings stay in their existing locations.
 
 Only published, non-draft, non-prerelease releases are considered. If the repository contains

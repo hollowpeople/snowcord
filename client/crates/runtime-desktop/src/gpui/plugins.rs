@@ -380,7 +380,7 @@ fn titled(
       s.lengths(&s.at.corner_radii, gpui_px(12.0));
       s.lengths(&s.at.padding, gpui_px(16.0));
       s.hsla(s.at.border_color, Theme::alpha(b.theme.border, if enabled { 0.5 } else { 0.18 }));
-      s.solid_background(b.theme.surface);
+      s.solid_background(Theme::alpha(b.theme.text, 0.03));
       s.length(s.at.size[0], fraction(0.5));
       s.length(s.at.min_size[0], gpui_px(0.0));
    });

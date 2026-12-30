@@ -343,13 +343,6 @@ fn person(feature: F, user: u64, place: &str) -> Option<Rendered> {
             let zone = with(|state| state.zones.get(&user).cloned())?;
             beside(format!("🕒 {}", reading::clock(host::now(), reading::zone(&zone)?)), MUTED)
         }
-        #[cfg(plugin = "FriendshipRanks")]
-        F::FriendshipRanks => {
-            let tie = with(|state| state.ties.get(&user).copied()).filter(|tie| tie.kind == 1 && tie.since > 0)?;
-            let days = u64::try_from((state::seconds() - tie.since) / 86400).ok()?;
-            let (sign, name) = reading::rank(days);
-            beside(format!("{sign} {name}"), MUTED)
-        }
         #[cfg(plugin = "ForceOwnerCrown")]
         F::ForceOwnerCrown => {
             let guild = guild?;

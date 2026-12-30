@@ -61,7 +61,7 @@ On a computer with 8 GB of memory, don't run two builds at once.
 2. Open `dist/Snowcord Installer.exe` and press Install. It restarts Discord, which ends a call.
 3. In Discord: Settings, Plugins under Snowcord Settings, and turn your plugin on.
 
-Sunbird must be installed and have started Discord once, since its launcher does the injecting.
+The build script builds and embeds Snowcord Launcher. Setup reuses installed Sunbird or downloads the pinned Windows helper on first install.
 
 ## Why there are helper tools
 
@@ -86,5 +86,7 @@ Sunbird must be installed and have started Discord once, since its launcher does
 2. Run the tests, build the installer, and commit.
 3. Make a GitHub release with `dist/Snowcord Installer.exe`, and `snowcord-dist.zip` holding
    `phoenix.dll`, `source.tar.gz`, `plugins/` and `sunbird/`.
+
+For Windows installer and launcher builds, set `ZIG_EXE` as above or put Zig on PATH. The build uses `zig rc` to embed the Snowcord icon in both executables.
 
 The updating launcher is a separate build: `bash scripts/installer.sh launcher`. See [LAUNCHER.md](LAUNCHER.md) for stable client releases and manual launcher updates.

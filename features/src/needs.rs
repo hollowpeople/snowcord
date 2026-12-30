@@ -12,7 +12,7 @@ const VOICE: &[F] = &[
     F::VoiceChatUtilities, F::IdleAutoRestart, F::ExitSounds, F::FollowVoiceUser,
     F::StaffDetector, F::DetectBlock, F::FakeMuteAndDeafen, F::RandomVoice, F::VoiceRejoin, F::VoiceButtons,
 ];
-const TIES: &[F] = &[F::FriendshipRanks, F::TypingFriends, F::VoiceJoinMessages, F::RelationshipNotifier, F::CancelFriendRequest, F::Streaks];
+const TIES: &[F] = &[F::TypingFriends, F::VoiceJoinMessages, F::RelationshipNotifier, F::CancelFriendRequest, F::Streaks];
 
 /// Which events which features listen to.
 pub const NEEDS: &[(&str, &[F])] = &[
@@ -27,7 +27,7 @@ pub const NEEDS: &[(&str, &[F])] = &[
     ("MESSAGE_REACTION_REMOVE_ALL", &[F::ReactionTimestamps]),
     ("MESSAGE_REACTION_REMOVE_EMOJI", &[F::ReactionTimestamps]),
     ("TYPING_START", &[F::TypingFriends]),
-    ("READY", &[F::RelationshipNotifier, F::FriendshipRanks, F::TypingFriends, F::VoiceJoinMessages, F::CancelFriendRequest, F::Streaks, F::ForceOwnerCrown, F::ShowRolesInChat, F::MoreUserTags, F::ShowSongName, F::KeepCurrentChannel, F::MessagePeek, F::Ghosted, F::CustomFolderIcons]),
+    ("READY", &[F::RelationshipNotifier, F::TypingFriends, F::VoiceJoinMessages, F::CancelFriendRequest, F::Streaks, F::ForceOwnerCrown, F::ShowRolesInChat, F::MoreUserTags, F::ShowSongName, F::KeepCurrentChannel, F::MessagePeek, F::Ghosted, F::CustomFolderIcons]),
     ("GUILD_CREATE", &[F::ForceOwnerCrown, F::ShowRolesInChat, F::MoreUserTags, F::ShowSongName, F::RelationshipNotifier]),
     ("GUILD_UPDATE", &[F::ForceOwnerCrown, F::ShowRolesInChat, F::MoreUserTags]),
     ("GUILD_ROLE_CREATE", &[F::ShowRolesInChat, F::MoreUserTags]),
@@ -119,7 +119,6 @@ pub const PLACES: &[(F, &str)] = &[
     (F::UserMessagesPronouns, "message-header"),
     (F::IrcColors, "author-name"),
     (F::Timezones, "author-name"),
-    (F::FriendshipRanks, "author-name"),
     (F::ForceOwnerCrown, "author-name"),
     (F::ForceOwnerCrown, "member-name"),
     (F::Streaks, "member-name"),

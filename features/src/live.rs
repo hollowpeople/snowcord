@@ -181,7 +181,6 @@ pub async fn event(payload: &Payload) {
                     parted(user, &format!("{} is no longer your friend", state::user_name(user).await));
                 }
                 keep_friends();
-                redraw(F::FriendshipRanks, Some(user));
             }
         }
         #[cfg(hears = "READY_SUPPLEMENTAL")]
@@ -452,15 +451,13 @@ async fn typing(payload: &Payload) {
 fn learn_tie(json: &Value) {
     let user = json.get("user");
     let Some(who) = user.as_ref().and_then(|user| id(user, "id")).or_else(|| id(json, "id")) else { return };
-    let since = word(json, "since").and_then(|since| command_core::text::epoch(&since)).unwrap_or(0);
-    let tie = Tie { kind: id(json, "type").unwrap_or(0), since };
+    let tie = Tie { kind: id(json, "type").unwrap_or(0) };
     with(|state| {
         state.ties.insert(who, tie);
         if let Some(name) = user.as_ref().and_then(shown) {
             state.names.insert(who, name);
         }
     });
-    redraw(F::FriendshipRanks, Some(who));
 }
 
 pub fn guild(json: &Value) {

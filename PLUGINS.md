@@ -4,12 +4,12 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 
 | Status | Plugins | Meaning |
 | --- | --- | --- |
-| Plugin | 203 | Rebuilt here, as a plugin of its own |
+| Plugin | 202 | Rebuilt here, as a plugin of its own |
 | Commands | 9 | Rebuilt here, as slash commands in the plugin MoreCommands |
 | Sunbird | 69 | One of Sunbird's own plugins does this already |
 | Partly | 35 | Something here or in Sunbird does part of it |
 | Not ported | 131 | Phoenix or Sunbird gives a plugin no way to do it that I found |
-| Declined | 9 | Left out on purpose |
+| Declined | 10 | Left out on purpose |
 
 ## Plugin
 
@@ -79,7 +79,6 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | FollowVoiceUser | Opens the call someone you follow joins, so you can join it too |
 | FontLoader | Uses fonts installed on your computer |
 | ForceOwnerCrown | Puts a crown on the server's owner, in servers of any size |
-| FriendshipRanks | Shows how long you have been friends |
 | FriendTags | Your own tags for people, set from their menu and listed by /friend-tags |
 | GatewayLogger | Writes the names of Discord's events to Sunbird's log |
 | Ghosted | A ghost in your DM list by people you haven't answered |
@@ -489,6 +488,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | --- | --- |
 | AutoModBypass | Removed by maintainer: moderation bypass, deceptive voice state or automated account scanning |
 | FakeMuteAndDeafen | Removed by maintainer: moderation bypass, deceptive voice state or automated account scanning |
+| FriendshipRanks | Removed by maintainer: moderation bypass, deceptive voice state or automated account scanning |
 | GhostSelfbot | It hands your account to a self-bot |
 | MassMention | It spams people |
 | MutualScanner | Removed by maintainer: moderation bypass, deceptive voice state or automated account scanning |

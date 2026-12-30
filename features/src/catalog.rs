@@ -140,7 +140,7 @@ features! {
         UserMessagesPronouns "Shows pronouns beside names after Discord has loaded the person's profile" [pick("pronounsFormat", "Pronoun format", &[("LOWERCASE", "Lowercase"), ("CAPITALIZED", "Capitalized")]), switch("showSelf", "Show your own pronouns", true)]
         IrcColors "Puts a dot in each person's own color beside their name" []
         Timezones "Shows people's local time beside their name. Set it from their menu" []
-        FriendshipRanks "Shows how long you have been friends" []
+        FriendshipRanks "Removed from Snowcord" []
         ForceOwnerCrown "Puts a crown on the server's owner, in servers of any size" []
         Streaks "Counts the days in a row you and a friend both wrote" []
     }

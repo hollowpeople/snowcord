@@ -1,6 +1,5 @@
-//! Settings colors are scoped to Snowcord, without changing Discord's theme.
+//! Snowcord settings follow Discord's live palette on every frame.
 
-use phoenix_themes::Color;
 use crate::mana_theme::{
    color_to_hsla,
    sunbird_palette,
@@ -17,12 +16,6 @@ pub(super) struct Theme {
    pub(super) positive: [f32; 4],
    pub(super) border:   [f32; 4],
    pub(super) code:     [f32; 4],
-   pub(super) surface:  [f32; 4],
-   pub(super) canvas:   [f32; 4],
-}
-
-fn rgb(r: u8, g: u8, b: u8) -> [f32; 4] {
-   color_to_hsla(Color::rgb(r, g, b), None)
 }
 
 impl Theme {
@@ -36,26 +29,6 @@ impl Theme {
          positive: color_to_hsla(pal.positive, None),
          border:   color_to_hsla(pal.border, None),
          code:     color_to_hsla(pal.bg_code, None),
-         surface:  color_to_hsla(pal.bg_surface, None),
-         canvas:   color_to_hsla(pal.bg_surface, None),
-      }
-   }
-
-   /// Light themes keep native surfaces and use a darker ice blue for contrast.
-   pub(super) fn settings(mut live: Self) -> Self {
-      if live.text[2] < 0.5 {
-         live.accent = rgb(0x18, 0x69, 0xA4);
-         return live;
-      }
-      Self {
-         text: rgb(0xF2, 0xF3, 0xF5),
-         muted: rgb(0xAE, 0xB3, 0xBD),
-         accent: rgb(0x8B, 0xCC, 0xFF),
-         border: rgb(0x8B, 0xCC, 0xFF),
-         code: rgb(0x0D, 0x0F, 0x1E),
-         surface: rgb(0x19, 0x1E, 0x38),
-         canvas: rgb(0x14, 0x17, 0x2B),
-         ..live
       }
    }
 

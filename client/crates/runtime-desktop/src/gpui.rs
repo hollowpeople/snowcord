@@ -1556,7 +1556,7 @@ impl Builder {
    fn new(sym: &'static GpuiSymbols) -> Self {
       Self {
          sym,
-         theme: chrome::Theme::settings(chrome::Theme::live()),
+         theme: chrome::Theme::live(),
          size: gpui_px,
       }
    }
@@ -1626,7 +1626,6 @@ impl Builder {
          s.lengths(&s.at.corner_radii, gpui_px(radius_px));
          s.lengths(&s.at.padding, gpui_px(pad_px));
          s.hsla(s.at.border_color, border);
-         s.solid_background(self.theme.surface);
       });
       d
    }
@@ -3429,8 +3428,7 @@ pub fn render_sunbird_page(
    let Some(sym) = SYMBOLS.get() else {
       return false;
    };
-   let mut b = Builder::new(sym);
-   b.theme = chrome::Theme::settings(b.theme);
+   let b = Builder::new(sym);
 
    ACTIONS
       .lock()

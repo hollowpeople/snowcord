@@ -205,7 +205,6 @@ static LIST: &[(&str, Facts)] = &[
    ("frequentquickswitcher", f("FrequentQuickSwitcher", "equicordplugins/frequentQuickSwitcher", "Shortcuts|Servers", "Samwich")),
    ("friendcodes", f("FriendCodes", "equicordplugins/friendCodes", "Friends|Utility", "HypedDomi")),
    ("friendinvites", f("FriendInvites", "plugins/friendInvites", "Friends|Commands", "afn, Dziurwa")),
-   ("friendshipranks", f("FriendshipRanks", "equicordplugins/friendshipRanks", "Friends", "Samwich, luca.beyer")),
    ("friendtags", f("FriendTags", "equicordplugins/friendTags", "Shortcuts", "Samwich")),
    ("fullsearchcontext", f("FullSearchContext", "plugins/fullSearchContext", "Utility", "V, Syncxv")),
    ("fullvcpfp", f("FullVCPFP", "equicordplugins/fullVcPfp", "Appearance|Voice", "mochie")),

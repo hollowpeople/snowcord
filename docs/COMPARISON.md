@@ -10,12 +10,12 @@ The [desktop archive](https://github.com/ImHisako/Illegalcord/releases/latest/do
 
 | Phoenix status | Desktop entries |
 | --- | --- |
-| Plugin | 206 |
+| Plugin | 204 |
 | Not ported | 120 |
 | Sunbird | 69 |
 | Partly | 34 |
 | Commands | 9 |
-| Declined | 6 |
+| Declined | 8 |
 
 A standalone plugin can implement a subset of the original. Consult the last column for known limitations.
 
@@ -180,7 +180,7 @@ Regenerate with `python scripts/compare_plugins.py ../originals ../originals/des
 | [FrequentQuickSwitcher](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/frequentQuickSwitcher) | Yes | patches | — | — | — | Not ported | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
 | [FriendCodes](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/friendCodes) | Yes | patches | — | — | — | Commands | `/create-friend-invite` |
 | [FriendInvites](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/plugins/friendInvites) | Yes | commands | — | — | — | Commands | `/create-friend-invite` and two more |
-| [FriendshipRanks](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/friendshipRanks) | Yes | renderMessageDecoration, start | showFriendsInChat | needs, places, ties | — | Plugin | Shows how long you have been friends |
+| [FriendshipRanks](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/friendshipRanks) | Yes | renderMessageDecoration, start | showFriendsInChat | needs, places, ties | — | Declined | Removed by maintainer |
 | [FriendTags](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/friendTags) | Yes | contextMenus, patches, start | tagConfiguration | commands, pressed, user | — | Plugin | Your own tags for people, set from their menu and listed by /friend-tags |
 | [FullSearchContext](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/plugins/fullSearchContext) | Yes | contextMenus, patches | — | — | — | Not ported | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
 | [FullVCPFP](https://github.com/ImHisako/Illegalcord/tree/fdbddb4bb6c852c8c708fe2743c1e09ae144875b/src/equicordplugins/fullVcPfp) | Yes | patches | — | — | — | Not ported | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
@@ -486,9 +486,9 @@ Regenerate with `python scripts/compare_plugins.py ../originals ../originals/des
 
 ## Settings to review
 
-53 standalone plugins have literal upstream options but no option keys detected in the Phoenix catalog. Check for alternative controls in plugin pages and menus before treating these as missing.
+52 standalone plugins have literal upstream options but no option keys detected in the Phoenix catalog. Check for alternative controls in plugin pages and menus before treating these as missing.
 
-AdvancedPermissions, BetterSessions, ChannelBadges, CommandPalette, CopyEmojiMarkdown, CustomStatusTimeouts, ExportMessages, ExpressionManager, FindReply, FixImagesQuality, FriendTags, FriendshipRanks, GatewayLogger, Ghosted, GitHubRepos, GreetStickerPicker, HideMessages, ImplicitRelationships, Ingtoninator, MarkdownTables, MessageColors, MessagePeek, MoreStickers, OSINTToolkit, OnePingPerDM, OpenInMpv, ProfileSets, QuickReply, QuickThemeSwitcher, RecentDMSwitcher, RelationshipNotifier, ScheduledMessages, SecureBookmarks, SendTrail, ServerCloner, SilentEdit, SilentGroupCall, SongLink, StatusPresets, Streaks, StreamProofEnhanched, Timezones, ToneIndicators, TypingFriends, UnitConverter, UniversalMention, VcNarrator, VoiceButtons, VoiceChannelLog, VoiceChatUtilities, VoiceRejoin, VoiceServerInfo, WaitForSlot
+AdvancedPermissions, BetterSessions, ChannelBadges, CommandPalette, CopyEmojiMarkdown, CustomStatusTimeouts, ExportMessages, ExpressionManager, FindReply, FixImagesQuality, FriendTags, GatewayLogger, Ghosted, GitHubRepos, GreetStickerPicker, HideMessages, ImplicitRelationships, Ingtoninator, MarkdownTables, MessageColors, MessagePeek, MoreStickers, OSINTToolkit, OnePingPerDM, OpenInMpv, ProfileSets, QuickReply, QuickThemeSwitcher, RecentDMSwitcher, RelationshipNotifier, ScheduledMessages, SecureBookmarks, SendTrail, ServerCloner, SilentEdit, SilentGroupCall, SongLink, StatusPresets, Streaks, StreamProofEnhanched, Timezones, ToneIndicators, TypingFriends, UnitConverter, UniversalMention, VcNarrator, VoiceButtons, VoiceChannelLog, VoiceChatUtilities, VoiceRejoin, VoiceServerInfo, WaitForSlot
 
 ## Other Sunbird plugins
 
