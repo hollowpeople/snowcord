@@ -2503,7 +2503,10 @@ impl Gpui {
                 style.px::<4>(style.layout.inset, 0.0);
                 style.put(style.layout.size, [percent(1.0); 2]);
             }
-            style.put(style.layout.text_color + 4, [0.0f32, 0.0, 1.0, 0.70]);
+            // The launcher's blue.
+            let snowcord = pattern == crate::components::artwork::SNOWCORD_SUPPORT;
+            let tint = if snowcord { [0.573f32, 1.0, 0.77, 0.70] } else { [0.0, 0.0, 1.0, 0.70] };
+            style.put(style.layout.text_color + 4, tint);
         });
         let mascot = self.style(self.image(mascot, 56.0), |style| {
             style.put(style.layout.position, 1u8);
