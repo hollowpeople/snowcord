@@ -1,50 +1,27 @@
-//! Lists the packed plugins in `dist/plugins` and packs Snowcord's runtime, which the installer
-//! carries.
+//! Packs Snowcord's engine and its source, which the installer carries.
 
 use std::{env, fmt::Write, fs, path::Path};
 
-/// Sunbird has its own plugin for this, and two would tell everything twice.
-const LEFT_OUT: [&str; 1] = ["RelationshipNotifier"];
-
 fn main() {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../dist/plugins");
-    // Sunbird's own, from the same source as the runtime.
-    let sunbird = folder.with_file_name("sunbird");
-    println!("cargo:rerun-if-changed=../excluded-plugins.txt");
-    let excluded: Vec<&str> = include_str!("../excluded-plugins.txt").lines().collect();
-    let mut names: Vec<(String, bool)> = Vec::new();
-    for (folder, sunbird) in [(&folder, false), (&sunbird, true)] {
-        println!("cargo:rerun-if-changed={}", folder.display());
-        let files = fs::read_dir(folder).unwrap_or_else(|_| panic!("{} is there; docs/BUILDING.md says how to get it", folder.display()));
-        names.extend(files.filter_map(|file| Some(file.ok()?.file_name().to_str()?.strip_suffix(".wasm")?.to_owned())).filter(|name| !LEFT_OUT.contains(&name.as_str()) && !excluded.contains(&name.as_str())).map(|name| (name, sunbird)));
-    }
-    names.sort_by_key(|(name, _)| name.to_lowercase());
-    let mut list = String::from("pub const PLUGINS: &[Plugin] = &[\n");
-    let mut plugins = 0_u64;
-    for (name, own) in names {
-        let file = if own { &sunbird } else { &folder }.join(format!("{name}.wasm"));
+    let dist = Path::new(env!("CARGO_MANIFEST_DIR")).join("../dist");
+    let (dll, source, plugins) = (dist.join("snowcord.dll"), dist.join("source.tar.gz"), Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/dist/plugins"));
+    for file in [&dll, &source, &plugins] {
         println!("cargo:rerun-if-changed={}", file.display());
-        plugins = plugins.rotate_left(1) ^ hash(&fs::read(&file).unwrap());
-        writeln!(list, "    Plugin {{ name: {name:?}, sunbird: {own}, bytes: include_bytes!({:?}) }},", file.display().to_string()).unwrap();
     }
-    list.push_str("];\n");
+    let bytes = fs::read(&dll).expect("dist/snowcord.dll is there; docs/BUILDING.md says how to build it");
+    assert!(source.is_file(), "dist/source.tar.gz is there, the source of that engine");
+    // The scripted plugins and the engine's own.
+    let scripted = fs::read_dir(&plugins).expect("engine/dist/plugins is there").filter(|file| file.as_ref().is_ok_and(|file| file.path().extension().is_some_and(|kind| kind == "js"))).count();
     let out = env::var("OUT_DIR").unwrap();
-    let dist = folder.parent().unwrap();
-    let (dll, source) = (dist.join("phoenix.dll"), dist.join("source.tar.gz"));
-    for file in [&dll, &source] {
-        println!("cargo:rerun-if-changed={}", file.display());
-    }
-    let bytes = fs::read(&dll).expect("dist/phoenix.dll is there, Snowcord's build of Sunbird's runtime");
-    assert!(source.is_file(), "dist/source.tar.gz is there, the source of that runtime");
-    fs::write(Path::new(&out).join("phoenix.z"), miniz_oxide::deflate::compress_to_vec(&bytes, 6)).unwrap();
-    writeln!(list, "const RUNTIME: &[u8] = include_bytes!(concat!(env!(\"OUT_DIR\"), \"/phoenix.z\"));").unwrap();
-    writeln!(list, "const RUNTIME_SIZE: usize = {};", bytes.len()).unwrap();
-    // Short names for this version, as others show their commits.
-    writeln!(list, "pub const PLUGINS_ID: &str = \"{:08x}\";", plugins as u32).unwrap();
-    writeln!(list, "pub const RUNTIME_ID: &str = \"{:08x}\";", hash(&bytes) as u32).unwrap();
-    writeln!(list, "const RUNTIME_HASH: u64 = {};", hash(&bytes)).unwrap();
-    writeln!(list, "const SOURCE: &[u8] = include_bytes!({:?});", source.display().to_string()).unwrap();
-    fs::write(Path::new(&out).join("plugins.rs"), list).unwrap();
+    fs::write(Path::new(&out).join("runtime.z"), miniz_oxide::deflate::compress_to_vec(&bytes, 6)).unwrap();
+    let mut code = String::from("const RUNTIME: &[u8] = include_bytes!(concat!(env!(\"OUT_DIR\"), \"/runtime.z\"));\n");
+    writeln!(code, "const RUNTIME_SIZE: usize = {};", bytes.len()).unwrap();
+    writeln!(code, "const RUNTIME_HASH: u64 = {};", hash(&bytes)).unwrap();
+    // A short name for this version, as others show their commits.
+    writeln!(code, "pub const RUNTIME_ID: &str = \"{:08x}\";", hash(&bytes) as u32).unwrap();
+    writeln!(code, "pub const PLUGINS: usize = {scripted};").unwrap();
+    writeln!(code, "const SOURCE: &[u8] = include_bytes!({:?});", source.display().to_string()).unwrap();
+    fs::write(Path::new(&out).join("runtime.rs"), code).unwrap();
 }
 
 /// FNV-1a over words of eight bytes, the same as `places::hash`.

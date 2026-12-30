@@ -1,6 +1,6 @@
 [workspace]
-members  = ["core", "features", "injector", "pack", "plugin"]
-exclude  = ["harness", "client/crates/sdk", "client/crates/sdk-macros"]
+members  = ["injector"]
+exclude  = ["engine", "tools"]
 resolver = "3"
 
 [profile.release]
@@ -19,9 +19,3 @@ inherits      = "release"
 codegen-units = 16
 lto           = false
 opt-level     = 2
-
-# Pictures and key stretching are too slow without it.
-[profile.dev.package."*"]
-opt-level = 2
-[profile.dev.package.command-core]
-opt-level = 1

@@ -1,8 +1,8 @@
-//! Puts the plugins into Discord Phoenix, takes them out and starts it.
+//! Puts Snowcord into Discord Phoenix, takes it out and starts it.
 //!
-//! Sunbird's launcher does the injecting. It starts Discord with the runtime it is told to load,
-//! here Snowcord's build of Sunbird's, which has the settings tabs and runs the plugins. Discord's
-//! own files and the usual Sunbird are never changed.
+//! Snowcord is one library that Discord itself loads, so it is there however Discord is started.
+//! `setup` puts it in; this finds the folders, closes and starts Discord, and clears away what the
+//! Snowcord that ran on Sunbird left behind.
 
 use std::{
     env, fs, io,
@@ -12,124 +12,90 @@ use std::{
     time::Duration,
 };
 
-/// A packed plugin, built by `build.ps1`.
-pub struct Plugin {
-    pub name: &'static str,
-    /// One of Sunbird's own, which Sunbird keeps up to date itself.
-    pub sunbird: bool,
-    pub bytes: &'static [u8],
-}
+use crate::setup::{self, load_config, packaging};
 
-include!(concat!(env!("OUT_DIR"), "/plugins.rs"));
+include!(concat!(env!("OUT_DIR"), "/runtime.rs"));
 
-/// Every build of the plugins holds this, so uninstalling never deletes someone else's.
-const MARK: &[u8] = b"\"author\":\"phoenix-commands\"";
-/// An earlier version put everything in these two.
-const OLD: [&str; 2] = ["feature-pack.wasm", "command-pack.wasm"];
-pub const SUNBIRD: &str = "https://github.com/sunbird-tools/sunbird/releases/latest";
+/// Every plugin that the Snowcord on Sunbird installed holds this, so clearing up never deletes someone else's.
+const OLD_MARK: &[u8] = b"\"author\":\"phoenix-commands\"";
+/// The folders Discord keeps its channels in, besides the one Phoenix has on its own.
+const CHANNELS: [&str; 4] = ["Discord", "DiscordPTB", "DiscordCanary", "DiscordDevelopment"];
 
 #[derive(Clone)]
 pub struct Places {
     pub discord: PathBuf,
-    /// Whether the user named the folder. Sunbird starts its saved Discord otherwise.
-    pub named: bool,
-    launcher: PathBuf,
-    /// Where Snowcord's runtime goes.
-    home: PathBuf,
+    local: PathBuf,
     /// Tests leave the shortcuts alone.
     shortcuts: bool,
 }
 
-#[derive(Debug, PartialEq, Eq)]
-enum Held {
-    Missing,
-    Current,
-    Outdated,
-    /// Something else has the plugin's file name.
-    Foreign,
-    /// Another version of one of Sunbird's own, which is as good.
-    Theirs,
-}
-
-/// How many plugins are in place.
+/// What is in place.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Count {
-    pub current: usize,
-    pub outdated: usize,
-    /// Whether Snowcord's runtime is in place, and is this one.
-    pub runtime: bool,
+pub enum Held {
+    #[default]
+    Missing,
+    /// Another version, or Discord updated itself and no longer loads it.
+    Outdated,
+    Current,
+    /// Another mod has the file.
+    Foreign,
 }
 
-impl Count {
+impl Held {
     /// Whether there is nothing left to install or update.
     pub fn whole(self) -> bool {
-        self.runtime && self.current == PLUGINS.len()
+        self == Self::Current
     }
 
     pub fn some(self) -> bool {
-        self.runtime || self.current + self.outdated > 0
+        matches!(self, Self::Current | Self::Outdated)
     }
 }
 
 impl Places {
     /// A display-only target; the preview never inspects the installed Discord.
     pub fn preview() -> Self {
-        Self { discord: PathBuf::from(r"C:\Apps\DiscordPhoenix"), named: true,
-            launcher: PathBuf::new(), home: PathBuf::new(), shortcuts: false }
+        Self { discord: PathBuf::from(r"C:\Apps\DiscordPhoenix"), local: PathBuf::new(), shortcuts: false }
     }
 
     /// `discord` is the folder the user named, if any.
     pub fn new(discord: Option<PathBuf>) -> Result<Self, String> {
         let local = env::var_os("LOCALAPPDATA").map(PathBuf::from).ok_or("This runs on Windows only")?;
-        Ok(Self { named: discord.is_some(), discord: discord.unwrap_or_else(|| local.join("DiscordPhoenix")), launcher: launcher(&local), home: local.join("Legalcord"), shortcuts: true })
+        Ok(Self { discord: discord.unwrap_or_else(|| usual(&local)), local, shortcuts: true })
     }
 
     /// The same, for a folder the user named.
     pub fn with(&self, discord: PathBuf) -> Self {
-        Self { discord, named: true, ..self.clone() }
+        Self { discord, ..self.clone() }
+    }
+
+    /// The folder of Discord's program: `app` in Phoenix's own folder, the newest `phoenix-…` in a channel's, or the
+    /// named folder itself.
+    pub fn app(&self) -> PathBuf {
+        let own = self.discord.join("app");
+        if own.join(packaging::PACKAGING).is_file() {
+            return own;
+        }
+        newest(&self.discord).unwrap_or_else(|| if self.discord.join(packaging::PACKAGING).is_file() { self.discord.clone() } else { own })
     }
 
     pub fn exe(&self) -> PathBuf {
-        self.discord.join("app").join("Discord.exe")
+        let app = self.app();
+        packaging::runtime_executable(&app).unwrap_or_else(|_| app.join("Discord.exe"))
     }
 
     pub fn found(&self) -> bool {
-        self.exe().is_file()
+        setup::phoenix_exe(&self.app()).is_ok()
     }
 
-    pub fn has_sunbird(&self) -> bool {
-        self.launcher.is_file() && self.sunbird().is_dir()
-    }
-
-    fn sunbird(&self) -> PathBuf {
-        self.discord.join("sunbird")
-    }
-
-    fn path(&self, file: &str) -> PathBuf {
-        self.sunbird().join("plugins").join(file)
-    }
-
-    fn state(&self, plugin: &Plugin) -> io::Result<Held> {
-        match fs::read(self.path(&format!("{}.wasm", plugin.name))) {
-            Ok(bytes) if bytes == plugin.bytes => Ok(Held::Current),
-            Ok(_) if plugin.sunbird => Ok(Held::Theirs),
-            Ok(bytes) if holds(&bytes, MARK) => Ok(Held::Outdated),
-            Ok(_) => Ok(Held::Foreign),
-            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Held::Missing),
-            Err(err) => Err(err),
+    pub fn held(&self) -> Held {
+        let app = self.app();
+        let Ok(bytes) = fs::read(app.join("version.dll")) else { return Held::Missing };
+        if bytes.len() == RUNTIME_SIZE && hash(&bytes) == RUNTIME_HASH {
+            let loads = load_config::load_flags(&self.exe()).is_some_and(|flags| flags.value.allows_app_dir());
+            return if loads { Held::Current } else { Held::Outdated };
         }
-    }
-
-    pub fn count(&self) -> Count {
-        let mut count = Count { runtime: self.runtime_in_place(), ..Count::default() };
-        for plugin in PLUGINS {
-            match self.state(plugin) {
-                Ok(Held::Current | Held::Theirs) => count.current += 1,
-                Ok(Held::Outdated) => count.outdated += 1,
-                _ => {}
-            }
-        }
-        count
+        if setup::is_snowcord(&bytes) { Held::Outdated } else { Held::Foreign }
     }
 
     /// Windows refuses to open a running program for writing.
@@ -138,243 +104,147 @@ impl Places {
     }
 
     fn check(&self) -> Result<(), String> {
-        if !self.found() {
-            return Err(format!("Discord Phoenix isn't in {}", self.discord.display()));
-        }
-        if !self.has_sunbird() {
-            return Err("Sunbird isn't set up yet. Get it, start Discord with it once, then come back".to_owned());
-        }
-        Ok(())
+        if self.found() { Ok(()) } else { Err(format!("Discord Phoenix isn't in {}", self.discord.display())) }
     }
 
-    /// Puts in every plugin that is missing or another version. With `again`, writes them all.
+    /// Puts Snowcord in, or this version of it. With `again`, also when it is there already.
+    /// Discord has to be closed, since its program can't change while it runs.
     pub fn install(&self, again: bool) -> Result<String, String> {
         self.check()?;
-        let folder = self.path("");
-        fs::create_dir_all(&folder).map_err(|err| format!("Couldn't make the plugins folder: {err}"))?;
-        let (mut new, mut updated, mut kept, mut foreign) = (0, 0, 0, Vec::new());
-        for plugin in PLUGINS {
-            let fail = |err: io::Error| format!("Couldn't write {}: {err}. The plugins before it are in", plugin.name);
-            match self.state(plugin).map_err(fail)? {
-                Held::Theirs => {
-                    kept += 1;
-                    continue;
-                }
-                Held::Current if !again => {
-                    kept += 1;
-                    continue;
-                }
-                Held::Foreign => {
-                    foreign.push(plugin.name);
-                    continue;
-                }
-                Held::Missing => new += 1,
-                Held::Current | Held::Outdated => updated += 1,
+        let held = self.held();
+        let mut said = if held.whole() && !again {
+            format!("Snowcord and its {PLUGINS} plugins are already up to date")
+        } else {
+            let runtime = miniz_oxide::inflate::decompress_to_vec_with_limit(RUNTIME, RUNTIME_SIZE).ok().filter(|bytes| hash(bytes) == RUNTIME_HASH).ok_or("This installer is damaged. Download it again")?;
+            setup::install(&self.app(), &runtime).map_err(|err| self.explain(&err))?;
+            match held {
+                Held::Missing | Held::Foreign => format!("Installed Snowcord with {PLUGINS} plugins"),
+                Held::Outdated => format!("Updated Snowcord. It has {PLUGINS} plugins"),
+                Held::Current => format!("Repaired Snowcord. It has {PLUGINS} plugins"),
             }
-            // Written beside it and renamed, so Sunbird never reads half a file.
-            let target = self.path(&format!("{}.wasm", plugin.name));
-            let fresh = target.with_extension("new");
-            fs::write(&fresh, plugin.bytes).and_then(|()| fs::rename(&fresh, &target)).map_err(|err| {
-                let _ = fs::remove_file(&fresh);
-                fail(err)
-            })?;
-        }
-        let runtime = again || !self.runtime_in_place();
-        if runtime {
-            self.put_runtime()?;
-        }
-        let old = self.clear_old()?;
-        let removed = self.clear_removed()?;
-        let mut said = match (new, updated) {
-            (0, 0) if runtime => format!("Updated Snowcord. All {kept} plugins are up to date"),
-            (0, 0) => format!("Snowcord and all {kept} plugins are already up to date"),
-            (new, 0) => format!("Installed Snowcord and {}", many(new)),
-            (0, updated) if again => format!("Repaired {}", many(updated)),
-            (0, updated) => format!("Updated {}", many(updated)),
-            (new, updated) => format!("Installed {} and updated {updated}", many(new)),
         };
-        fs::create_dir_all(&self.home).and_then(|()| fs::write(self.home.join("snowcord.ico"), include_bytes!("../assets/snowcord.ico")))
-            .map_err(|err| format!("Couldn't write Snowcord's icon: {err}"))?;
-        if self.shortcuts && self.make_shortcuts("Snowcord").is_err() {
-            said.push_str(". The shortcuts or the start with Windows couldn't be set, so start Discord from here");
+        self.sweep();
+        // The licence asks that whoever gets the program can get its source too.
+        let home = self.home();
+        fs::create_dir_all(&home)
+            .and_then(|()| fs::write(home.join("source.tar.gz"), SOURCE))
+            .and_then(|()| fs::write(home.join("snowcord.ico"), include_bytes!("../assets/snowcord.ico")))
+            .map_err(|err| format!("Snowcord is in, but its source and icon couldn't be written: {err}"))?;
+        let old = self.clear_old()?;
+        if self.shortcuts && self.make_shortcuts(true, "", RUN_KEY).is_err() {
+            said.push_str(". The shortcut couldn't be made, so start Discord as you always do");
         }
-        if old > 0 {
-            said.push_str(". The old all-in-one pack is gone");
-        }
-        if removed > 0 {
-            said.push_str(&format!(". Removed {removed} retired plugins"));
-        }
-        if !foreign.is_empty() {
-            said.push_str(&format!(". Left {} alone, since another plugin has that name", foreign.join(", ")));
+        if old {
+            said.push_str(". The Snowcord that needed Sunbird is gone, and what started it starts this one");
         }
         Ok(said)
     }
 
-    fn clear_removed(&self) -> Result<usize, String> {
-        let mut removed = 0;
-        for name in include_str!("../../excluded-plugins.txt").lines() {
-            let path = self.path(&format!("{name}.wasm"));
-            match fs::read(&path) {
-                Ok(bytes) if holds(&bytes, MARK) => {
-                    fs::remove_file(&path).map_err(|err| format!("Couldn't remove {name}: {err}"))?;
-                    removed += 1;
-                }
-                Ok(_) => {},
-                Err(err) if err.kind() == io::ErrorKind::NotFound => {},
-                Err(err) => return Err(format!("Couldn't inspect {name}: {err}")),
+    fn explain(&self, err: &setup::SetupError) -> String {
+        match err {
+            setup::SetupError::ExeNotWritable(..) if self.running() => "Close Discord first. Nothing was changed".to_owned(),
+            err => {
+                let text = err.to_string();
+                text[..1].to_uppercase() + &text[1..]
             }
         }
-        Ok(removed)
     }
 
-    fn clear_old(&self) -> Result<usize, String> {
-        let mut gone = 0;
-        for file in OLD {
-            let path = self.path(file);
-            if fs::read(&path).is_ok_and(|bytes| holds(&bytes, MARK)) {
-                fs::remove_file(&path).map_err(|err| format!("Couldn't remove {file}: {err}"))?;
-                gone += 1;
-            }
-        }
-        Ok(gone)
+    /// Where Snowcord keeps its settings and log.
+    fn home(&self) -> PathBuf {
+        self.local.join("Snowcord")
     }
 
-    fn runtime(&self) -> PathBuf {
-        self.home.join("phoenix.dll")
-    }
-
-    fn runtime_in_place(&self) -> bool {
-        let right_size = fs::metadata(self.runtime()).is_ok_and(|file| file.len() == RUNTIME_SIZE as u64);
-        right_size && fs::read(self.runtime()).is_ok_and(|bytes| hash(&bytes) == RUNTIME_HASH)
-    }
-
-    fn put_runtime(&self) -> Result<(), String> {
-        let fail = |err: io::Error| format!("Couldn't write Snowcord's phoenix.dll: {err}");
-        let bytes = miniz_oxide::inflate::decompress_to_vec_with_limit(RUNTIME, RUNTIME_SIZE).ok().filter(|bytes| hash(bytes) == RUNTIME_HASH).ok_or("This installer is damaged. Download it again")?;
-        fs::create_dir_all(&self.home).map_err(fail)?;
-        self.sweep();
-        let (target, fresh) = (self.runtime(), self.home.join("phoenix.new"));
-        fs::write(&fresh, bytes).map_err(fail)?;
-        if target.exists() {
-            // Discord may be running with it. Windows lets such a file be renamed, not replaced.
-            let aside = (0..100).map(|at| self.home.join(format!("phoenix.old{at}"))).find(|path| !path.exists()).unwrap_or_else(|| self.home.join("phoenix.old"));
-            fs::rename(&target, &aside).map_err(fail)?;
-        }
-        fs::rename(&fresh, &target).map_err(fail)?;
-        self.sweep();
-        // Sunbird's license asks that whoever gets a changed build gets its source too.
-        fs::write(self.home.join("source.tar.gz"), SOURCE).map_err(fail)
-    }
-
-    /// Removes runtimes that were moved aside, except one that is still in use.
+    /// Removes libraries that an update moved aside, except one that is still in use.
     fn sweep(&self) {
-        for file in fs::read_dir(&self.home).into_iter().flatten().flatten() {
-            if file.file_name().to_string_lossy().starts_with("phoenix.old") {
+        for file in fs::read_dir(self.app()).into_iter().flatten().flatten() {
+            if file.file_name().to_string_lossy().starts_with("version.dll.old-") {
                 let _ = fs::remove_file(file.path());
             }
         }
     }
 
-    /// Whether there was a runtime to remove.
-    fn remove_runtime(&self) -> Result<bool, String> {
-        if !self.runtime().exists() {
-            return Ok(false);
+    /// Takes out the runtime and the plugins of the Snowcord that ran on Sunbird. Sunbird's own stay.
+    fn clear_old(&self) -> Result<bool, String> {
+        let home = self.local.join("Legalcord");
+        let mut gone = false;
+        for file in fs::read_dir(&home).into_iter().flatten().flatten() {
+            let name = file.file_name().to_string_lossy().into_owned();
+            if name == "phoenix.dll" || name.starts_with("phoenix.old") || ["source.tar.gz", "snowcord.ico", "legalcord.ico"].contains(&name.as_str()) {
+                fs::remove_file(file.path()).map_err(|err| format!("Snowcord is in, but the old {name} couldn't be removed: {err}"))?;
+                gone |= name == "phoenix.dll";
+            }
         }
-        fs::remove_file(self.runtime()).map_err(|err| if self.running() { "Close Discord first, it runs with Snowcord".to_owned() } else { format!("Couldn't remove Snowcord's phoenix.dll: {err}") })?;
-        self.sweep();
-        let _ = fs::remove_file(self.home.join("source.tar.gz"));
-        let _ = fs::remove_file(self.home.join("snowcord.ico"));
         // Only goes when nothing else is in it.
-        let _ = fs::remove_dir(&self.home);
-        Ok(true)
+        let _ = fs::remove_dir(&home);
+        for file in fs::read_dir(self.discord.join("sunbird").join("plugins")).into_iter().flatten().flatten() {
+            let path = file.path();
+            if path.extension().is_some_and(|kind| kind == "wasm") && fs::read(&path).is_ok_and(|bytes| holds(&bytes, OLD_MARK)) {
+                fs::remove_file(&path).map_err(|err| format!("Snowcord is in, but the old {} couldn't be removed: {err}", path.display()))?;
+                gone = true;
+            }
+        }
+        Ok(gone)
     }
 
-    /// Points the shortcut `name`, in the Start menu and on the desktop, at Discord with the runtime
-    /// that is in place. The one for Snowcord goes when the other is made.
+    /// Makes the shortcut Snowcord, in the Start menu and on the desktop, or with `make` off removes it. It starts
+    /// Discord, which has a fixed place only in Phoenix's own folder. Shortcuts, pins and the start with Windows that
+    /// went through Sunbird's launcher to the old Snowcord then start Discord itself. `folder` stands in for the real
+    /// folders in tests.
     #[cfg(windows)]
-    fn make_shortcuts(&self, name: &str) -> io::Result<()> {
+    fn make_shortcuts(&self, make: bool, folder: &str, run: &str) -> io::Result<()> {
         use std::os::windows::process::CommandExt;
         const NO_WINDOW: u32 = 0x0800_0000;
         // Everything that varies comes in through the environment, so nothing in a path is run.
-        const SCRIPT: &str = "$ErrorActionPreference = 'Stop'
-$shell = New-Object -ComObject WScript.Shell
-foreach ($place in 'Programs', 'DesktopDirectory') {
-    $folder = [Environment]::GetFolderPath($place)
-    if (-not $folder) { continue }
-    foreach ($alias in 'Legalcord', 'Snow Phoenix', 'Snowcord') {
-        if ($env:LC_NAME -eq $alias) { continue }
-        $old = Join-Path $folder ($alias + '.lnk')
-        if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old }
-    }
-    $link = $shell.CreateShortcut((Join-Path $folder ($env:LC_NAME + '.lnk')))
-    $link.TargetPath = $env:LC_TARGET
-    $link.Arguments = $env:LC_ARGS
-    $link.IconLocation = $env:LC_ICON
-    $link.Save()
-}";
-        let runtime = self.runtime();
-        let mut args = if self.named { format!("--discord \"{}\" ", self.discord.display()) } else { String::new() };
-        if runtime.is_file() {
-            args.push_str(&format!("\"{}\"", runtime.display()));
-        }
-        let done = Command::new("powershell.exe")
-            .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
-            .env("LC_NAME", name)
-            .env("LC_TARGET", &self.launcher)
-            .env("LC_ARGS", args.trim())
-            .env("LC_ICON", format!("{},0", if name == "Snowcord" { self.home.join("snowcord.ico") } else { self.exe() }.display()))
-            .creation_flags(NO_WINDOW)
-            .stdin(std::process::Stdio::null())
-            .output()?;
-        if !done.status.success() {
-            return Err(io::Error::other(String::from_utf8_lossy(&done.stderr).into_owned()));
-        }
-        // Another Discord folder's install leaves the usual one's start as it is.
-        if self.named { Ok(()) } else { self.route(args.trim(), "", r"HKCU:\Software\Microsoft\Windows\CurrentVersion\Run") }
-    }
-
-    /// Gives Sunbird's own shortcuts, pins and its entry for starting with Windows the same
-    /// arguments, or those would go on starting Discord with Sunbird's runtime. Only ones that
-    /// start this launcher change, and none is made. `folder` stands in for the real ones in tests.
-    #[cfg(windows)]
-    fn route(&self, args: &str, folder: &str, run: &str) -> io::Result<()> {
-        use std::os::windows::process::CommandExt;
-        const NO_WINDOW: u32 = 0x0800_0000;
         const SCRIPT: &str = r#"$ErrorActionPreference = 'Stop'
 $shell = New-Object -ComObject WScript.Shell
-$folders = if ($env:LC_FOLDER) { $env:LC_FOLDER } else {
-    [Environment]::GetFolderPath('Programs')
-    [Environment]::GetFolderPath('DesktopDirectory')
-    Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'
-}
-foreach ($folder in $folders) {
+$places = if ($env:SC_FOLDER) { @($env:SC_FOLDER) } else { @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('DesktopDirectory')) }
+$pins = if ($env:SC_FOLDER) { @() } else { @(Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar') }
+foreach ($folder in $places) {
     if (-not $folder -or -not (Test-Path -LiteralPath $folder)) { continue }
-    foreach ($file in Get-ChildItem -LiteralPath $folder -Filter '*.lnk') {
-        $link = $shell.CreateShortcut($file.FullName)
-        if ($link.TargetPath -ne $env:LC_TARGET) { continue }
-        if ($link.Arguments -and $link.Arguments -ne $env:LC_OURS) { continue }
-        if ($link.Arguments -eq [string]$env:LC_ARGS) { continue }
-        $link.Arguments = [string]$env:LC_ARGS
+    foreach ($name in 'Legalcord', 'Snow Phoenix', 'Snowcord') {
+        $file = Join-Path $folder ($name + '.lnk')
+        if (-not (Test-Path -LiteralPath $file)) { continue }
+        $target = $shell.CreateShortcut($file).TargetPath
+        if ($target -eq $env:SC_LAUNCHER -or $target -eq $env:SC_EXE) { Remove-Item -LiteralPath $file }
+    }
+    if ($env:SC_MAKE) {
+        $link = $shell.CreateShortcut((Join-Path $folder 'Snowcord.lnk'))
+        $link.TargetPath = $env:SC_EXE
+        $link.WorkingDirectory = Split-Path $env:SC_EXE
+        $link.IconLocation = $env:SC_ICON
         $link.Save()
     }
 }
-$old = (Get-ItemProperty -LiteralPath $env:LC_RUN -ErrorAction SilentlyContinue).Sunbird
-$start = '"' + $env:LC_TARGET + '"'
+foreach ($folder in $places + $pins) {
+    if (-not $folder -or -not (Test-Path -LiteralPath $folder)) { continue }
+    foreach ($file in Get-ChildItem -LiteralPath $folder -Filter '*.lnk') {
+        $link = $shell.CreateShortcut($file.FullName)
+        if ($link.TargetPath -ne $env:SC_LAUNCHER -or -not $link.Arguments.Contains($env:SC_OLD)) { continue }
+        $link.TargetPath = $env:SC_EXE
+        $link.Arguments = ''
+        $link.WorkingDirectory = Split-Path $env:SC_EXE
+        $link.Save()
+    }
+}
+$old = (Get-ItemProperty -LiteralPath $env:SC_RUN -ErrorAction SilentlyContinue).Sunbird
+$start = '"' + $env:SC_LAUNCHER + '" "' + $env:SC_OLD + '"'
 if ($old -and $old.StartsWith($start, 'OrdinalIgnoreCase')) {
     $rest = $old.Substring($start.Length).Trim()
-    if ($rest.StartsWith($env:LC_OURS, 'OrdinalIgnoreCase')) { $rest = $rest.Substring($env:LC_OURS.Length).Trim() }
-    if (-not $rest -or $rest.StartsWith('-- ')) {
-        $new = (@($start, $env:LC_ARGS, $rest) | Where-Object { $_ }) -join ' '
-        if ($new -ne $old) { Set-ItemProperty -LiteralPath $env:LC_RUN -Name Sunbird -Value $new }
-    }
+    if ($rest.StartsWith('-- ')) { $rest = $rest.Substring(3).Trim() }
+    $new = (@(('"' + $env:SC_EXE + '"'), $rest) | Where-Object { $_ }) -join ' '
+    Set-ItemProperty -LiteralPath $env:SC_RUN -Name Sunbird -Value $new
 }"#;
+        let fixed = self.app() == self.discord.join("app");
         let done = Command::new("powershell.exe")
             .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
-            .env("LC_TARGET", &self.launcher)
-            .env("LC_ARGS", args)
-            .env("LC_OURS", format!("\"{}\"", self.runtime().display()))
-            .env("LC_FOLDER", folder)
-            .env("LC_RUN", run)
+            .env("SC_MAKE", if make && fixed { "1" } else { "" })
+            .env("SC_EXE", self.exe())
+            .env("SC_ICON", format!("{},0", self.home().join("snowcord.ico").display()))
+            .env("SC_LAUNCHER", self.launcher())
+            .env("SC_OLD", self.local.join("Legalcord").join("phoenix.dll"))
+            .env("SC_FOLDER", folder)
+            .env("SC_RUN", run)
             .creation_flags(NO_WINDOW)
             .stdin(std::process::Stdio::null())
             .output()?;
@@ -382,87 +252,97 @@ if ($old -and $old.StartsWith($start, 'OrdinalIgnoreCase')) {
     }
 
     #[cfg(not(windows))]
-    fn make_shortcuts(&self, _name: &str) -> io::Result<()> {
+    fn make_shortcuts(&self, _make: bool, _folder: &str, _run: &str) -> io::Result<()> {
         Err(io::ErrorKind::Unsupported.into())
     }
 
+    /// Sunbird's launcher, which started the Snowcord before this one.
+    fn launcher(&self) -> PathBuf {
+        self.local.join("Sunbird").join("sunbird.exe")
+    }
+
+    /// Takes Snowcord out and leaves its settings, for when it comes back.
     pub fn uninstall(&self) -> Result<String, String> {
-        let runtime = self.remove_runtime()?;
-        let mut gone = self.clear_old()?;
-        for plugin in PLUGINS {
-            let fail = |err: io::Error| format!("Couldn't remove {}: {err}", plugin.name);
-            if matches!(self.state(plugin).map_err(fail)?, Held::Current | Held::Outdated) {
-                fs::remove_file(self.path(&format!("{}.wasm", plugin.name))).map_err(fail)?;
-                gone += 1;
+        self.check()?;
+        let there = self.held().some() || self.app().join(load_config::RECORD).exists();
+        if there {
+            setup::uninstall(&self.app()).map_err(|err| self.explain(&err))?;
+            self.sweep();
+        }
+        let old = self.clear_old()?;
+        if self.shortcuts {
+            let _ = self.make_shortcuts(false, "", RUN_KEY);
+        }
+        let _ = fs::remove_file(self.home().join("source.tar.gz"));
+        let _ = fs::remove_file(self.home().join("snowcord.ico"));
+        Ok(if there || old { format!("Removed Snowcord. Its settings stay in {}", self.home().display()) } else { "There was nothing to remove".to_owned() })
+    }
+
+    /// Closes Discord when it is open, and says whether it was.
+    pub fn quit(&self) -> Result<bool, String> {
+        if !self.running() {
+            return Ok(false);
+        }
+        close(&self.exe()).map_err(|err| format!("Couldn't close Discord: {err}"))?;
+        let mut waited = 0;
+        while self.running() {
+            if waited == 50 {
+                return Err("Discord didn't close. Quit it from its icon by the clock, then try again".to_owned());
             }
+            waited += 1;
+            thread::sleep(Duration::from_millis(100));
         }
-        if self.shortcuts && runtime {
-            let _ = self.make_shortcuts("Sunbird");
-        }
-        Ok(match (runtime, gone) {
-            (false, 0) => "There was nothing to remove".to_owned(),
-            (true, 0) => "Removed Snowcord. Sunbird and its own plugins stay".to_owned(),
-            (true, gone) => format!("Removed Snowcord and {}. Sunbird and its own plugins stay", many(gone)),
-            (false, gone) => format!("Removed {}. Sunbird and its own plugins stay", many(gone)),
-        })
+        thread::sleep(Duration::from_secs(2));
+        Ok(true)
     }
 
-    /// How long until Discord has run for a minute. Sunbird clears its mark then, and closing before
-    /// that twice makes it start without plugins. An older mark is left from a session that crashed.
-    pub fn settling(&self) -> Option<Duration> {
-        let mark = self.sunbird().join("unclean-starts");
-        fs::read_to_string(&mark).ok().filter(|count| count.trim() != "0")?;
-        let age = fs::metadata(&mark).ok()?.modified().ok()?.elapsed().unwrap_or_default();
-        Duration::from_secs(62).checked_sub(age)
-    }
-
-    /// Starts Discord with Sunbird, closing it first when it is open.
+    /// Starts Discord, closing it first when it is open.
     pub fn launch(&self) -> Result<String, String> {
         self.check()?;
-        if self.running() {
-            if self.settling().is_some() {
-                return Err("Discord started less than a minute ago. Wait a moment, then try again".to_owned());
-            }
-            close(&self.exe()).map_err(|err| format!("Couldn't close Discord: {err}"))?;
-            let mut waited = 0;
-            while self.running() {
-                if waited == 50 {
-                    return Err("Discord didn't close. Quit it from its icon by the clock, then try again".to_owned());
-                }
-                waited += 1;
-                thread::sleep(Duration::from_millis(100));
-            }
-            thread::sleep(Duration::from_secs(2));
-        }
-        let mut sunbird = Command::new(&self.launcher);
-        if self.named {
-            sunbird.arg("--discord").arg(&self.discord);
-        }
-        if self.runtime().is_file() {
-            sunbird.arg(self.runtime());
-        }
-        sunbird.spawn().map_err(|err| format!("Couldn't start Sunbird: {err}"))?;
+        self.quit()?;
+        Command::new(self.exe()).current_dir(self.app()).spawn().map_err(|err| format!("Couldn't start Discord: {err}"))?;
         Ok("Starting Discord. Your plugins are in Settings, under Snowcord Settings".to_owned())
     }
 
     pub fn status(&self) -> String {
-        let found = |yes: bool| if yes { "found" } else { "not found" };
-        let count = self.count();
         format!(
-            "Discord Phoenix: {}{}\nSunbird:         {}\nSnowcord:       {}\nPlugins:         {} of {} installed, {} of them another version",
-            found(self.found()),
+            "Discord Phoenix: {}{}\nSnowcord:        {}\nPlugins:         {PLUGINS} in this version",
+            if self.found() { "found" } else { "not found" },
             if self.running() { ", open" } else { "" },
-            found(self.has_sunbird()),
-            if count.runtime { "installed" } else if self.runtime().exists() { "another version" } else { "not installed" },
-            count.current + count.outdated,
-            PLUGINS.len(),
-            count.outdated
+            match self.held() {
+                Held::Missing => "not installed",
+                Held::Outdated => "another version, or Discord updated itself",
+                Held::Current => "installed",
+                Held::Foreign => "another mod is installed",
+            }
         )
     }
 }
 
-fn many(count: usize) -> String {
-    format!("{count} plugin{}", if count == 1 { "" } else { "s" })
+const RUN_KEY: &str = r"HKCU:\Software\Microsoft\Windows\CurrentVersion\Run";
+
+/// Where Phoenix usually is: in a folder of its own, or in the folder of one of Discord's channels.
+fn usual(local: &Path) -> PathBuf {
+    let own = local.join("DiscordPhoenix");
+    if own.join("app").is_dir() {
+        return own;
+    }
+    CHANNELS.iter().map(|name| local.join(name)).find(|folder| newest(folder).is_some()).unwrap_or(own)
+}
+
+/// The newest `phoenix-1.2.3` in a channel's folder that has its program.
+fn newest(folder: &Path) -> Option<PathBuf> {
+    fs::read_dir(folder)
+        .ok()?
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let version = name.strip_prefix("phoenix-")?.split('.').map(str::parse::<u32>).collect::<Result<Vec<_>, _>>().ok()?;
+            let dir = entry.path();
+            packaging::runtime_executable(&dir).is_ok_and(|exe| exe.is_file()).then_some((version, dir))
+        })
+        .max_by(|a, b| a.0.cmp(&b.0))
+        .map(|(_, dir)| dir)
 }
 
 /// FNV-1a over words of eight bytes, the same as `build.rs`'s. It tells versions apart, no more.
@@ -476,10 +356,6 @@ fn hash(bytes: &[u8]) -> u64 {
 
 fn holds(bytes: &[u8], part: &[u8]) -> bool {
     bytes.windows(part.len()).any(|window| window == part)
-}
-
-fn launcher(local: &Path) -> PathBuf {
-    local.join("Sunbird").join("sunbird.exe")
 }
 
 /// Ends the programs that run from `exe`, and no others of that name.
@@ -536,19 +412,23 @@ fn close(_exe: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::setup::load_config::tests::{BUILD, SHIPPED_FLAGS, discord_exe};
 
     /// A pretend install under the temp folder, removed when dropped.
     struct Sandbox(PathBuf);
 
+    fn build(folder: &Path, name: &str) {
+        fs::create_dir_all(folder).unwrap();
+        fs::write(folder.join(name), discord_exe(BUILD, 0x3010, SHIPPED_FLAGS)).unwrap();
+        fs::write(folder.join(packaging::PACKAGING), format!(r#"{{"runtime_executable": "{name}"}}"#)).unwrap();
+    }
+
     impl Sandbox {
         fn new(name: &str) -> (Self, Places) {
-            let root = env::temp_dir().join(format!("legalcord-{name}-{}", std::process::id()));
-            for folder in ["DiscordPhoenix/sunbird", "DiscordPhoenix/app", "Sunbird"] {
-                fs::create_dir_all(root.join(folder)).unwrap();
-            }
-            fs::write(launcher(&root), "").unwrap();
-            fs::write(root.join("DiscordPhoenix/app/Discord.exe"), "").unwrap();
-            let places = Places { named: true, discord: root.join("DiscordPhoenix"), launcher: launcher(&root), home: root.join("Snowcord"), shortcuts: false };
+            let root = env::temp_dir().join(format!("snowcord-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&root);
+            build(&root.join("DiscordPhoenix/app"), "Discord.exe");
+            let places = Places { discord: usual(&root), local: root.clone(), shortcuts: false };
             (Self(root), places)
         }
     }
@@ -559,142 +439,142 @@ mod tests {
         }
     }
 
-    const ALL: usize = PLUGINS.len();
-
     #[test]
     fn installs_updates_repairs_and_removes() {
         let (_sandbox, places) = Sandbox::new("cycle");
-        assert_eq!(places.install(false).unwrap(), format!("Installed Snowcord and {ALL} plugins"));
-        assert_eq!(places.count(), Count { current: ALL, outdated: 0, runtime: true });
-        assert!(places.count().whole() && places.home.join("source.tar.gz").is_file());
-        assert_eq!(places.install(false).unwrap(), format!("Snowcord and all {ALL} plugins are already up to date"));
-        fs::write(places.runtime(), "older").unwrap();
-        assert!(!places.count().whole());
-        assert_eq!(places.install(false).unwrap(), format!("Updated Snowcord. All {ALL} plugins are up to date"));
-        assert!(places.count().whole());
-        let ours = PLUGINS.iter().find(|plugin| !plugin.sunbird).unwrap();
-        fs::write(places.path(&format!("{}.wasm", ours.name)), [b"old ", MARK].concat()).unwrap();
-        assert_eq!(places.count(), Count { current: ALL - 1, outdated: 1, runtime: true });
-        assert_eq!(places.install(false).unwrap(), "Updated 1 plugin");
-        assert_eq!(places.install(true).unwrap(), format!("Repaired {ALL} plugins"));
-        assert_eq!(places.uninstall().unwrap(), format!("Removed Snowcord and {ALL} plugins. Sunbird and its own plugins stay"));
-        assert_eq!(fs::read_dir(places.path("")).unwrap().count(), 0);
-        assert!(!places.home.exists());
+        let (dll, shipped) = (places.app().join("version.dll"), fs::read(places.exe()).unwrap());
+        assert_eq!(places.held(), Held::Missing);
+        assert_eq!(places.install(false).unwrap(), format!("Installed Snowcord with {PLUGINS} plugins"));
+        assert!(places.held().whole() && places.home().join("source.tar.gz").is_file());
+        assert_eq!(fs::read(&dll).unwrap().len(), RUNTIME_SIZE);
+        assert_ne!(fs::read(places.exe()).unwrap(), shipped);
+        assert_eq!(places.install(false).unwrap(), format!("Snowcord and its {PLUGINS} plugins are already up to date"));
+        assert_eq!(places.install(true).unwrap(), format!("Repaired Snowcord. It has {PLUGINS} plugins"));
+        fs::write(&dll, [b"older ", setup::MARK].concat()).unwrap();
+        fs::write(places.app().join("version.dll.old-1"), "aside").unwrap();
+        assert_eq!(places.held(), Held::Outdated);
+        assert_eq!(places.install(false).unwrap(), format!("Updated Snowcord. It has {PLUGINS} plugins"));
+        assert!(!places.app().join("version.dll.old-1").exists());
+        fs::write(places.home().join("settings.json"), "{}").unwrap();
+        assert!(places.uninstall().unwrap().starts_with("Removed Snowcord. Its settings stay in "));
+        assert_eq!(fs::read(places.exe()).unwrap(), shipped);
+        let left: Vec<_> = fs::read_dir(places.app()).unwrap().map(|file| file.unwrap().file_name()).collect();
+        assert_eq!(left.len(), 2, "{left:?}");
+        assert!(places.home().join("settings.json").is_file());
         assert_eq!(places.uninstall().unwrap(), "There was nothing to remove");
         assert!(!places.running());
     }
 
     #[test]
-    fn takes_only_its_own_old_packs() {
-        let (_sandbox, places) = Sandbox::new("old");
-        fs::create_dir_all(places.path("")).unwrap();
-        fs::write(places.path(OLD[0]), MARK).unwrap();
-        fs::write(places.path(OLD[1]), "someone else's").unwrap();
-        assert!(places.install(false).unwrap().ends_with("The old all-in-one pack is gone"));
-        assert!(!places.path(OLD[0]).exists());
-        assert!(places.path(OLD[1]).exists());
+    fn a_discord_that_updated_itself_gets_it_again() {
+        let (_sandbox, places) = Sandbox::new("updated");
+        places.install(false).unwrap();
+        fs::write(places.exe(), discord_exe(BUILD + 1, 0x3010, SHIPPED_FLAGS)).unwrap();
+        assert_eq!(places.held(), Held::Outdated);
+        places.install(false).unwrap();
+        assert!(places.held().whole());
     }
 
     #[test]
-    fn leaves_other_plugins_alone() {
+    fn leaves_other_mods_alone() {
         let (_sandbox, places) = Sandbox::new("foreign");
-        fs::create_dir_all(places.path("")).unwrap();
-        let ours = PLUGINS.iter().find(|plugin| !plugin.sunbird).unwrap();
-        let newer = PLUGINS.iter().find(|plugin| plugin.sunbird).map(|plugin| places.path(&format!("{}.wasm", plugin.name))).unwrap();
-        fs::write(&newer, "a newer one").unwrap();
-        let (taken, other) = (places.path(&format!("{}.wasm", ours.name)), places.path("translate.wasm"));
-        fs::write(&taken, "someone else's").unwrap();
-        fs::write(&other, "Sunbird's").unwrap();
-        for said in [places.install(false).unwrap(), places.install(true).unwrap()] {
-            assert!(said.contains(&format!("Left {} alone,", ours.name)), "{said}");
+        let (dll, shipped) = (places.app().join("version.dll"), fs::read(places.exe()).unwrap());
+        fs::write(&dll, "someone else's").unwrap();
+        assert_eq!(places.held(), Held::Foreign);
+        assert!(places.install(true).unwrap_err().contains("Another mod"));
+        assert_eq!(places.uninstall().unwrap(), "There was nothing to remove");
+        assert_eq!(fs::read(&dll).unwrap(), b"someone else's");
+        assert_eq!(fs::read(places.exe()).unwrap(), shipped);
+        fs::remove_file(&dll).unwrap();
+        fs::write(places.app().join(load_config::BRANDING_RECORD), "EQB1").unwrap();
+        assert!(places.install(false).unwrap_err().contains("Uninstall Equicord first"));
+        assert!(!dll.exists());
+    }
+
+    #[test]
+    fn finds_every_kind_of_folder() {
+        let (sandbox, places) = Sandbox::new("folders");
+        assert_eq!(places.app(), sandbox.0.join("DiscordPhoenix/app"));
+        for version in ["phoenix-2.0.9", "phoenix-2.0.10", "phoenix-old"] {
+            build(&sandbox.0.join("DiscordCanary").join(version), "DiscordCanary.exe");
         }
-        places.uninstall().unwrap();
-        assert_eq!(fs::read(taken).unwrap(), b"someone else's");
-        assert_eq!(fs::read(other).unwrap(), b"Sunbird's");
-        assert_eq!(fs::read(newer).unwrap(), b"a newer one");
-    }
-
-    #[test]
-    fn asks_for_discord_and_sunbird_first() {
-        let (_sandbox, places) = Sandbox::new("bare");
-        fs::remove_file(&places.launcher).unwrap();
-        assert!(places.install(false).unwrap_err().contains("Sunbird isn't set up"));
-        assert!(places.launch().is_err());
-        fs::remove_file(places.exe()).unwrap();
+        fs::create_dir_all(sandbox.0.join("DiscordCanary/phoenix-9.0.0")).unwrap();
+        let canary = places.with(sandbox.0.join("DiscordCanary"));
+        assert!(canary.found());
+        assert_eq!(canary.exe(), sandbox.0.join("DiscordCanary/phoenix-2.0.10/DiscordCanary.exe"));
+        assert_eq!(places.with(canary.app()).exe(), canary.exe());
+        fs::remove_dir_all(sandbox.0.join("DiscordPhoenix")).unwrap();
+        assert_eq!(usual(&sandbox.0), sandbox.0.join("DiscordCanary"));
         assert!(places.install(false).unwrap_err().contains("Discord Phoenix isn't in"));
-        assert_eq!(places.count(), Count::default());
-    }
-
-    /// As when Discord runs with it: a loaded file can be renamed, not deleted.
-    #[cfg(windows)]
-    #[test]
-    fn replaces_a_runtime_in_use() {
-        use std::os::windows::fs::OpenOptionsExt;
-        const SHARE_READ_AND_DELETE: u32 = 5;
-        let (_sandbox, places) = Sandbox::new("in-use");
-        fs::create_dir_all(&places.home).unwrap();
-        fs::write(places.runtime(), "older").unwrap();
-        let held = fs::OpenOptions::new().read(true).share_mode(SHARE_READ_AND_DELETE).open(places.runtime()).unwrap();
-        places.put_runtime().unwrap();
-        assert!(places.runtime_in_place());
-        drop(held);
-        places.put_runtime().unwrap();
-        let left: Vec<_> = fs::read_dir(&places.home).unwrap().map(|file| file.unwrap().file_name()).collect();
-        assert_eq!(left.len(), 2, "{left:?}");
+        assert!(places.launch().is_err() && places.uninstall().is_err());
+        assert_eq!(places.held(), Held::Missing);
     }
 
     #[test]
-    fn removes_only_retired_snowcord_plugins() {
-        let (_sandbox, places) = Sandbox::new("retired");
-        fs::create_dir_all(places.path("")).unwrap();
-        fs::write(places.path("AutoModBypass.wasm"), MARK).unwrap();
-        fs::write(places.path("FakeMuteAndDeafen.wasm"), b"someone else's plugin").unwrap();
-        assert_eq!(places.clear_removed().unwrap(), 1);
-        assert!(!places.path("AutoModBypass.wasm").exists());
-        assert_eq!(fs::read(places.path("FakeMuteAndDeafen.wasm")).unwrap(), b"someone else's plugin");
-        assert_eq!(places.clear_removed().unwrap(), 0);
-        assert!(PLUGINS.iter().all(|plugin| !include_str!("../../excluded-plugins.txt").lines().any(|name| name == plugin.name)));
+    fn clears_only_its_own_old_files() {
+        let (sandbox, places) = Sandbox::new("old");
+        let (home, plugins) = (sandbox.0.join("Legalcord"), places.discord.join("sunbird/plugins"));
+        for folder in [&home, &plugins] {
+            fs::create_dir_all(folder).unwrap();
+        }
+        fs::write(home.join("phoenix.dll"), "old").unwrap();
+        fs::write(home.join("notes.txt"), "the user's").unwrap();
+        fs::write(plugins.join("Ours.wasm"), OLD_MARK).unwrap();
+        fs::write(plugins.join("Theirs.wasm"), "someone else's").unwrap();
+        assert!(places.install(false).unwrap().contains("needed Sunbird is gone"));
+        assert!(!home.join("phoenix.dll").exists() && !plugins.join("Ours.wasm").exists());
+        assert!(home.join("notes.txt").exists() && plugins.join("Theirs.wasm").exists());
+        assert!(!places.install(false).unwrap().contains("Sunbird"));
     }
 
     #[test]
-    fn carries_marked_plugins() {
-        assert!(ALL > 0);
-        assert!(PLUGINS.iter().all(|plugin| holds(plugin.bytes, MARK) != plugin.sunbird && plugin.bytes.starts_with(b"\0asm") && holds(plugin.bytes, b"\"enabled\":false")));
-        assert!(!PLUGINS.iter().any(|plugin| plugin.name == "RelationshipNotifier"));
+    fn carries_the_engine() {
+        let runtime = miniz_oxide::inflate::decompress_to_vec_with_limit(RUNTIME, RUNTIME_SIZE).unwrap();
+        assert!(PLUGINS > 400 && runtime.starts_with(b"MZ") && setup::is_snowcord(&runtime));
+        assert_eq!(hash(&runtime), RUNTIME_HASH);
+        for name in include_str!("../../excluded-plugins.txt").lines() {
+            assert!(!holds(&runtime, format!("// @name {name}\n").as_bytes()), "{name}");
+        }
     }
 
-    /// Runs `script` with the test's folder, launcher and registry key in its environment.
+    /// Runs `script` with the test's folder, programs and registry key in its environment.
     #[cfg(windows)]
     fn shell(places: &Places, folder: &Path, run: &str, script: &str) -> String {
-        let done = Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", script]).env("T_FOLDER", folder).env("T_EXE", &places.launcher).env("T_RUN", run).output().unwrap();
+        let done = Command::new("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-Command", script])
+            .env("T_FOLDER", folder)
+            .env("T_EXE", places.launcher())
+            .env("T_OLD", places.local.join("Legalcord").join("phoenix.dll"))
+            .env("T_RUN", run)
+            .output()
+            .unwrap();
         assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
         String::from_utf8_lossy(&done.stdout).replace("\r\n", "\n").trim().to_owned()
     }
 
     #[cfg(windows)]
     #[test]
-    fn routes_sunbirds_own_start_and_puts_it_back() {
+    fn moves_the_old_starts_over_and_leaves_sunbirds() {
         let (sandbox, places) = Sandbox::new("route");
         let folder = sandbox.0.join("links");
         fs::create_dir_all(&folder).unwrap();
+        fs::create_dir_all(places.launcher().parent().unwrap()).unwrap();
+        fs::write(places.launcher(), "").unwrap();
         let run = format!(r"HKCU:\Software\SnowcordTest-{}", std::process::id());
-        let look = "$s = New-Object -ComObject WScript.Shell; foreach ($n in 'plain','bare','other') { $n + '=' + $s.CreateShortcut(\"$env:T_FOLDER\\$n.lnk\").Arguments }; 'run=' + (Get-ItemProperty $env:T_RUN).Sunbird";
-        shell(&places, &folder, &run, "$s = New-Object -ComObject WScript.Shell; foreach ($n in @('plain',$env:T_EXE,''),@('bare',$env:T_EXE,'--no-runtime'),@('other',\"$env:SystemRoot\\notepad.exe\",'')) { $l = $s.CreateShortcut(\"$env:T_FOLDER\\$($n[0]).lnk\"); $l.TargetPath = $n[1]; $l.Arguments = $n[2]; $l.Save() }; $null = New-Item $env:T_RUN -Force; Set-ItemProperty $env:T_RUN Sunbird ('\"' + $env:T_EXE + '\" -- --start-minimized')");
-        let (exe, ours) = (places.launcher.display().to_string(), format!("\"{}\"", places.runtime().display()));
-        let to = |args: &str| places.route(args, &folder.display().to_string(), &run).unwrap();
-        let before = shell(&places, &folder, &run, look);
-        assert_eq!(before, format!("plain=\nbare=--no-runtime\nother=\nrun=\"{exe}\" -- --start-minimized"));
-        let routed = format!("plain={ours}\nbare=--no-runtime\nother=\nrun=\"{exe}\" {ours} -- --start-minimized");
+        let look = "$s = New-Object -ComObject WScript.Shell; foreach ($f in Get-ChildItem \"$env:T_FOLDER\\*.lnk\" | Sort-Object Name) { $l = $s.CreateShortcut($f.FullName); $f.BaseName + '=' + (Split-Path $l.TargetPath -Leaf) + $l.Arguments }; 'run=' + (Get-ItemProperty $env:T_RUN).Sunbird";
+        shell(&places, &folder, &run, "$s = New-Object -ComObject WScript.Shell; $q = '\"' + $env:T_OLD + '\"'; foreach ($n in @('Legalcord',$env:T_EXE,$q),@('pinned',$env:T_EXE,$q),@('plain',$env:T_EXE,''),@('Snow Phoenix',\"$env:SystemRoot\\notepad.exe\",'')) { $l = $s.CreateShortcut(\"$env:T_FOLDER\\$($n[0]).lnk\"); $l.TargetPath = $n[1]; $l.Arguments = $n[2]; $l.Save() }; $null = New-Item $env:T_RUN -Force; Set-ItemProperty $env:T_RUN Sunbird ('\"' + $env:T_EXE + '\" ' + $q + ' -- --start-minimized')");
+        let place = folder.display().to_string();
+        let kept = format!("pinned=Discord.exe\nplain=sunbird.exe\nSnow Phoenix=notepad.exe\n{{}}run=\"{}\" --start-minimized", places.exe().display());
         for _ in 0..2 {
-            to(&ours);
-            assert_eq!(shell(&places, &folder, &run, look), routed);
+            places.make_shortcuts(true, &place, &run).unwrap();
+            assert_eq!(shell(&places, &folder, &run, look), kept.replace("{}", "Snowcord=Discord.exe\n"));
         }
-        to("");
-        assert_eq!(shell(&places, &folder, &run, look), before);
-        // Turned off, it stays off.
-        shell(&places, &folder, &run, "Remove-ItemProperty $env:T_RUN Sunbird");
-        to(&ours);
-        assert!(shell(&places, &folder, &run, look).ends_with("run="));
+        places.make_shortcuts(false, &place, &run).unwrap();
+        assert_eq!(shell(&places, &folder, &run, look), kept.replace("{}", ""));
+        // Sunbird's own start with Windows stays as it is.
+        shell(&places, &folder, &run, "Set-ItemProperty $env:T_RUN Sunbird ('\"' + $env:T_EXE + '\" -- --start-minimized')");
+        places.make_shortcuts(true, &place, &run).unwrap();
+        assert!(shell(&places, &folder, &run, look).ends_with(&format!("run=\"{}\" -- --start-minimized", places.launcher().display())));
         shell(&places, &folder, &run, "Remove-Item $env:T_RUN");
     }
 
@@ -709,17 +589,13 @@ mod tests {
         let start = |exe: &Path| Command::new(exe).args(["-n", "30", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
         let (mut ours, mut theirs) = (start(&places.exe()), start(&other));
         assert!(places.running());
-        fs::write(places.sunbird().join("unclean-starts"), "1").unwrap();
-        assert!(places.launch().unwrap_err().contains("less than a minute"));
-        // A mark that a crash left behind long ago holds nothing up.
-        let hour_ago = std::time::SystemTime::now() - Duration::from_secs(3600);
-        fs::File::options().write(true).open(places.sunbird().join("unclean-starts")).unwrap().set_modified(hour_ago).unwrap();
-        assert!(places.settling().is_none());
-        close(&places.exe()).unwrap();
+        assert_eq!(places.install(false).unwrap_err(), "Close Discord first. Nothing was changed");
+        assert_eq!(places.held(), Held::Missing);
+        assert!(places.quit().unwrap());
         ours.wait().unwrap();
         assert!(theirs.try_wait().unwrap().is_none());
         theirs.kill().unwrap();
         theirs.wait().unwrap();
-        assert!(!places.running());
+        assert!(!places.running() && !places.quit().unwrap());
     }
 }

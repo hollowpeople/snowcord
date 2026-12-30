@@ -1,7 +1,7 @@
 # Removed plugins
 
-AutoModBypass, FakeMuteAndDeafen and MutualScanner are no longer built or bundled. They were removed at the maintainer’s request because they bypass moderation, misrepresent voice state or automate account scanning. GitHub has not identified them as a suspension cause.
+AutoModBypass, FakeMuteAndDeafen, MutualScanner and PlatformIndicatorsSpoofer are not built or bundled. They were removed at the maintainer's request because they bypass moderation, misrepresent voice state or automate account scanning. GitHub has not identified them as a suspension cause.
 
-The shared source retains their enum slots to preserve existing plugin IDs. Direct builds are rejected; the packer and installer exclude them, and release staging rejects leftover binaries. Updating with the rebuilt installer removes older Snowcord-marked copies while preserving unrelated plugins with the same names. No live installation was changed during development.
+`excluded-plugins.txt` lists them, and `scripts/pluginlist.py` and the installer's tests stop when one is back.
 
-Older local release archives and installers predate this change and must not be published as the updated release. Rebuild and stage fresh artifacts first. Historical source and upstream credits are retained.
+PlatformSpoofer is a different plugin from PlatformIndicatorsSpoofer and is bundled: it chooses the device your own client signs in as. It is off until you turn it on, and Discord may act against accounts that use it.

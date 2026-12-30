@@ -7,10 +7,9 @@ run in Git Bash, which comes with Git for Windows. Building with the MSVC toolch
 
 | For | You need |
 | --- | --- |
-| Plugins, their tests and the installer | [Git for Windows](https://git-scm.com), [Rust](https://rustup.rs), Python 3 |
-| The client in `client/` as well | [Zig 0.17.1](https://ziglang.org/download/), unpacked anywhere |
-
-Most plugins need only the first row.
+| The installer | [Git for Windows](https://git-scm.com), [Rust](https://rustup.rs) |
+| The engine and its plugins as well | [Node](https://nodejs.org) 22 or later with [pnpm](https://pnpm.io), [Zig 0.17.1](https://ziglang.org/download/) unpacked anywhere |
+| `scripts/pluginlist.py` and releases | Python 3 |
 
 ## 2. Set it up once
 
@@ -19,37 +18,25 @@ Most plugins need only the first row.
 bash scripts/setup.sh
 ```
 
-Use the locally staged `snow-phoenix-dist.zip` described in [RELEASE_STAGING.md](RELEASE_STAGING.md). Preview releases are published at github.com/blurryelement/snowcord/releases. Unpack it so that you have:
+Then say where Zig is, and build the engine before the installer, which carries it:
 
+```bash
+export ZIG_EXE=C:/tools/zig-x86_64-windows-0.17.1/zig.exe
+bash scripts/engine.sh build
+bash scripts/installer.sh build
 ```
-dist/phoenix.dll       the built client
-dist/source.tar.gz     its source, which the licence says must go along with it
-dist/plugins/*.wasm    every plugin, built
-dist/sunbird/*.wasm    58 of Sunbird's own plugins, set to start off
-```
-
-`dist/` isn't in git, since these are large and get built.
 
 ## 3. Commands
 
 | Command | What it does |
 | --- | --- |
-| `bash scripts/plugins.sh FileUpload` | Builds that plugin into `dist/plugins`. Without a name, all of them |
-| `ONLY=apps bash scripts/test-plugins.sh` | The newest plugins' tests, against a made-up Discord |
-| `bash scripts/test-plugins.sh` | Every plugin's tests. Run it before you push |
+| `bash scripts/engine.sh check` | Type-checks the plugins and checks the engine |
+| `bash scripts/engine.sh test [names]` | The engine's tests, which run the plugins on the real runtime with made-up data |
+| `bash scripts/engine.sh build` | Makes `dist/snowcord.dll` and `dist/source.tar.gz` |
 | `bash scripts/installer.sh check`, `test` or `build` | The installer. `build` makes `dist/Snowcord Installer.exe` |
-| `bash scripts/client.sh check-desktop` | Checks the desktop runtime package without building the APK patcher |
-| `bash scripts/test-autocomplete.sh` | Isolated native autocomplete ownership/registration tests and core tests |
-| `bash scripts/client.sh check`, `test` or `build` | The client. `build` replaces `dist/phoenix.dll` and `dist/source.tar.gz` |
+| `python scripts/pluginlist.py` | Writes PLUGINS.md |
 
-For the client, say where Zig is first, and give the build a version:
-
-```bash
-export ZIG_EXE=C:/tools/zig-x86_64-windows-0.17.1/zig.exe
-LEGALCORD_VERSION=2026.12.27.0002-snowcord-preview bash scripts/client.sh build
-```
-
-Settings, all optional: `J` is how many jobs Cargo runs, `JOBS` how many plugins build at once,
+Settings, all optional: `J` is how many jobs Cargo runs,
 `LEGALCORD_BUILD` a folder on another drive for the build files, which take several GB.
 
 The first build of anything is slow, since every library is built too. Later ones are much quicker.
@@ -57,34 +44,24 @@ On a computer with 8 GB of memory, don't run two builds at once.
 
 ## 4. Try it in Discord
 
-1. Build the plugin, then `bash scripts/installer.sh build`.
+1. Build the engine, then the installer.
 2. Open `dist/Snowcord Installer.exe` and press Install. It restarts Discord, which ends a call.
 3. In Discord: Settings, Plugins under Snowcord Settings, and turn your plugin on.
-
-Sunbird must be installed and have started Discord once, since its launcher does the injecting.
 
 ## Why there are helper tools
 
 | Folder | Why |
 | --- | --- |
 | `tools/dlltool` | Rust's GNU toolchain calls `dlltool`, which only a full MinGW has. This does the part Rust needs |
-| `tools/zigcc` | Lets the client's C code build with Zig. One program, copied as `zigcc`, `zigcxx` and `zigar` |
+| `tools/zigcc` | Lets the engine's C code build with Zig. One program, copied as `zigcc`, `zigcxx` and `zigar` |
 | `tools/extralibs` | Import libraries that Rust's own MinGW leaves out |
-| `tools/fiber` | A piece of wasmtime with one function in Rust instead of C, so the tests need no C compiler |
 
 `scripts/env.sh` links with `rust-lld`, because the GNU toolchain's own linker mixes up import tables.
 
-## Sunbird's own plugins
-
-`dist/sunbird` comes ready-made in the release. To remake it, copy `client/plugins`, add
-`enabled: false,` to each `#[sunbird_sdk::plugin(…)]`, build the ones listed in `dist/sunbird` for
-`wasm32-unknown-unknown`, then run `pack --wrap <folder> <modules…>`.
-
 ## Publishing a new version
 
-1. Change `client/CHANGES-LEGALCORD.md` if you changed the client.
-2. Run the tests, build the installer, and commit.
-3. Make a GitHub release with `dist/Snowcord Installer.exe`, and `snowcord-dist.zip` holding
-   `phoenix.dll`, `source.tar.gz`, `plugins/` and `sunbird/`.
+1. Run the tests, build both, and commit.
+2. Make a GitHub release with `dist/Snowcord Installer.exe` as `Snowcord.Installer.exe`, and `dist/snowcord.dll`. The Updater tab
+   compares the release's tag with the commit a build was made from, and downloads `snowcord.dll`.
 
 The updating launcher is a separate build: `bash scripts/installer.sh launcher`. See [LAUNCHER.md](LAUNCHER.md) for stable client releases and manual launcher updates.

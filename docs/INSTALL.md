@@ -3,14 +3,25 @@
 
 ## First installation - run the installer once
 
-1. Install Sunbird and launch Discord Phoenix with it once. Snowcord requires that setup.
+1. Close Discord Phoenix. Snowcord needs no other program.
 2. Download **Snowcord.Installer.exe** and **Snowcord.Launcher.exe** from the newest
    [Snowcord release](https://github.com/hollowpeople/snowcord/releases/latest).
-3. Close Discord, run **Snowcord.Installer.exe**, choose your Discord Phoenix folder,
-   and click **Install Snowcord**. This is the one-time setup step.
-4. Keep **Snowcord.Launcher.exe** in a permanent folder you own, then open it to start Discord.
+3. Run **Snowcord.Installer.exe**, check your Discord Phoenix folder and click **Install Snowcord**.
+4. Start Discord as you always do. Keep **Snowcord.Launcher.exe** in a folder you own, for updates.
 5. In Discord, open **User Settings → Snowcord Settings → Plugins** and enable only the
    plugins you want. Plugins start switched off.
+
+## What it changes
+
+- It puts `version.dll`, which is Snowcord, into the folder of Discord's program.
+- It changes two bytes in Discord's program, so that Windows loads that file. What was there is kept in
+  `equicord-loadcfg.bak` beside it, and Uninstall puts it back.
+- Settings and the log go to `%LOCALAPPDATA%\Snowcord`. They stay when you uninstall.
+- A Snowcord from before this version, which needed Sunbird, is taken out. Shortcuts that started it now start
+  Discord itself. Sunbird and its own plugins stay. Settings aren't carried over.
+
+If Discord updated itself and the Snowcord tabs are gone, press **Repair**. If another mod is in the same Discord,
+the installer says so and changes nothing. A Discord that Sunbird started runs with Sunbird's plugins only.
 
 ## Later updates - use the launcher only
 

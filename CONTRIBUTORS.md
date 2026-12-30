@@ -8,8 +8,6 @@ Snowcord is an independent continuation of [Legalcord Phoenix](https://github.co
 
 Claude and ChatGPT assisted with plugin ports, Phoenix hooks, bug fixes, tests and documentation. ChatGPT also assisted with the Snowcord installer design and updating launcher.
 
-The runtime derives from Sunbird. Plugin behavior and source credits include Illegalcord, Equicord, Vencord and their contributors. Snowcord is not an official release of those projects or Discord.
+The engine and most plugins are [Equicord-2](https://github.com/Equicord/Equicord-2), by the Equicord contributors, GPL-3.0-or-later. Many of its plugins began in [Vencord](https://github.com/Vendicated/Vencord). The plugins in `engine/plugins/illegalcord` and the Dynamic Island are from [Illegalcord](https://github.com/ImHisako/Illegalcord), by ImHisako and contributors. The ones in `engine/plugins/equicord` are from [Equicord](https://github.com/Equicord/Equicord)'s own source. Each plugin names its authors in the plugin list. Snowcord is not an official release of those projects or Discord.
 
-CursorBuddy uses the Oneko cat sprite sheet from [adryd325/oneko.js](https://github.com/adryd325/oneko.js), also used by Vencord's Oneko plugin. The upstream MIT copyright and permission notice is retained in `client/crates/runtime-desktop/src/native/assets/oneko/LICENSE`. Snowcord supplies the native Windows rendering and animation controller.
-
-PlatformIndicators native adaptation is based on sunbird-tools/plugins by yuax (EUPL-1.2). Device SVG shapes originate from Vencord PlatformIndicators by Vendicated and contributors (GPL-3.0-or-later).
+Until this version Snowcord ran on a changed [Sunbird](https://github.com/sunbird-tools/sunbird).

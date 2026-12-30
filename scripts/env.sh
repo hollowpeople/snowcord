@@ -9,7 +9,7 @@ export PATH="$(cygpath -u "$BUILD/dlltool/target/debug"):$PATH"
 LINK="-L native=$ROOT/tools/extralibs -C linker=rust-lld -C linker-flavor=ld.lld"
 # Built files would otherwise hold the paths of this computer, and with them your Windows user name.
 unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
-for map in "$(cygpath -w "${CARGO_HOME:-$HOME/.cargo}")=cargo" "$(cygpath -w "$ROOT")=legalcord" "$ROOT=legalcord" "$(cygpath -w "$BUILD")=build" "$BUILD=build"; do
+for map in "$(cygpath -w "${CARGO_HOME:-$HOME/.cargo}")=cargo" "$(cygpath -w "$ROOT")=snowcord" "$ROOT=snowcord" "$(cygpath -w "$BUILD")=build" "$BUILD=build"; do
   CARGO_ENCODED_RUSTFLAGS+="${CARGO_ENCODED_RUSTFLAGS:+$'\x1f'}--remap-path-prefix=$map"
 done
 export CARGO_ENCODED_RUSTFLAGS

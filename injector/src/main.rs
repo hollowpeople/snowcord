@@ -1,10 +1,11 @@
-//! Snowcord Installer: a window that puts Snowcord and its plugins into Discord Phoenix.
+//! Snowcord Installer: a window that puts Snowcord into Discord Phoenix.
 //!
 //! With a command it does the same without a window.
 
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod places;
+mod setup;
 mod window;
 mod updates;
 
@@ -17,14 +18,15 @@ Snowcord-Installer [command] [--discord <folder>]
 
 Without a command it opens its window.
 
-  install    Install or update Snowcord and its plugins
-  repair     Write everything again
-  uninstall  Remove them
+  install    Install or update Snowcord
+  repair     Install it again
+  uninstall  Remove it
   start      Start Discord with Snowcord, closing it first when it is open
   status     Show what is installed
   check-updates  Check stable GitHub releases without installing (launcher only)
 
---discord takes a Discord Phoenix folder other than %LOCALAPPDATA%\\DiscordPhoenix.";
+Close Discord before install, repair and uninstall.
+--discord takes a Discord Phoenix folder other than the usual one.";
 
 fn run(args: impl Iterator<Item = String>) -> Result<String, String> {
     let (mut args, mut action, mut discord) = (args, None, None);

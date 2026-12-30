@@ -7,11 +7,11 @@ use eframe::egui::{
     TextureHandle, Ui, Vec2, ViewportBuilder, ViewportCommand, pos2, vec2,
 };
 
-use crate::places::{Count, PLUGINS_ID, Places, RUNTIME_ID, SUNBIRD};
+use crate::places::{Held, PLUGINS, Places, RUNTIME_ID};
 
 pub const TITLE: &str = if cfg!(feature = "launcher") { "Snowcord Launcher" } else { "Snowcord Installer" };
-const SUPPORT: &str = "Discord starts without the Snowcord tabs: start it from here, not from its own shortcut.\nIt takes long to open: the first start after an update can take two minutes. Don't open it again meanwhile.\nIt keeps crashing: after two bad starts it opens with every plugin off. Turn off the last ones you turned on.\nSomething is missing: press Reinstall / Repair, then restart Discord.\n\nEmail: snowcord.inquiry@gmail.com";
-const CREDITS: &str = "Snowcord is an independent fork maintained by hollowpeople. ChatGPT and Claude assisted with development.\nBased on Legalcord Phoenix by conciers and the Sunbird, Illegalcord, Equicord and Vencord projects.\nLicenses and original notices are retained. Releases: github.com/hollowpeople/snowcord.";
+const SUPPORT: &str = "Discord starts without the Snowcord tabs: it updated itself. Press Reinstall / Repair here.\nIt takes long to open: the first start after an update can take a while. Don't open it again meanwhile.\nIt keeps crashing: press Uninstall here. Your settings stay for when you install it again.\nSunbird is installed too: start Discord without it. Started by Sunbird, Discord has only Sunbird's plugins.\n\nEmail: snowcord.inquiry@gmail.com";
+const CREDITS: &str = "Snowcord is an independent fork maintained by hollowpeople. ChatGPT and Claude assisted with development.\nBased on Legalcord Phoenix by conciers. The engine and most plugins are Equicord's and Vencord's, and others are Illegalcord's.\nLicenses and original notices are retained. Releases: github.com/hollowpeople/snowcord.";
 const ACCENT: Color32 = Color32::from_rgb(0x8B, 0xCC, 0xFF);
 
 const LIGHT: Color32 = Color32::from_rgb(16, 16, 20);
@@ -45,8 +45,7 @@ enum Job {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Press {
     Close,
-    Start,
-    Sunbird,
+    Go(Job),
 }
 
 struct Popup {
@@ -89,7 +88,7 @@ struct Window {
     /// Whether the row for another folder shows.
     offered: bool,
     typed: String,
-    count: Count,
+    count: Held,
     /// The folder `count` is for.
     counted: Option<PathBuf>,
     /// What is being done, and where its outcome comes from.
@@ -158,19 +157,19 @@ fn link(ui: &Ui, x: f32, y: f32, words: &str) -> (f32, bool) {
     (rect.right(), answer.clicked())
 }
 
-/// Restarts Discord when it is open, so that what was just installed runs. What came of it, to go
-/// after what the install said. The install itself is fine either way.
-fn restart(places: &Places) -> String {
-    if !places.running() {
-        return ".\nIt runs the next time you start Discord from here".to_owned();
+/// Does `work` while Discord is closed, since its program can't change while it runs, and opens it again if it was
+/// open. What came of that goes after what the work said.
+fn closed(places: &Places, work: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
+    let was_open = places.quit()?;
+    let said = work();
+    if !was_open {
+        return said.map(|said| said + ".\nYou'll see it the next time you start Discord");
     }
-    if let Some(left) = places.settling() {
-        thread::sleep(left);
-    }
-    match places.launch() {
-        Ok(_) => ".\nDiscord is restarting to apply it. That can take two minutes, so don't open it again meanwhile".to_owned(),
-        Err(why) => format!(".\nDiscord couldn't be restarted: {why}. Press Restart Discord to apply it"),
-    }
+    let started = places.launch();
+    said.map(|said| match started {
+        Ok(_) => said + ".\nDiscord is starting again. That can take a while, so don't open it yourself meanwhile",
+        Err(why) => format!("{said}.\nDiscord couldn't be started again: {why}"),
+    })
 }
 
 impl Window {
@@ -189,9 +188,9 @@ impl Window {
             let _ = tell.send(match job {
                 Job::Install if cfg!(feature = "launcher") => crate::updates::apply(&places, false),
                 Job::Repair if cfg!(feature = "launcher") => crate::updates::apply(&places, true),
-                Job::Install => places.install(false).map(|said| said + &restart(&places)),
-                Job::Repair => places.install(true).map(|said| said + &restart(&places)),
-                Job::Uninstall => places.uninstall(),
+                Job::Install => closed(&places, || places.install(false)),
+                Job::Repair => closed(&places, || places.install(true)),
+                Job::Uninstall => closed(&places, || places.uninstall()),
                 Job::Start => places.launch(),
                 Job::Launcher => crate::updates::launcher_update(&places.discord),
             });
@@ -206,13 +205,12 @@ impl Window {
         if let Some((job, told)) = &self.busy
             && let Ok(said) = told.try_recv()
         {
-            let restart = if *job == Job::Uninstall && places.running() { "\nRestart Discord to see the change." } else { "" };
             if *job == Job::Launcher && said.is_ok() { ctx.send_viewport_cmd(ViewportCommand::Close); }
             self.popup = Some(match (job, said) {
                 (_, Err(why)) => Popup::new("Something went wrong", RED, why),
                 (Job::Install, Ok(said)) => Popup::new("Installed!", GREEN, format!("Snowcord was successfully installed!\n{said}.")),
                 (Job::Repair, Ok(said)) => Popup::new("Repaired!", GREEN, format!("Snowcord was successfully repaired!\n{said}.")),
-                (Job::Uninstall, Ok(said)) => Popup::new("Uninstalled!", GREEN, format!("{said}.{restart}")),
+                (Job::Uninstall, Ok(said)) => Popup::new("Uninstalled!", GREEN, format!("{said}.")),
                 (Job::Launcher, Ok(said)) => Popup::new("Launcher updated", GREEN, said),
                 (Job::Start, Ok(said)) => Popup::new("Starting Discord", GREEN, format!("{said}.\nAfter an update the first start can take two minutes before a window shows. Don't open Discord again meanwhile.")),
             });
@@ -220,7 +218,7 @@ impl Window {
             if cfg!(feature = "launcher") { self.checked = None; }
         }
         if self.busy.is_none() && self.counted.as_ref() != Some(&places.discord) {
-            self.count = places.count();
+            self.count = places.held();
             self.counted = Some(places.discord.clone());
         }
     }
@@ -377,7 +375,7 @@ impl Window {
             ui.painter().rect(row, CornerRadius::same(8), LIGHT, Stroke::new(1.0, if self.elsewhere { EDGE } else { ACCENT.gamma_multiply(0.6) }), StrokeKind::Inside);
             let (end, picked) = Self::radio(ui, left + 20.0, y + 25.0, !self.elsewhere, "Discord Phoenix");
             if picked { self.elsewhere = false; }
-            if !self.elsewhere { self.badge(ui, end + 16.0, y + 25.0, &self.usual); }
+            if !self.elsewhere { self.badge(ui, end + 16.0, y + 25.0); }
             ui.painter().galley(pos2(left + 48.0, y + 48.0), path, FAINT);
             y += height + 18.0;
         } else {
@@ -391,7 +389,7 @@ impl Window {
             self.elsewhere |= picked;
             if self.elsewhere && !self.typed.trim().is_empty() {
                 let places = self.places();
-                if self.preview || places.found() { self.badge(ui, end + 12.0, y + 12.0, &places); }
+                if self.preview || places.found() { self.badge(ui, end + 12.0, y + 12.0); }
                 else { write(ui, end + 12.0, y + 12.0, "Discord.exe wasn't found here", regular(12.0), YELLOW); }
             }
             y += 38.0;
@@ -411,9 +409,9 @@ impl Window {
     }
 
     /// What is in the chosen Discord. Where the words end.
-    fn badge(&self, ui: &Ui, x: f32, y: f32, places: &Places) -> f32 {
-        let (words, color) = if !self.preview && !places.has_sunbird() {
-            ("Launcher missing", YELLOW)
+    fn badge(&self, ui: &Ui, x: f32, y: f32) -> f32 {
+        let (words, color) = if self.count == Held::Foreign {
+            ("Another mod is installed", YELLOW)
         } else if cfg!(feature = "launcher") && self.count.some() {
             ("Installed", GREEN)
         } else if self.count.whole() { ("Installed", GREEN) }
@@ -424,13 +422,13 @@ impl Window {
 
     fn activate(&mut self,job:Job,places:&Places,ctx:&egui::Context) {
         let running=!self.preview && places.running();
-        if !self.preview && job != Job::Uninstall && !places.has_sunbird() {
-            let mut popup = Popup::new("Sunbird is missing", YELLOW, "Sunbird's launcher is what starts Snowcord. Install it and start Discord with it once, then come back.");
-            popup.buttons = vec![("Take me there!", Press::Sunbird), ("Cancel", Press::Close)];
+        if job == Job::Uninstall && running {
+            let mut popup = Popup::new("Restart Discord?", YELLOW, "Uninstalling closes Discord, which ends any call you're in, and opens it again without Snowcord.");
+            popup.buttons = vec![("Uninstall", Press::Go(job)), ("Cancel", Press::Close)];
             self.popup = Some(popup);
         } else if job == Job::Start && running {
             let mut popup = Popup::new("Restart Discord?", YELLOW, "This closes Discord and ends any call you're in.");
-            popup.buttons = vec![("Restart", Press::Start), ("Cancel", Press::Close)];
+            popup.buttons = vec![("Restart", Press::Go(job)), ("Cancel", Press::Close)];
             self.popup = Some(popup);
         } else {
             self.start(job, ctx);
@@ -440,7 +438,7 @@ impl Window {
     fn reference_form(&mut self,ui:&Ui,body:Rect,top:f32,places:&Places) -> f32 {
         let ready=self.preview || self.count.some();
         let release=self.available.client.as_ref().map(|r|r.tag.as_str()).unwrap_or("Stable channel");
-        for (index,title,value) in [(0,"Snowcord",release),(1,"Discord Phoenix",if self.preview {"Ready"} else if !places.found() {"Not found"} else if !places.has_sunbird() {"Sunbird required"} else {"Installed"})] {
+        for (index,title,value) in [(0,"Snowcord",release),(1,"Discord Phoenix",if self.preview {"Ready"} else if !places.found() {"Not found"} else {"Installed"})] {
             let rect=Rect::from_min_size(pos2(body.left(),top+index as f32*66.0),vec2(body.width(),56.0));
             ui.painter().rect(rect,CornerRadius::same(14),Color32::from_rgb(15,15,16),Stroke::new(1.0,Color32::from_rgb(31,31,34)),StrokeKind::Inside);
             write(ui,rect.left()+18.0,rect.center().y,title,bold(13.0),SOFT);
@@ -492,7 +490,7 @@ impl Window {
             match nth {
                 _ if !pressed => {}
                 0 => self.popup = Some(Popup::new("Support", WHITE, SUPPORT)),
-                1 => self.popup = Some(Popup::new("About Snowcord", WHITE, format!("{CREDITS}\n\nInstaller {}\nRuntime {RUNTIME_ID}\nPlugin bundle {PLUGINS_ID}", env!("CARGO_PKG_VERSION")))),
+                1 => self.popup = Some(Popup::new("About Snowcord", WHITE, format!("{CREDITS}\n\nInstaller {}\nEngine {RUNTIME_ID}, with {PLUGINS} plugins", env!("CARGO_PKG_VERSION")))),
                 _ => { (self.offered, self.elsewhere) = (true, true); self.preferences = true; },
             }
         }
@@ -552,11 +550,7 @@ impl Window {
             pressed = Some(Press::Close);
         }
         match pressed {
-            Some(Press::Start) => self.start(Job::Start, ui.ctx()),
-            Some(Press::Sunbird) => {
-                ui.ctx().open_url(egui::OpenUrl::new_tab(SUNBIRD));
-                self.popup = None;
-            }
+            Some(Press::Go(job)) => self.start(job, ui.ctx()),
             Some(Press::Close) => self.popup = None,
             None => {}
         }
@@ -763,7 +757,7 @@ pub fn open() -> Result<(), String> {
             visuals.widgets.active.bg_stroke = Stroke::new(1.0, ACCENT);
             cc.egui_ctx.set_visuals(visuals);
             let logo = cc.egui_ctx.load_texture("logo", picture, egui::TextureOptions::LINEAR);
-            Ok(Box::new(Window { intro_started: None, preferences: false, appearance: if preview {Appearance::default()} else {Appearance::load()}, manual_check: false, preview, logo, usual, elsewhere: false, offered: false, typed: String::new(), count: Count::default(), counted: None, busy: None, popup: None, checked: None, last_check: None, checking: None, available: crate::updates::Available::default(), update_status: "Checking for stable updates...".into() }))
+            Ok(Box::new(Window { intro_started: None, preferences: false, appearance: if preview {Appearance::default()} else {Appearance::load()}, manual_check: false, preview, logo, usual, elsewhere: false, offered: false, typed: String::new(), count: Held::default(), counted: None, busy: None, popup: None, checked: None, last_check: None, checking: None, available: crate::updates::Available::default(), update_status: "Checking for stable updates...".into() }))
         }),
     )
     .map_err(|why| why.to_string())
@@ -810,7 +804,7 @@ mod tests {
         let ctx = egui::Context::default();
         let logo = ctx.load_texture("preview-test", egui::ColorImage::from_rgba_unmultiplied([1, 1], &[255; 4]), egui::TextureOptions::LINEAR);
         let mut window = Window { intro_started: None, preferences: false, appearance: Appearance::default(), manual_check: false, preview: true, logo, usual: Places::preview(), elsewhere: false,
-            offered: false, typed: String::new(), count: Count::default(), counted: None, busy: None, popup: None, checked: None, last_check: None, checking: None, available: crate::updates::Available::default(), update_status: "Checking for stable updates...".into() };
+            offered: false, typed: String::new(), count: Held::default(), counted: None, busy: None, popup: None, checked: None, last_check: None, checking: None, available: crate::updates::Available::default(), update_status: "Checking for stable updates...".into() };
         for job in [Job::Install, Job::Repair, Job::Uninstall, Job::Start, Job::Launcher] {
             window.start(job, &ctx);
             assert!(window.busy.is_none());

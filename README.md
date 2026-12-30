@@ -2,21 +2,27 @@
 
 > This repository is an independent project, unaffiliated with [Paperclover's Snowcord](https://paperclover.net/snowcord/announcement).
 
-> **Disclaimer:** Snowcord is an unofficial, independent modification built from the open-source Sunbird runtime and credited plugin projects. It is not a leaked Discord Phoenix client build and does not distribute Discord’s client executable or proprietary source code. Obtain Discord Phoenix separately. Snowcord is not affiliated with, endorsed by, or supported by Discord or the upstream projects. Client modifications may violate Discord’s terms; use is at your own risk. This preview software has compatibility limits and no security or stability guarantee.
+> [!WARNING]
+> Snowcord is an unofficial, independent modification built from the open-source Equicord-2 engine and credited plugin projects. It is not a leaked Discord Phoenix client build and does not distribute Discord’s client executable or proprietary source code. Obtain Discord Phoenix separately. Snowcord is not affiliated with, endorsed by, or supported by Discord or the upstream projects. Client modifications may violate Discord’s terms; use is at your own risk. This preview software has compatibility limits and no security or stability guarantee.
 
-Snowcord adds plugins, themes and client settings to Discord Phoenix on Windows. It builds on
-[Legalcord Phoenix](https://github.com/conciers/legalcord-phoenix) by [conciers](https://github.com/conciers)
-and uses [Sunbird](https://github.com/sunbird-tools/sunbird) to run plugins compiled to WebAssembly.
+Snowcord adds plugins, themes and client settings to Discord Phoenix on Windows. It began as
+[Legalcord Phoenix](https://github.com/conciers/legalcord-phoenix) by [conciers](https://github.com/conciers),
+runs on the engine of [Equicord-2](https://github.com/Equicord/Equicord-2), and carries Equicord's, Vencord's and
+[Illegalcord](https://github.com/ImHisako/Illegalcord)'s plugins.
 
 ## How to install and update
 
 **Run the installer once. Use the launcher for every update after that.**
 
-1. Install Sunbird, start Discord Phoenix through it once, then close Discord Phoenix.
+1. Close Discord Phoenix. You need nothing else besides Discord Phoenix itself.
 2. Download `Snowcord.Installer.exe` and `Snowcord.Launcher.exe` from the [latest stable release](https://github.com/hollowpeople/snowcord/releases/latest).
-3. Open the installer, confirm the Discord Phoenix folder and select **Install Snowcord**.
-4. Save the launcher in a folder you can write to. Open it and select **Launch Snowcord**.
+3. Open the installer, confirm the Discord Phoenix folder and select **Install Snowcord**. It opens Discord again if it was open.
+4. From then on Snowcord is there however you start Discord. Keep the launcher in a folder you can write to, for updates.
 5. In Discord, go to **User Settings → Snowcord Settings → Plugins**. Plugins start disabled on a fresh install. Enable the ones you want.
+
+The installer puts one file, `version.dll`, into Discord's folder and changes two bytes in Discord's program so that Windows
+loads it. Uninstalling puts both back. The Snowcord that needed Sunbird is removed when you install this one. Its settings
+aren't carried over.
 
 ### Keeping Snowcord up to date
 
@@ -26,100 +32,34 @@ and uses [Sunbird](https://github.com/sunbird-tools/sunbird) to run plugins comp
 
 See the [installation guide](docs/INSTALL.md) and [launcher guide](docs/LAUNCHER.md) for repair, removal and older button labels.
 
-## Current development build
+## Plugins
 
-The ice-blue **S** and phoenix-red **C** appear in the launcher, installer and Snowcord settings.
-The running Windows client keeps its ice-blue Discord taskbar icon. The launcher and installer
-open on black for one second before the logo fades in and slides left.
-
-This build includes 202 standalone plugin ports and 59 Sunbird plugins. Friendship ranks no longer
-appear beside names in chat. The installer removes the old Snowcord copy of FriendshipRanks when you update.
-
-See [plugin coverage](PLUGINS.md) for individual ports, the [source comparison](docs/COMPARISON.md)
-for upstream settings and the [blocker inventory](docs/BLOCKERS.md) for remaining work.
-Check [Windows compatibility](docs/COMPATIBILITY.md) for details on Phoenix 2.0.101989.
-Published downloads may differ from this development build.
+See [the plugin list](PLUGINS.md) for all of them, where each comes from, and which of Illegalcord's can't run in Phoenix and why.
+The plugins were tested with made-up data. Not every one has been tried in a live Discord. Some of Equicord-2's plugins aren't
+finished for Phoenix: the list marks those as `not working yet` or `partly`.
 
 ## Settings tabs
 
-| Tab                 | What it has                                                                     |
-| ------------------- | ------------------------------------------------------------------------------- |
-| Snowcord           | Quick actions, the notification log, and switches for the client                |
-| Plugins             | All plugins, each with the icon of the mod it comes from                        |
-| Themes              | Your themes and icon packs, QuickCSS, and importing from a link or a file       |
-| Updater             | Plugin updates. Use the launcher for client updates     |
-| Changelog           | What changed in Illegalcord, and which plugins are new here                     |
-| Cloud               | Keeps your settings in step through a folder you pick, like one in OneDrive     |
-| Backup & Restore    | Exports to one file, and imports it or one from Illegalcord, Equicord or Vencord |
-| Client diagnostics  | Memory, processor time and what each plugin costs                               |
-| Plugin Catalog      | Sunbird's own catalog                                                           |
+| Tab | What it has |
+| --- | --- |
+| Snowcord | Quick actions, the notification log, and switches for the client |
+| Plugins | All plugins, each with the icon of the mod it comes from |
+| Themes | Your themes, QuickCSS, and importing from a link or a file |
+| Updater | Updates of Snowcord itself |
+| Changelog | What changed in Snowcord |
+| Cloud | Keeps your settings in step through Equicord's cloud, Vencord's, or your own |
+| Backup & Restore | Exports to one file, and imports it or one from Equicord or Vencord |
 
-ProfileSets, DiscordHardened, OSINTToolkit, PresenceLab and SendTrail are in **Plugins**.
-Enable the plugin, open its cog and choose **Open plugin panel** for its tools.
+Some plugins add tabs of their own, such as StartupTimings, IconViewer and ThemeLibrary.
 
 ## Help and support
 
-If the Snowcord tabs are missing, close Discord Phoenix and use **Launch Snowcord** in the launcher.
-The first start after an update can take up to two minutes. If you still need help, email
+If the Snowcord tabs are missing, Discord updated itself: open the installer and press **Repair**.
+If Sunbird is installed too, start Discord without it, since a Discord that Sunbird started has only Sunbird's plugins. If you still need help, email
 [snowcord.inquiry@gmail.com](mailto:snowcord.inquiry@gmail.com).
 
 For command-line use, the installer accepts `install`, `repair`, `uninstall`, `start` and `status`.
 Use `--discord <folder>` to select a different Discord Phoenix installation.
-
-## Themes
-
-Turn on ThemeLibrary and type `/themes` for the theme library Illegalcord uses. Phoenix has no web
-page to style, so a theme brings its colors, not its layout, pictures or icons. Of the library's
-125 themes, 97 set colors Sunbird can apply. The rest only move or decorate things, and say so when
-you pick them.
-
-## Limits
-
-- StatusWhileActive and AutoDNDWhilePlaying leave the status they set when you turn them off while
-  they hold it.
-- UnreadCountBadge, SendTrail, ReactionTimestamps and VoiceChannelLog know only what happened since
-  Discord started.
-- StreamProofEnhanched, Title, Snowfall and the others that say "Needs Snowcord" do nothing when
-  Discord is started with plain Sunbird.
-- FollowVoiceUser opens the call. You press Join yourself.
-- KeyboardSounds, Moyai and Animalese make their own sounds, not the ones Illegalcord has.
-- InRole and LastActive see only the members and messages Discord has loaded.
-- Scheduled messages go out only while Discord runs. One it missed by a while isn't sent late.
-- CustomRPC, RPCEditor and IgnoreActivities take effect when Discord next sends your activity.
-- A message that MessageBurst joins or SplitLargeMessages splits is no longer a reply.
-- Securecord sends nothing when it can't lock a message, and puts the text back in the message box.
-  Its password sits in Sunbird's settings on this computer.
-- ServerCloner copies roles, channels and permissions. Members, messages, emojis and bots stay.
-
-## Commands
-
-68 of them, all in the plugin MoreCommands.
-
-- **Chance:** choose, rolldice, flipcoin, ask, randomnumber
-- **Text:** mock, freaky, uwuify, morse, slap, transform, googlethat
-- **Only you see:** wordcount, ping, echo, countdown, pack-commands
-- **This client:** systeminfo, getuptime, gettime, pack-debug
-- **Pictures:** randomanimal, nekos, anime-boys, gifroulette, petpet, imgtogif, friendcloud, savegifs, saveworkinggifs
-- **Music:** track, album, artist, musiclink
-- **Discord:** create-friend-invite, view-friend-invites, revoke-friend-invites, inrole, refresh, refresh-commands
-- **Switches:** signature, spoiler, silent-typing
-- **Your own:** tags create, tags list, tags delete
-- **Faces:** anger, angry, blush, comfy, confused, crying, dissatisfaction, ending1, give, giving, happy, joy, laughing, lenny, loveee, lovegive, lovegiving, lovehappy, music, peace, sleeping, smug, stars, uwu
-
-## Differences from Equicord
-
-- Names have no spaces: `create friend invite` is `create-friend-invite`. `equicord-debug` and
-  `equicord-plugins` are `pack-debug` and `pack-commands`, which lists this pack only.
-- `refresh` and `refresh-commands` count the app commands Discord lists, but can't reload the
-  client's own list.
-- `inrole` covers only the members Discord has loaded, and answers in a message.
-- `musiclink` sends the song's song.link page, since song.link closed its public API.
-- `anime-boys` uses nekos.best, since the subreddits it used are gone.
-- `systeminfo` can't see the processor, memory or screen.
-- `silent-typing` has one switch for others' typing, and no chat bar button.
-- `petpet` and `imgtogif` send the GIF right away.
-- `album` and `artist` work from the first song that starts after Discord does.
-- Replies, faces and artwork are this project's own.
 
 ## Build
 
@@ -127,9 +67,8 @@ See [docs/BUILDING.md](docs/BUILDING.md).
 
 ## License
 
-The plugins and the installer are GPL-3.0-or-later, like Illegalcord and Equicord. Sunbird, and so
-the changed build of it, is EUPL-1.2. Its source is in `client/`, and the installer puts a copy beside
-the runtime. `tools/fiber` is from wasmtime, Apache-2.0 with the LLVM exception.
+Snowcord is GPL-3.0-or-later, like Equicord, Vencord and Illegalcord. The engine in `engine/` is Equicord-2 with changes, and the
+installer puts a copy of its source into `%LOCALAPPDATA%\Snowcord`.
 
 The window uses the Inter font, under the SIL Open Font License in `injector/assets/Inter-LICENSE.txt`.
 The installer derives from the GPL-3.0 Illegalcord installer. The SC mark adapts the

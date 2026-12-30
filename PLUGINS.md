@@ -1,498 +1,463 @@
-# Illegalcord's plugins on Phoenix
+# Plugins
 
-Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
+428 plugins: 206 from Equicord, 61 from Illegalcord, 6 from the engine, 126 from Vencord, 29 from Vencord, changed by Equicord.
+`scripts/pluginlist.py` writes this file. Don't change it by hand.
 
-| Status | Plugins | Meaning |
-| --- | --- | --- |
-| Plugin | 203 | Rebuilt here, as a plugin of its own |
-| Commands | 9 | Rebuilt here, as slash commands in the plugin MoreCommands |
-| Sunbird | 69 | One of Sunbird's own plugins does this already |
-| Partly | 35 | Something here or in Sunbird does part of it |
-| Not ported | 131 | Phoenix or Sunbird gives a plugin no way to do it that I found |
-| Declined | 9 | Left out on purpose |
+Equicord's and Vencord's plugins are Equicord-2's own code for Phoenix. Illegalcord's run from their original source on the layer in
+`engine/plugins/illegalcord/_runtime`. What a plugin did by patching Discord's web page can't happen in Phoenix, so some have less than the original.
+They were tested with made-up data, not on a real account.
 
-## Plugin
+Equicord-2 is not finished either. **47 of its plugins are marked `not working yet`**: they are listed and may have settings, but do nothing
+in Phoenix yet. The ones marked `partly` have something missing. [Equicord-2's own list](engine/docs/parity.md) says what, though its code has moved on since.
 
-| Plugin | Notes |
+| Plugin | From | State | What it does |
+| --- | --- | --- | --- |
+| 1FA | Illegalcord |  | hide the 2fa moderation warning because annoying |
+| AccountPanelServerProfile | Vencord | partly | Right click your account panel in the bottom left to view your profile in the current server |
+| AddAttachments | Vencord | partly | Allows you to add new attachments while editing messages |
+| AdvancedPermissions | Equicord |  | Show advanced permissions card by default. |
+| AltKrispSwitch | Equicord |  | Makes the Noise Suppression Popout switch between None and Krisp instead of Krisp and Standard |
+| AlwaysAnimate | Vencord | partly | Animates anything that can be animated |
+| AlwaysExpandProfiles | Equicord |  | Always expands profile popouts to the full modal |
+| AlwaysExpandRoles | Vencord, changed by Equicord |  | Always expands the role list in profile popouts |
+| AlwaysTrust | Vencord, changed by Equicord | partly | Removes the annoying untrusted domain and suspicious file popup |
+| Animalese | Equicord |  | Plays animal crossing animalese for every message sent (they yap a lot) |
+| AnonLi | Illegalcord |  | Uploads encrypted files to Anon.li Drop from the upload button context menu. |
+| AnonymiseFileNames | Vencord, changed by Equicord |  | Anonymise uploaded file names |
+| AtSomeone | Equicord | partly | Mention someone randomly |
+| AutoDNDWhilePlaying | Equicord |  | Automatically updates your online status (online, idle, dnd) when launching games |
+| AutoJumpToMessage | Equicord |  | Automatically opens the channel from new messages. |
+| AutoZipper | Equicord |  | Automatically zips specified file types and folders before uploading to Discord |
+| BadgeAPI | The engine |  | API to add badges to users. |
+| BadgeSelector | Illegalcord |  | Customize user badges - add, remove, or hide any Discord badge |
+| BannersEverywhere | Equicord | partly | Displays banners in the member list  |
+| BetterActivities | Equicord | partly | Shows activity icons in the member list and allows showing all activities |
+| BetterAudioPlayer | Equicord | partly | Adds a spectrograph and oscilloscope visualizer to audio attachment players. |
+| BetterBackreading | Equicord | partly | Improve backreading with earlier message loading and less rubberbanding. |
+| BetterBanReasons | Equicord | partly | Create custom reasons to use in the Discord ban modal, and/or show a text input by default instead of the options. |
+| BetterBlockedUsers | Equicord | partly | Allows you to search in blocked users list, make names selectable in settings, skips blocked profile prompt, and groups blocked / ignored messages. |
+| BetterCommands | Equicord | partly | Enhances the command system with miscellaneous improvements. |
+| BetterFolders | Vencord, changed by Equicord | partly | Shows server folders on dedicated sidebar and adds folder related improvements |
+| BetterForwards | Equicord | partly | Message forward utilities including NSFW bypass and UI improvements. |
+| BetterGifAltText | Vencord | partly | Change GIF alt text from simply being 'GIF' to containing the gif tags / filename |
+| BetterGifPicker | Vencord |  | Makes the gif picker open the favorite category by default |
+| BetterImageEditor | Equicord | partly | Keeps a shelf of your pictures in the avatar and banner editor, and remembers how you cropped each one. |
+| BetterInvites | Equicord | partly | See invites expiration date, view inviter profile and preview servers before joining by clicking the name |
+| BetterMutualServers | Equicord | partly | Shows roles and join dates in the Mutual Servers list. |
+| BetterPlusReacts | Equicord | partly | The amount of plus before :emoji: is the message to add it to |
+| BetterPollDetails | Equicord | partly | Shows poll percentages and vote counts before voting or expiration without disabling the ability to vote |
+| BetterRoleContext | Vencord | partly | Adds options to copy role color / edit role / view role icon when right clicking roles in the user profile or in the member list |
+| BetterRoleDot | Vencord | not working yet | Copy role colour on RoleDot (accessibility setting) click. Also allows using both RoleDot and coloured names simultaneously |
+| BetterSearch | Vencord | not working yet | Allows you to use channel message search options that aren't normally available |
+| BetterSessions | Vencord | partly | Enhances the sessions (devices) menu. Allows you to view exact timestamps, give each session a custom name, and receive notifications about new sessions. |
+| BetterSettings | Vencord | partly | Enhances your settings-menu-opening experience |
+| BetterTimeMention | Equicord | partly | Lets @time take durations like 24m or 2 hours and zoned times like UTC 02:45, 0300 GMT+2 or Europe/Berlin 15:00. |
+| BetterUploadButton | Vencord | partly | Upload with a single click, open menu with right click |
+| BetterYouTubeEmbeds | Vencord, changed by Equicord | partly | Block ads & bypass UMG blocks |
+| BiggerStreamPreview | Vencord |  | This plugin allows you to enlarge stream previews |
+| BlockKeywords | Equicord | partly | Blocks messages containing specific user-defined keywords, as if the user sending them was blocked. |
+| BlockKrisp | Equicord |  | Prevent Krisp from loading |
+| BlurNSFW | Vencord, changed by Equicord | partly | Blur attachments in NSFW channels until hovered |
+| BoostCounts | Illegalcord |  | Shows all the boosters in the server and the number of boosts for each booster. |
+| BypassPinPrompt | Equicord |  | Bypass the pin prompt when using the pin functions |
+| BypassStatus | Equicord |  | Still get notifications from specific sources when in do not disturb mode. Right-click on users/channels/guilds to set them to bypass do not disturb mode. |
+| CallTimer | Vencord, changed by Equicord | partly | Add a call timer for your own call above the account bar. |
+| CancelFriendRequest | Equicord |  | Adds a way to cancel outgoing friend requests from profiles. |
+| ChannelBadges | Equicord | not working yet | Adds badges to channels based on their type |
+| ChannelTabs | Equicord | partly | Group your commonly visited channels in tabs, like a browser |
+| CharacterCounter | Vencord | partly | Adds a character counter to the chat input |
+| ClanSwitcher | Illegalcord |  | Automatically rotates Discord clan tags at a configurable interval. |
+| CleanChannelName | Equicord | partly | Remove emoji and decoration from channel names. Reverts to the original while you're editing the channel. |
+| CleanerChannelGroups | Equicord |  | Hides all channels in collapsed categories, even if they have unread messages. |
+| ClearURLs | Vencord |  | Automatically removes tracking elements from URLs you send |
+| ClickableRoles | Equicord |  | Click on roles in user profiles and the member list to see which members have them. |
+| ClientDiagnostics | Illegalcord |  | Profiles plugins and monitors client memory growth, possible leaks, and responsiveness. |
+| ClientIcon | Illegalcord |  | Changes the client icon, including its Windows taskbar icon. |
+| ClientSideBlock | Equicord | partly | Allows you to locally hide almost all content from any user |
+| ClientTheme | Vencord |  | Recreation of the old client theme experiment. Add a color to your Discord client theme |
+| ClipsEnhancements | Equicord | partly | Add more Clip FPS and duration options, custom clip length, RPC tagging and more |
+| ClipUpload | Equicord | not working yet | Adds a button to upload a local video file as a Discord clip. |
+| CollapsibleUI | Equicord |  | Native collapsible channel, member, chat button, and user area surfaces. |
+| ColorSighted | Vencord |  | Removes the colorblind-friendly icons from statuses, just like 2015-2017 Discord |
+| CommandPalette | Equicord | partly | Raycast style command palette for running actions anywhere in Discord |
+| ConfigEditor | Illegalcord |  | Edit client settings live, create named backups and remove unused plugin configuration. |
+| ConsoleJanitor | Vencord | not working yet | Disables annoying console messages/errors |
+| ConsoleShortcuts | Vencord | partly | Adds shorter Aliases for many things on the window. Run `shortcutList` for a list. |
+| ContentWarning | Equicord | partly | Allows you to specify certain trigger words that will be blurred by default. Hovering/Clicking on the blurred content will reveal it. |
+| ContributorBadges | Equicord |  | Adds the Equicord and Vencord contributor badges. |
+| CopyEmojiMarkdown | Vencord | partly | Allows you to copy emojis as formatted string (<:blobcatcozy:1026533070955872337>) |
+| CopyFileContents | Vencord | partly | Adds a button to text file attachments to copy their contents |
+| CopyProfileColors | Equicord |  | A plugin to copy people's profile gradient colors to clipboard. |
+| CopyStatusUrls | Equicord | not working yet | Copy the users status url when you right-click it |
+| CopyUserMention | Equicord |  | Adds a button to copy user's mention on the user context menu, works best with ValidUser. |
+| CopyUserURLs | Vencord |  | Adds a 'Copy User URL' option to the user context menu. |
+| CrashHandler | Vencord | not working yet | Utility plugin for handling and possibly recovering from crashes without a restart |
+| CursorBuddy | Equicord | partly | Adds a sprite that follows your cursor. |
+| CustomCommands | Vencord | partly | Allows you to create custom slash commands / tags |
+| CustomDNS | Illegalcord |  | Resolve Discord hosts through DNS.SB, Quad9, or custom DNS servers. |
+| CustomFolderIcons | Equicord | partly | Customize folder icons with any png |
+| CustomIdle | Vencord | partly | Allows you to set the time before Discord goes idle (or disable auto-idle) |
+| CustomRPC | Vencord | partly | Add a fully customisable Rich Presence (Game status) to your Discord profile |
+| CustomSounds | Equicord |  | Customize Discord's sounds. |
+| CustomStatusTimeouts | Equicord | not working yet | Adds configurable timeout presets to the status (presence) menu. |
+| CustomStreamPreview | Illegalcord |  | Replace your stream preview with your own images, with profiles and a slideshow. |
+| CustomTimestamps | Equicord | partly | Custom timestamps on messages and tooltips |
+| CustomUserColors | Equicord | partly | Lets you add a custom color to any user, anywhere! Highly recommend to use with typingTweaks and roleColorEverywhere |
+| Dearrow | Vencord | partly | Makes YouTube embed titles and thumbnails less sensationalist, powered by Dearrow |
+| Declutter | Equicord | partly | Cleans up Discord by removing non-essential UI elements like profile effects, shop tabs, boosts, and more. |
+| DecodeBase64 | Equicord |  | Decode base64 content of any message and copy the decoded content. |
+| Decor | Vencord, changed by Equicord | partly | Create and use your own custom avatar decorations, or pick your favorite from the presets. |
+| DetectBlock | Illegalcord |  | Detects users who have blocked you and warns when they appear in voice channels or group DMs. |
+| DevTools | The engine |  | Unlock and toggle Phoenix's developer tools. |
+| DirectFileDownload | Vencord | not working yet | Directly download files from Discord instead of opening them in the browser |
+| DisableAnimations | Illegalcord |  | Disables most of Discord's animations. |
+| DisableCallIdle | Vencord | partly | Disables automatically getting kicked from a DM voice call after 3 minutes and being moved to an AFK voice channel. |
+| DisableCameras | Equicord | partly | Disables cameras in a call by default |
+| DiscordCleaner | Illegalcord |  | Clears Discord cache, logs and old temporary files. |
+| DiscordDevBanner | Equicord | not working yet | Enables the Discord developer banner, in which displays the build-ID |
+| DiscordHardened | Illegalcord |  | Reduces tracking with a request firewall, warns about suspicious attachments and hides embeds from unknown domains. |
+| DiscordLock | Illegalcord |  | Locks Discord on startup, on inactivity, and on specified servers/channels/DMs. |
+| DontRoundMyTimestamps | Vencord | partly | Always rounds relative timestamps down, so 7.6y becomes 7y instead of 8y |
+| DownloadAllAttachments | Equicord | partly | Adds a popover button to download all attachments in a message at once. |
+| DraftNavigator | Equicord | partly | Search unsent drafts, preview their text, and jump to the channel. |
+| DragFavoriteEmotes | Equicord | not working yet | Adds the ability to change the order of your favorite emotes |
+| Dragify | Equicord | not working yet | Drop users, channels, or servers into chat to insert mentions or invites. |
+| DuplicateCategory | Equicord |  | Adds an option to duplicate a category with the same permissions. |
+| EditUsers | Vencord | partly | Customize how users appear in your Discord client. |
+| EmbeddedURLs | Illegalcord |  | Turns plain social links into embeddable URLs so posts and videos are fully viewable in Discord instead of forcing users to open the external site. |
+| EquicordHelper | Equicord | partly | Used to provide support and fix discord caused crashes. |
+| EquicordToolbox | The engine |  | Open Snowcord quick actions from the title bar. |
+| Equissant | Equicord |  | Crossant every specified amount of clicks :trolley: |
+| EquiTweaks | Equicord | partly | A collection of small tweaks and fixes for Discord. |
+| ExitSounds | Equicord | partly | Play soundboard sounds when you disconnect from voice. |
+| Experiments | Vencord, changed by Equicord | partly | Enable Access to Experiments & other dev-only features in Discord! |
+| ExportMessages | Equicord | partly | Allows you to export any message to a file |
+| ExpressionManager | Vencord | partly | Clone Emotes & Stickers. Adds context menu options to quickly clone, edit, or delete them. Also adds Copy & Save options for stickers |
+| F8Break | Vencord | not working yet | Pause the client when you press F8 with DevTools (+ breakpoints) open. |
+| FakeNitro | Vencord | partly | Allows you to send fake emojis/stickers, use nitro themes, and stream in nitro quality |
+| FakeProfileThemes | Vencord | not working yet | Allows profile theming by hiding the colors in your bio thanks to invisible 3y3 encoding |
+| FastDeleteChannels | Equicord | partly | Adds a trash icon to delete channels |
+| FavoriteAnything | Equicord | partly | Favorite any image, video, or file attachment |
+| FavoriteEmojiFirst | Vencord, changed by Equicord |  | Puts your favorite emoji first in the emoji autocomplete and also has emoji alias. |
+| FileUpload | Equicord | partly | Upload files to hosting services like Zipline, Nest, S3, and WebDAV |
+| FindReply | Equicord | partly | Jumps to the earliest reply to a message in a channel (lets you follow past conversations more easily). |
+| FixCodeblockGap | Vencord | partly | Removes the gap between codeblocks and text below it |
+| FixFileExtensions | Equicord |  | Fixes file extensions by renaming them to a compatible supported format if possible |
+| FixImagesQuality | Vencord | partly | Improves quality of images by loading them at their original resolution |
+| FixSpotifyEmbeds | Vencord | partly | Fixes spotify embeds being incredibly loud by letting you customise the volume |
+| FlattenCopyServerInfo | Illegalcord |  | Puts the Copy Server Info items straight into the server context menu. |
+| FloeP2PService | Illegalcord |  | Shares files and folders through Floe P2P CLI sessions. |
+| FolderNotificationSettings | Illegalcord |  | Adds notification settings to folders for bulk changes |
+| FollowUser | Illegalcord |  | Adds a follow option in the user context menu to always be in the same VC as them |
+| FollowVoiceUser | Equicord | partly | Follow a friend in voice chat. |
+| FontLoader | Equicord |  | Loads any font from Google Fonts |
+| ForceOwnerCrown | Vencord |  | Force the owner crown next to usernames even if the server is large. |
+| FrequentQuickSwitcher | Equicord | not working yet | Rewrites and filters the quick switcher results to be your most frequent channels |
+| FriendCodes | Equicord | not working yet | Generate FriendCodes to easily add friends |
+| FriendInvites | Vencord |  | Create and manage friend invite links via slash commands (/create friend invite, /view friend invites, /revoke friend invites). |
+| FriendshipRanks | Equicord |  | Adds badges showcasing how long you have been friends with a user for |
+| FriendTags | Equicord | partly | Allows you to filter by custom tags in the quick switcher by starting a search with & |
+| FullSearchContext | Vencord | partly | Makes the message context menu in message search results have all options you'd expect |
+| FullVCPFP | Equicord | partly | Makes avatars take up the entire vc tile |
+| GameActivityToggle | Vencord | partly | Adds a button next to the mic and deafen button to toggle game activity. Right click it to toggle Spotify activity. |
+| GatewayLogger | Illegalcord |  | Logs gateway events to the console with optional full payloads. |
+| GhostClient | Illegalcord |  | Reduces visible client mod clues in activities and screen captures. |
+| Ghosted | Equicord | partly | A cute ghost will appear if you don't answer their DMs |
+| GifCollections | Equicord | partly | Allows you to create collections of gifs. |
+| GifMaker | Equicord | partly | Create and caption GIFs from any media in chat or the GIF picker. |
+| GifPaste | Vencord |  | Makes picking a gif in the gif picker insert a link into the chatbox instead of instantly sending it |
+| GifProviderSwitcher | Vencord |  | Allows you to use Tenor or Giphy GIF search instead of Klipy |
+| GitHubRepos | Equicord | partly | Displays a user's public GitHub repositories in their profile |
+| GlobalBadges | Equicord | partly | Adds global badges from other client mods |
+| GoogleThat | Equicord |  | Adds a command to send a internet search link |
+| GpuBinder | Illegalcord |  | Forces Discord to stay bound to a specific GPU even after updates by managing Windows Registry keys. |
+| GreetStickerPicker | Vencord | partly | Allows you to use any greet sticker instead of only the random one by right-clicking the 'Wave to say hi!' button |
+| GuildPickerDumper | Equicord | partly | Context menu to dump and download a server's emojis and stickers. |
+| HideChatButtons | Equicord | partly | Able to hide the chat buttons |
+| HideMedia | Vencord |  | Hide attachments and embeds for individual messages via hover button |
+| HideMessages | Equicord | partly | Temporarily hide messages and DMs until you restart. |
+| HideServers | Equicord | partly | Allows you to hide servers from the guild list and quick switcher by right clicking them |
+| HisakosOptimizations | Illegalcord |  | Reduces animation overhead. |
+| HomeTyping | Equicord | not working yet | Changes the home button to a typing indicator if someone in your dms is typing |
+| HopOn | Equicord | partly | Hop on! Opens a configurable URL when a message matches a custom regex in the current channel. |
+| Husk | Equicord |  | Adds Husk button (check settings to change used emoji) |
+| IconViewer | Equicord | partly | Adds a new tab to settings to preview all icons. |
+| IdleAutoRestart | Equicord |  | Automatically restarts the client after being idle for a configurable amount of time, but avoids restarting while you are in VC. |
+| IgnoreActivities | Vencord | partly | Ignore activities from showing up on your status ONLY. You can configure which ones are specifically ignored from the Registered Games and Activities tabs, or use the general settings below |
+| IgnoreCalls | Equicord | partly | Allows you to ignore calls from specific users or dm groups. |
+| IGP | Illegalcord |  | Illegalcord PGP encryption. |
+| IllegalcordAnnouncements | Illegalcord |  | Shows Illegalcord Telegram and GitHub announcements. |
+| IllegalcordDynamicIsland | Illegalcord |  | Adds a Dynamic Island for Spotify, SoundCloud, calls, screen sharing, and notifications. |
+| IllegalcordEasterEgg | Illegalcord |  | Shows random Illegalcord loading jokes. |
+| IllegalcordTutorial | Illegalcord |  | Shows a first-run guided tutorial for Illegalcord features. |
+| IllegalMessageLogger | Illegalcord |  | Persistently logs deleted and edited messages with batched storage, pagination, search and automatic maintenance. |
+| ILoveSpam | Vencord | partly | Do not hide messages from 'likely spammers' |
+| ImageFilename | Vencord | not working yet | Display the file name of images & GIFs as a tooltip when hovering over them |
+| ImageLink | Vencord | partly | Never hide image links in messages, even if it's the only content |
+| ImageZoom | Vencord | partly | Lets you zoom in to images and gifs. Use scroll wheel to zoom in and shift + scroll wheel to increase lens radius / size |
+| ImplicitRelationships | Vencord | not working yet | Shows your implicit relationships in the Friends tab. |
+| Ingtoninator | Equicord |  | Suffixes 'ington' to a random word in your message |
+| InRole | Equicord | partly | Know who is in a role with the role context menu or /inrole command (read plugin info!) |
+| InstantScreenshare | Equicord | partly | Instantly screenshare when joining a voice channel with support for desktop sources, windows, and video input devices (cameras, capture cards) |
+| InvisibleChat | Equicord | partly | Encrypt your Messages in a non-suspicious way! |
+| InviteDefaults | Equicord | partly | Allows you to edit the default values when creating server invites. |
+| IrcColors | Vencord | not working yet | Makes username colors in chat unique, like in IRC clients |
+| IRememberYou | Equicord | partly | Locally saves everyone you've been communicating with (including servers), in case of lose |
+| JumpTo | Equicord |  | Adds context menu options to jump to the start or bottom of a channel/DM. |
+| JumpToTop | Vencord | partly | Adds a button to jump to the first message in a channel |
+| KeepCurrentChannel | Vencord | partly | Attempt to navigate to the channel you were in before switching accounts or loading Discord. |
+| KeyboardNavigation | Equicord | partly | Allows you to navigate the UI with a keyboard. |
+| KeyboardSounds | Equicord |  | Adds OperaGX or osu! sound effects when typing on your keyboard. |
+| KeywordNotify | Equicord | partly | Sends a notification if a given message matches certain keywords or regexes |
+| LarpCord | Illegalcord |  | Visually customize your local Discord profile preview with names, avatars, banners, badges and effects. |
+| LastActive | Equicord | partly | A plugin to jump to last active message from yourself or another user in a channel/server. |
+| LegalWarnings | Illegalcord |  | Displays legal and responsible use warnings for Illegalcord plugins. |
+| LimitlessScreenshare | Equicord | partly | Adds a slider for screenshare resolution and fps. |
+| LoadingQuotes | Vencord | partly | Replace Discords loading quotes |
+| LoginWithQR | Equicord | partly | Allows you to login to another device by scanning a login QR code, just like on mobile! |
+| MarkdownTables | Equicord | partly | Render GitHub-style markdown tables below Discord messages. |
+| MediaPlaybackSpeed | Equicord | partly | Allows changing the (default) playback speed of media embeds |
+| MemberCount | Vencord | partly | Shows the number of online members, total members, and users in voice channels on the server - in the member list and tooltip. |
+| MentionAvatars | Vencord | partly | Shows user avatars and role icons inside mentions |
+| MessageBurst | Equicord | partly | Merges messages sent within a time period with your previous sent message if no one else sends a message before you. |
+| MessageClickActions | Vencord, changed by Equicord | partly | Customize click actions on messages. |
+| MessageColors | Equicord | partly | Displays color codes like #FF0042 inside of messages |
+| MessageFetchTimer | Equicord | partly | Shows how long it took to fetch messages for the current channel |
+| MessageLatency | Vencord |  | Displays an indicator for messages that took ≥n seconds to send |
+| MessageLinkEmbeds | Vencord | partly | Adds a preview to messages that link another message |
+| MessageLinkTooltip | Equicord | partly | Adds a tooltip with a message preview when hovering over message links, replies, and forwarded messages. |
+| MessageLogger | Vencord, changed by Equicord | partly | Temporarily logs deleted and edited messages. |
+| MessageLoggerEnhanced | Equicord | partly | Improves MessageLogger with edited message history, ghost ping detection and more |
+| MessageNotifier | Equicord |  | Get toasts for when chosen users send a message |
+| MessagePeek | Equicord | partly | Shows the last message preview and timestamp in the Direct Messages list. |
+| MessageTranslate | Equicord | partly | Auto translate messages to your language with caching, per-channel toggles, and more options. |
+| MicLoopbackTester | Equicord |  | Adds mic loopback test icon to the user panel |
+| MiddleClickTweaks | Equicord | partly | Various middle click tweaks, such as with pasting and link opening. |
+| MoreCommands | Equicord | partly | Adds various fun and useful commands |
+| MoreQuickReactions | Vencord, changed by Equicord | not working yet | Improves the quick react buttons in the message context menu. |
+| MoreStickers | Equicord | partly | Adds sticker packs from other social media platforms. (e.g. LINE) |
+| MoreUserTags | Equicord | partly | Adds tags for webhooks and moderative roles (owner, admin, etc.) |
+| Moyai | Equicord |  | Plays a 🗿 sound effect whenever a moyai emoji is sent, reacted, or used as a voice effect in your current channel. |
+| MultiInstance | Illegalcord |  | Opens extra Snowcord windows with separate Discord sessions. |
+| MusicControls | Equicord | partly | Music Controls and Lyrics for multiple services  |
+| MusicRichPresence | Vencord |  | Rich Presence for Last.FM/Listenbrainz |
+| MutedServersActivityBadge | Vencord | not working yet | Keeps the servers activity badge visible even when server is muted. |
+| MutualGroupDMs | Vencord | partly | Shows mutual group dms in profiles |
+| NeverPausePreviews | Equicord |  | Prevents in-call/PiP previews (screenshare, streams, etc) from pausing even if the client loses focus |
+| NewGuildSettings | Vencord, changed by Equicord | partly | Automatically mute new servers and change various other settings upon joining |
+| NewPluginsManager | Equicord | partly | Utility that notifies you when new plugins are added to Equicord |
+| NoAccountGate | Equicord |  | Skip the "No Access" screen that says this client isn't available for your account or is only for select users. |
+| NoBlockedMessages | Vencord, changed by Equicord | partly | Hide all blocked/ignored messages from chat completely. |
+| NoBuildExpiry | The engine |  | Keep using this Discord build after it expires. |
+| NoDevtoolsWarning | Vencord | not working yet | Disables the 'HOLD UP' banner in the console. As a side effect, also prevents Discord from hiding your token, which prevents random logouts. |
+| NoF1 | Vencord | partly | Disables F1 help bind. |
+| NoMaskedUrlPaste | Vencord | partly | Pasting a link while having text selected will not paste as masked URL |
+| NoMiddleClickPaste | Vencord | partly | Disable Linux middle-click paste - Linux only |
+| NoMosaic | Vencord | partly | Removes Discord image mosaic |
+| NoNitroUpsell | Equicord |  | Removes all of Discord's nitro upsells by tricking the client into thinking you have nitro. |
+| NoOnboardingDelay | Vencord | not working yet | Skips the slow and annoying onboarding delay |
+| NoPendingCount | Vencord | partly | Removes the ping count of incoming friend requests, message requests, and nitro offers. |
+| NoProfileThemes | Vencord | partly | Completely removes Nitro profile themes from everyone but yourself |
+| NoPushToTalk | Equicord |  | Bypasses the push-to-talk requirement for voice activity in channels that enforce it. |
+| NoReplyMention | Vencord | partly | Disables reply pings by default |
+| NormalizeMessageLinks | Equicord | not working yet | Strip canary/ptb from message links |
+| NoRoleHeaders | Equicord | partly | We are all equal!! Removes the role headers in the member list. |
+| NoRPC | Equicord |  | Disables Discord's RPC server. |
+| NoServerEmojis | Vencord | partly | Do not show server emojis in the autocomplete menu. |
+| NoSystemBadge | Equicord | partly | Disables the taskbar and system tray unread count badge. |
+| NotificationTitle | Equicord | partly | Makes desktop notifications more informative |
+| NotificationVolume | Vencord |  | Save your ears and set a separate volume for notifications and in-app sounds |
+| NoTrack | The engine |  | Block Discord's analytics and Sentry crash reporting. |
+| NoTypingAnimation | Vencord |  | Disables the CPU-intensive typing dots animation |
+| NoUnblockToJump | Vencord | not working yet | Allows you to jump to messages of blocked or ignored users and likely spammers without unblocking them |
+| OnePingPerDM | Vencord, changed by Equicord | partly | If unread messages are sent by a user in DMs multiple times, you'll only receive one audio ping. Read the messages to reset the limit |
+| OpenInApp | Vencord, changed by Equicord | not working yet | Open links in their respective apps instead of your browser |
+| OpenInMpv | Equicord | partly | Opens video attachments and embeds in mpv. |
+| OpSec | Illegalcord |  | Safely autocorrects outgoing messages without touching links, mentions, or code. |
+| OrbolayBridge | Equicord | partly | Bridge plugin to connect Orbolay to Discord |
+| OSINTToolkit | Illegalcord |  | Adds OSINT commands and quick lookup links, including CordCat Discord intelligence tools. |
+| OverrideForumDefaults | Vencord |  | Allows you to override default forum layout/sort order. you can still change it on a per-channel basis |
+| PartyMode | Equicord | partly | Allows you to use party mode cause the party never ends ✨ |
+| PauseInvitesForever | Vencord |  | Brings back the option to pause invites indefinitely that stupit Discord removed. |
+| PermissionFreeWill | Vencord | not working yet | Disables the client-side restrictions for channel permission management. |
+| PermissionsViewer | Vencord | partly | View the permissions a user or channel has, and the roles of a server |
+| PetPet | Vencord | not working yet | Adds a /petpet slash command to create headpet gifs from any image |
+| PictureInPicture | Vencord | not working yet | Adds picture in picture to videos (next to the Download button) |
+| PinDMs | Vencord | partly | Allows you to pin private channels to the top of your DM list. To pin/unpin or re-order pins, right click DMs |
+| PingNotifications | Equicord |  | Customizable notifications with improved mention formatting |
+| PinIcon | Equicord | partly | Adds a pin icon to pinned messages |
+| PlainFolderIcon | Vencord |  | Dont show the small guild icons in folders |
+| PlatformIndicators | Vencord, changed by Equicord | partly | Adds platform indicators (Desktop, Mobile, Web...) to users |
+| PlatformSpoofer | Illegalcord |  | Spoof what platform or device you're on |
+| PolishWording | Equicord |  | Tweaks your messages to make them look nicer and have better grammar. See settings |
+| PresenceLab | Illegalcord |  | Local-only dashboard for operators, targets, and manually logged experimental presence sessions. |
+| PreviewMessage | Vencord | partly | Lets you preview your message before sending it. |
+| PrivateSearchBrowser | Illegalcord |  | Opens a private search engine in your browser's private window. |
+| ProfileSets | Equicord | partly | Allows you to save and load different profile presets. |
+| Questify | Equicord | partly | Enhance specific Quest features, disable annoyances, or completely remove Quests. |
+| QuickMention | Vencord |  | Adds a quick mention button to the message actions bar |
+| QuickReply | Vencord | not working yet | Reply to (ctrl + up/down) and edit (ctrl + shift + up/down) messages via keybinds |
+| QuickThemeSwitcher | Equicord | partly | Quickly switch between themes using keyboard shortcuts. |
+| Quoter | Equicord | not working yet | Adds the ability to create an inspirational quote image from a message. |
+| RamOptimizer | Illegalcord |  | Adaptively reduces memory used by Discord's Electron processes while in the background. |
+| RandomVoice | Equicord | partly | Adds a button near mute to join a random voice channel. |
+| ReactErrorDecoder | Vencord | not working yet | Replaces "Minified React Error" with the actual error. |
+| ReactionTimestamps | Equicord | not working yet | Shows each reaction time in the reaction popout. |
+| ReadAllNotificationsButton | Vencord |  | Read all server notifications with a single button click! |
+| RecentDMSwitcher | Equicord | partly | Ctrl+Tab between most recently used DMs (Ctrl+Shift+Tab reverse) |
+| RelationshipNotifier | Vencord | partly | Notifies you when a friend, group chat, or server removes you. |
+| RemixRevived | Equicord | not working yet | Revives Remix and brings it to Desktop |
+| RepeatMessages | Equicord |  | Allows you to repeat messages quickly. If you hold shift while clicking the Repeat option, it will reply to the message. |
+| ReplaceGoogleSearch | Vencord | partly | Replaces the Google search with different Engine(s) |
+| ReplyPingControl | Equicord |  | Control whether to always or never get pinged on message replies, with whitelist and blacklist features |
+| ReplyTimestamp | Vencord | not working yet | Shows a timestamp on replied-message previews |
+| RevealAllSpoilers | Vencord | not working yet | Reveal all spoilers in a message by Ctrl-clicking a spoiler, or in the chat with Ctrl+Shift-click |
+| ReverseImageSearch | Vencord | partly | Adds ImageSearch to image context menus |
+| ReviewDB | Vencord, changed by Equicord | partly | Review other users (Adds a new settings to profiles) |
+| RichMagnetLinks | Equicord | partly | Renders magnet links like message links |
+| RichPresence | Equicord | partly | Unified rich presence hub for AudioBookShelf, osu!, stats.fm, Jellyfin, Plex, Navidrome, and Gensokyo Radio. |
+| RoleColorEverywhere | Vencord | not working yet | Adds the top role color anywhere possible |
+| RPCEditor | Equicord | partly | Edit the type and content of any Rich Presence |
+| SaveFavoriteGIFs | Equicord |  | Export favorited GIF urls |
+| ScamLinkDetector | Illegalcord |  | Detects and warns about scam links using the Discord AntiScam database |
+| ScheduledMessages | Equicord | partly | Schedule messages to be sent at a specific time or after a delay. |
+| ScreenShareAlert | Illegalcord |  | Sends native notifications when someone starts sharing their screen in voice. |
+| SearchFix | Equicord | partly | Fixes the annoying "We dropped the magnifying glass!" error. |
+| SecretRingToneEnabler | Vencord |  | Always play the secret version of the discord ringtone (except during special ringtone events) |
+| SecureBookmarks | Illegalcord |  | Saves encrypted message bookmarks from the message context menu. |
+| Securecord | Illegalcord |  | AES-256 end-to-end encryption for Discord. Share the same password with other users to communicate securely. |
+| SecurecordOpossum | Illegalcord |  | High-Performance, Post-Quantum Resilient end-to-end encryption for Discord based on BlazingOpossum cipher. Share the same password with other users to communicate securely. |
+| SecureZipper | Illegalcord |  | Encrypts Discord uploads into 7z archives with AES-256 before sending. (Required 7zip & Windows) |
+| SedEnhanced | Equicord | partly | Expands on Discord's rudimentary `sed` support. |
+| SekaiStickers | Equicord | not working yet | Sekai Stickers built in discord originally from github.com/TheOriginalAyaka |
+| SendTimestamps | Vencord | partly | Send timestamps easily via chat box button & text shortcuts. Read the extended description! |
+| SendTrail | Illegalcord |  | Tracks your newly sent messages, lets you select them, and purges them in a dedicated Illegalcord settings page. |
+| ServerBadges | Illegalcord |  | Make servers you own read as natively Verified/Partnered (real header + tooltip badges), plus the real Partnered Server Owner badge on your profile. |
+| ServerCloner | Illegalcord |  | Clone servers with channels, roles, permissions and community features. |
+| ServerInfo | Vencord, changed by Equicord | partly | Allows you to view info about a server |
+| ServerListIndicators | Vencord |  | Add online friend count or server count in the server list |
+| ServerSearch | Equicord | not working yet | Navigate your servers better with a quick search button |
+| Settings | The engine |  | Adds settings UI and debug info. |
+| ShareClientConfig | Illegalcord |  | Share your Illegalcord configuration in chat without API keys or other sensitive values. |
+| ShikiCodeblocks | Vencord | partly | Brings vscode-style codeblocks into Discord, powered by Shiki |
+| ShowAllMessageButtons | Vencord | partly | Always show all message buttons no matter if you are holding the shift key or not. |
+| ShowBadgesInChat | Equicord | partly | Shows the message author's badges beside their name in chat. |
+| ShowConnections | Vencord | partly | Show connected accounts in user popouts and the DM sidebar |
+| ShowHiddenChannels | Vencord, changed by Equicord | partly | Shows hidden channels. Discord heavily limited this functionality. More info in the plugin settings. |
+| ShowHiddenThings | Vencord | partly | Displays various hidden & moderator-only things regardless of permissions. |
+| ShowMessageEmbeds | Equicord |  | Adds a context menu option to show embeds for links that don't have one |
+| ShowMeYourName | Vencord, changed by Equicord | partly | Display any permutation of custom nicknames, friend nicknames, server nicknames, display names, and usernames in chat. |
+| ShowResourceChannels | Equicord |  | shows the channels hidden behind the server resources in the channel list |
+| ShowRolesInChat | Equicord | partly | Shows a user's highest role next to their name in chat messages. Hide/show specific roles in their context menu (right-click). |
+| ShowSongName | Equicord | partly | Shows song name instead of artist for Spotify activity |
+| ShowTimeoutDuration | Vencord | partly | Shows how much longer a user's timeout will last, either in the timeout icon tooltip or next to it |
+| SidebarChat | Equicord | partly | Open a channel or DM as a sidebar or a popout. |
+| Signature | Equicord |  | Automated fingerprint/end text |
+| SilenceUsers | Equicord |  | Silences @mention pings and server badge counts from specific users. Regular messages and DMs are untouched. |
+| SilentDelete | Illegalcord |  | "Silently" deletes a message. Bypass message loggers by replacing the message with a placeholder. |
+| SilentEdit | Illegalcord |  | "Silently" edit a message without showing the edit tag and bypass Vencord's message logger. |
+| SilentGroupCall | Illegalcord |  | Start DM and group calls without ringing the other members — they can still see and join the call, they just don't get the incoming-call notification. |
+| SilentMessageToggle | Vencord, changed by Equicord |  | Adds a button to the chat bar to toggle sending a silent message. |
+| SilentTyping | Vencord, changed by Equicord | partly | Hide that you are typing |
+| Snowfall | Equicord | partly | Let it snow on Discord |
+| SongLink | Equicord |  | Adds streaming service buttons below song links |
+| SongSpotlight | Equicord | partly | Show off songs on your profile |
+| SortFriends | Vencord, changed by Equicord |  | Sorts friend requests by date of receipt |
+| SoundcloudRPC | Illegalcord |  | Shows SoundCloud playback from WebNowPlaying as Discord Rich Presence. |
+| SoundPad | Illegalcord |  | Routes local audio files through a virtual microphone device. (Beta) Require https://vb-audio.com/Cable/ |
+| SplitLargeMessages | Equicord | partly | Splits oversized messages into Discord-sized chunks before sending. |
+| SpotifyCrack | Vencord | partly | Free listen along, no auto-pausing in voice chat, and allows activity to continue playing when idling |
+| SpotifyShareCommands | Vencord |  | Share your current Spotify track, album or artist via slash command (/track, /album, /artist) |
+| StaffDetector | Illegalcord |  | Highlights staff names in red in voice channels and alerts when staff join or leave your voice channel. |
+| StartupTimings | Vencord | partly | Adds Startup Timings to the Settings menu |
+| StatusCycler | Illegalcord |  | Automatically rotates through custom status phrases and emojis at a configurable interval. |
+| StatusPresets | Equicord | partly | Allows you to remember your statuses and set them later |
+| StatusWhileActive | Equicord |  | Automatically updates your online status when in a voice channel. |
+| SteamStatusSync | Equicord |  | Sync your status to Steam! (Online, Away, Invisible, or Offline.) |
+| StickerBlocker | Equicord | partly | Allows you to block stickers from being displayed. |
+| StickerPaste | Vencord | partly | Makes picking a sticker in the sticker picker insert it into the chatbox instead of instantly sending |
+| StopAutoUnread | Equicord |  | Stops Discord from automatically bumping a channels notification setting to "All Messages" |
+| Streaks | Equicord | partly | Shows a streak next to a user when you exchange DMs with them on consecutive days. |
+| StreamerModeOn | Vencord |  | Automatically enables streamer mode when you start streaming in Discord |
+| StreamingCodecDisabler | Equicord |  | Disable video codecs of your choice for streaming and cameras. |
+| StreamProofEnhanched | Illegalcord |  | Keeps Discord out of screen shares, recordings and screenshots while you stream or when you turn it on. |
+| SuperReactionTweaks | Vencord | partly | Customize the limit of Super Reactions playing at once, and super react by default |
+| SupportHelper | Equicord | partly | Helps us provide support to you |
+| TalkInReverse | Equicord | partly | Reverses the message content before sending it. |
+| TextReplace | Vencord, changed by Equicord | partly | Replace text in your messages. You can find pre-made rules in the #textreplace-rules channel in Vencord's Server |
+| ThemeAttributes | Vencord | partly | Adds data attributes to various elements for theming purposes |
+| ThemeLibrary | Equicord | partly | A library of themes for Vencord. |
+| TidalEmbeds | Equicord | partly | Embeds TIDAL songs to make them playable in Discord. |
+| Timezones | Equicord | partly | Shows the local time of users in profiles and message headers |
+| Title | Equicord | partly | Replaces the window title prefix |
+| ToastNotifications | Equicord | partly | Show a pop-up toast notification, configurable for DMs, group, friends, or guild channels. |
+| ToggleVideoBind | Equicord | partly | Adds a customizable bind to toggle webcam. |
+| ToneIndicators | Equicord | partly | Show tooltips for tone indicators like /srs, /gen, etc. in sent messages. |
+| Translate | Vencord | partly | Translate messages with Google Translate, DeepL or Kagi. |
+| TranslatePlus | Equicord |  | Vencord's translate plugin but with support for artistic languages! |
+| TriviaAI | Equicord |  | A plugin that helps you answer trivia questions using AI. |
+| TypingFriends | Illegalcord |  | See which of your friends are typing anywhere |
+| TypingIndicator | Vencord, changed by Equicord | not working yet | Adds an indicator if someone is typing on a channel. |
+| TypingTweaks | Vencord, changed by Equicord | not working yet | Show avatars and role colours in the typing indicator |
+| Unindent | Vencord | partly | Trims leading indentation from codeblocks |
+| UnitConverter | Equicord |  | Converts metric units to Imperial units and vice versa |
+| UniversalMention | Equicord | partly | Mention any user, regardless of channel access. |
+| UnlimitedAccounts | Equicord |  | Increases the amount of accounts you can add. |
+| UnlockedAvatarZoom | Vencord |  | Allows you to zoom in further in the image crop tool when changing your avatar |
+| UnreadCountBadge | Equicord | not working yet | Shows unread message count badges on channels in the channel list |
+| UnsuppressEmbeds | Vencord |  | Allows you to unsuppress embeds in messages |
+| UrlHighlighter | Equicord | partly | Highlights URLs in messages that match your patterns. |
+| UserMessagesPronouns | Vencord | partly | Adds pronouns to chat user messages |
+| UserPFP | Equicord | partly | Allows you to set local static or animated avatars for yourself and other users |
+| UserVoiceShow | Vencord | partly | Shows an indicator when a user is in a Voice Channel |
+| USRBG | Vencord | not working yet | Displays user banners from USRBG, allowing anyone to get a banner without Nitro |
+| ValidReply | Vencord | partly | Fixes "Message could not be loaded" upon hovering over the reply |
+| ValidUser | Vencord | partly | Fix mentions for unknown users showing up as '@unknown-user' (hover over a mention to fix it) |
+| VcNarrator | Vencord | partly | Announces when users join, leave, or move voice channels via narrator |
+| VCPanelSettings | Equicord | not working yet | Control voice settings right from the voice panel |
+| ViewIcons | Vencord | partly | Makes avatars and banners in user profiles clickable, adds View Icon/Banner/Avatar Decoration entries in the user, server and group channel context menu. |
+| ViewRaw | Vencord | partly | Copy and view the raw content/data of any message, channel or guild |
+| VoiceButtons | Equicord | partly | Quickly DM, mute, or deafen any user right from the voice-call panel. |
+| VoiceChannelLog | Equicord | partly | Logs voice channel activity including joins, leaves, soundboard, mute, camera, screenshare, and more. |
+| VoiceChatDoubleClick | Vencord |  | Join voice chats via double click instead of single click |
+| VoiceChatUtilities | Equicord |  | This plugin allows you to perform multiple actions on an entire channel (move, mute, disconnect, etc.) (originally by dutake) |
+| VoiceDownload | Vencord |  | Adds a download to voice messages. (Opens a new browser tab) |
+| VoiceJoinMessages | Equicord |  | Recieve client-side ephemeral messages when your friends join voice channels |
+| VoiceMessages | Vencord, changed by Equicord | partly | Allows you to send voice messages like on mobile. To do so, right click the upload button and click Send Voice Message |
+| VoiceMessagesInBackground | Equicord | partly | Keeps voice messages playing across chats with a synchronized mini player. |
+| VoiceMessageTranscriber | Equicord | partly | On-device transcriptions for voice messages powered by Whisper |
+| VoiceRejoin | Equicord | partly | Rejoins DM/Server call automatically when restarting Discord. |
+| VoiceServerInfo | Illegalcord |  | Shows the Discord voice relay IP address, location, organization and ping. |
+| VoiceStats | Equicord |  | Shows how long you've spent in voice with each user in their profile |
+| VolumeBooster | Vencord |  | Allows you to set the user and stream volume above the default maximum |
+| WaitForSlot | Equicord | partly | Automatically join a full voice channel when a slot opens. |
+| WhitelistedEmojis | Equicord | partly | Adds the ability to disable all message emojis except for a whitelisted set. |
+| WhoReacted | Vencord | not working yet | Renders the avatars of users who reacted to a message |
+| WhosWatching | Equicord | not working yet | Hover over the screenshare icon to view what users are watching your stream |
+| WigglyText | Equicord | partly | Adds a new markdown formatting that makes text wiggly. |
+| WriteUpperCase | Equicord |  | Changes the first Letter of each Sentence in Message Inputs to Uppercase |
+| XSOverlay | Vencord |  | Forwards discord notifications to XSOverlay, for easy viewing in VR |
+| YMusicSync | Illegalcord |  | Control Yandex Music through Ynison and Discord RPC |
+| ZeroWidthSanitizer | Illegalcord |  | Removes invisible zero-width characters from messages to prevent fingerprinting and tracking |
+| ZipPreview | Equicord | partly | Previews ZIP contents inside file attachments. |
+
+## Illegalcord's plugins that aren't here
+
+| Plugin | Why |
 | --- | --- |
-| AdvancedPermissions | Lists channel permission overrides from the channel menu. The native permissions editor stays unchanged |
-| Animalese | Reads new messages out in blips, like the game's villagers. Needs Snowcord |
-| AtSomeone | @someone mentions a random person who talked in the channel |
-| AutoDNDWhilePlaying | Sets a status while a game runs |
-| AutoJumpToMessage | Opens the channel of a message from chosen people |
-| BadgeSelector | Gives anyone's profile any of Discord's badges, from their menu. Only you see them |
-| BetterBlockedUsers | /blocked searches blocked users by username, display name or exact ID. Native settings, profile prompts and message grouping stay unchanged |
-| BetterGifAltText | Shows GIF tags or filenames below messages. Does not replace native alt text |
-| BetterInvites | Shows invite counts, inviter and expiration below messages. No profile buttons or server preview |
-| BetterMutualServers | Shared servers with role names and join dates from the user menu. Native profile rows and role colors are unavailable |
-| BetterPlusReacts | +:emoji: reacts to the last message, ++:emoji: to the one before it, and so on |
-| BetterPollDetails | Shows loaded poll counts and percentages below messages. Does not change voting controls |
-| BetterRoleContext | Copy role IDs and colors or view icons from server and person menus. No role editing |
-| BetterSearch | /better-search uses extra search filters in the current channel. Native search autocomplete stays unchanged |
-| BetterSessions | /sessions lists your devices and saves local names. Native device icons and background checks are unavailable; use session-notifier for alerts |
-| BetterTimeMention | @time 24m, @time -2 hours, @time 3pm and @time UTC 02:45 become timestamps |
-| BoostCounts | Lists who boosts a server and how often |
-| BypassPinPrompt | Pins and unpins messages without asking you first |
-| BypassStatus | Notifies you of chosen people, channels and servers even in Do Not Disturb |
-| CancelFriendRequest | Takes back a friend request from the person's menu |
-| ChannelBadges | Marks what kind each channel is |
-| ChannelTabs | Buttons above the chat for channels you pin from their menu |
-| ClanSwitcher | Goes through the server tags you list, a new one every so often |
-| CleanChannelName | Open a server menu to browse channels without decorative symbols. Also cleans sidebar labels on supported Snowcord builds |
-| ClickableRoles | Pick a role from a person's menu to see up to 20 locally loaded members, with counts and copy actions. Native role clicks are unavailable |
-| ClientIcon | Gives Discord's window your own icon. Needs Snowcord |
-| ClientSideBlock | Hide Messages in a person's menu removes what they write from your view |
-| ClientTheme | Colors all of Discord from one color |
-| CommandPalette | Ctrl+Shift+P or /palette finds servers, channels and people, and mutes, deafens or leaves the call |
-| ContentWarning | Puts messages with words you choose behind a spoiler |
-| CopyEmojiMarkdown | Copies a message's custom emoji as text, from the message menu |
-| CopyFileContents | Choose a text attachment to copy, up to 1 MiB. Uses the message menu instead of preview buttons |
-| CopyProfileColors | Copies the two colors of a person's profile from their menu |
-| CopyStatusUrls | Copies the link in a person's status from their menu |
-| CopyUserMention | Copies a person's mention from their menu |
-| CursorBuddy | A small animal runs after your pointer. Needs Snowcord |
-| CustomFolderIcons | Your own pictures on server folders |
-| CustomRPC | Shows an activity of your own |
-| CustomStatusTimeouts | /status-for sets a custom status for any number of minutes |
-| CustomStream-Preview | Shows a picture of yours as your stream's preview |
-| CustomUserColors | Set a color from a person's menu. Shows a dot beside their name in chat and in the DM list |
-| DecodeBase64 | Decode Base64 in the message menu shows the text under the message |
-| DetectBlock | Tells you when someone in your call seems to have blocked you, or checks from a person's menu. It asks Discord for each person's profile |
-| DirectFileDownload | Save one Discord CDN attachment from its message menu. Native download buttons stay unchanged |
-| DiscordCleaner | /clean-logs deletes Discord's log files older than a day. Needs Snowcord |
-| DiscordHardened | Hides embeds you don't trust, warns about risky files and logs what it stopped, through its plugin settings panel |
-| DontRoundMyTimestamps | Shows relative timestamps rounded down below messages. Does not change Discord's own text |
-| DownloadAllAttachments | Saves media attachments to a folder, with unique filenames. Folder output replaces upstream ZIP output |
-| DuplicateCategory | Copies a category with its channels and permissions |
-| EmbeddedURLs | Sends TikTok, X and Instagram links as ones that show their video or post |
-| ExitSounds | Ctrl+Shift+E plays a soundboard sound in the call, then leaves it |
-| ExportMessages | Saves a message, or the last ones of the channel, to a file |
-| ExpressionManager | Clone Emoji To in the message menu adds an emoji to one of your servers |
-| FastDeleteChannels | Puts Delete Channel right in the channel's menu |
-| FavoriteEmojiFirst | Exact emoji aliases come before prefix aliases and native matches. Native favorite-store sorting and alias menus are unavailable |
-| FileUpload | Uploads a message's files to a file host and copies the links, from its menu. Anyone with a link can open the file |
-| FindReply | Go to First Reply in the message menu jumps to the first answer to a message |
-| FixFileExtensions | Renames uploads to an ending Discord can show |
-| FixImagesQuality | Open full-resolution Discord attachments from the message menu. Inline image quality stays unchanged |
-| FlattenCopyServerInfo | Separate server-menu actions copy its name, icon, banner, owner ID and member count |
-| FolderNotificationSettings | /folder-mute mutes or unmutes a folder's servers |
-| FollowVoiceUser | Opens the call someone you follow joins, so you can join it too |
-| FontLoader | Uses fonts installed on your computer |
-| ForceOwnerCrown | Puts a crown on the server's owner, in servers of any size |
-| FriendshipRanks | Shows how long you have been friends |
-| FriendTags | Your own tags for people, set from their menu and listed by /friend-tags |
-| GatewayLogger | Writes the names of Discord's events to Sunbird's log |
-| Ghosted | A ghost in your DM list by people you haven't answered |
-| GitHubRepos | Lists the GitHub repositories of people who linked their account |
-| GpuBinder | Has Windows run Discord on the graphics card you choose, from the next start. Needs Snowcord |
-| GreetStickerPicker | Greets a new member with any of Discord's wave stickers |
-| GuildPickerDumper | Saves all of a server's emojis and stickers to a folder |
-| HideMessages | Takes a message out of your view until Discord restarts |
-| HopOn | Opens a link when a message in the open channel matches |
-| Husk | A button that reacts with one emoji |
-| IdleAutoRestart | Restarts Discord after you've been away, outside calls |
-| IgnoreActivities | Keeps chosen games and apps off your status |
-| ILoveSpam | Never hides messages from likely spammers |
-| ImageFilename | Shows image filenames or URLs below messages, including GIF embeds. No hover tooltip |
-| ImageLink | Shows image-only message links below the message, even when Discord hides them |
-| ImplicitRelationships | /implicit-friends lists people Discord counts as close to you |
-| Ingtoninator | Ends a random word of your message in ington |
-| InRole | /inrole or the server menu lists up to 300 locally loaded members of a role |
-| InstantScreenshare | Shares your first screen as soon as you join a voice channel |
-| InviteDefaults | Sets your own limits for new invites, when you leave Discord's as they are |
-| IrcColors | Puts a dot in each person's own color beside their name |
-| IRememberYou | /people lists everyone who wrote to you directly |
-| JumpTo | Go to Start in a channel's menu jumps to its first message |
-| KeepCurrentChannel | Opens the channel you were in when Discord starts |
-| KeyboardSounds | Plays a click for each key you press in Discord. Needs Snowcord |
-| LastActive | Go to Last Message in a menu jumps to a person's last message here, or your own in a channel |
-| MarkdownTables | Lines up Markdown tables |
-| MessageBurst | Joins messages sent right after each other into one, while nobody else talks |
-| MessageColors | A swatch for colors like #FF0042 |
-| MessageFetchTimer | Shows the time spent fetching a channel’s newest messages in the channel list and with /fetch-time |
-| MessageLinkEmbeds | Text previews below message links, with an ID allow/block list. Rich embeds and background styling are unavailable |
-| MessageLogger | Keeps observed deleted messages red in the open chat. Cached or still available attachments can stay visible. Shows earlier edits inline |
-| MessageNotifier | Popup when chosen people write anywhere. Toggle it in a person's menu |
-| MessagePeek | Shows the last message beside each person in your DM list |
-| MoreStickers | Sticker packs from LINE's store, sent as pictures. /sticker-add adds one, /stickers shows them |
-| MoreUserTags | Webhook and moderation labels in message headers and member lists. Native APP tags and profile badges stay unchanged |
-| Moyai | Plays a boom when someone sends 🗿. Needs Snowcord |
-| MusicControls | Previous, play and next buttons above your name for the music on this computer. Needs Snowcord |
-| MusicRichPresence | Shows the music you scrobble to Last.fm or ListenBrainz as your activity. Needs Snowcord |
-| MutualGroupDMs | Shared group chats, member counts and open actions from the user menu. Native profile tabs and avatars are unavailable |
-| NormalizeMessageLinks | Copies canonical message links from a message menu; also normalizes sent links |
-| NoRPC | Keeps every game and app off your status. Your custom status and Spotify stay |
-| NoServerEmojis | Filters recognized custom-emoji markup in autocomplete. Requires the updated Snowcord client; unrecognized native insert formats stay unchanged |
-| OnePingPerDM | Only the first unread message of a DM makes a sound |
-| OpenInApp | Opens Spotify, Steam, Tidal and Epic links in their apps, from a message's menu. Needs Snowcord |
-| OpenInMpv | Plays a message's video in mpv, from its menu. Needs mpv and Snowcord |
-| OpSec | Corrects spelling and punctuation as you send |
-| OSINTToolkit | Looks up invites, server widgets, accounts, domains and Discord's status, through its plugin settings panel |
-| PauseInvitesForever | Pauses a server's invites until you resume them |
-| PinIcon | Marks pinned messages |
-| PolishWording | Fixes the grammar of what you send |
-| PresenceLab | A sandbox for made-up sessions and notes that stay on your computer, through its plugin settings panel |
-| PrivateSearchBrowser | /private-search opens a private search engine in your browser's private window. Needs Snowcord |
-| ProfileSets | /profile-save keeps your name, bio, pronouns and colors, and /profile-use brings them back |
-| QuickReply | Ctrl+Up replies to an earlier message, Ctrl+Down to a later one, and Ctrl+Shift+Up edits your last |
-| QuickThemeSwitcher | Ctrl+Shift+Y goes through the themes in your themes folder |
-| Quoter | Turns a message into a picture of the quote, to save or send |
-| RamOptimizer | Gives memory back to Windows while Discord is in the background. Needs Snowcord |
-| RandomVoice | /random-voice opens a call that has people in it, for you to join |
-| ReactionTimestamps | Lists reaction times observed since this plugin started, from the message menu. No native popout labels |
-| RecentDMSwitcher | Ctrl+Tab goes back to the direct message before |
-| RelationshipNotifier | Tells you when a friend removes you, or a server or group does |
-| RepeatMessages | Repeat in the message menu sends the same message again |
-| ReplaceGoogleSearch | Searches the web for a message's text, with the search engine you choose |
-| ReplyPingControl | Decides whether replies ping you |
-| ReplyTimestamp | Shows the absolute timestamp of loaded replied-to messages below replies. No native preview styling |
-| RevealAllSpoilers | Reveals all spoilers in a message at once |
-| RichMagnetLinks | Names magnet links |
-| RichPresence | Shows what you play on stats.fm, Jellyfin, Plex, Navidrome, Audiobookshelf, Gensokyo Radio or osu! as your activity. Needs Snowcord |
-| RPCEditor | Renames activities on your status |
-| ScamLinkDetector | Warns about links on the Discord AntiScam list |
-| ScheduledMessages | /schedule sends a message later, while Discord is running. /scheduled lists and cancels them |
-| ScreenShareAlert | Tells you when someone in your channel shares their screen or turns on a camera |
-| SecureBookmarks | Bookmark a message. /bookmarks opens the list, locked with a password you choose there |
-| Securecord | Locks what you send with a password you share, readable by Securecord users in Illegalcord |
-| SedEnhanced | s/find/replace/flags edits your last message. Flags: g all, i any case, r regular expression |
-| SekaiStickers | /sekai finds sticker templates by character and copies image links. No caption editor |
-| SendTrail | /trail lists what you sent since Discord started, to delete the ones you tick |
-| ServerCloner | Copy Server in a server's menu makes a new server with the same roles and channels |
-| ServerInfo | Server details and locally loaded friends, blocked and ignored users. Native mutual-user tabs and profile popouts are unavailable |
-| ServerSearch | Ctrl+Shift+S or /servers finds a server by name |
-| ShowBadgesInChat | Shows small Discord badge icons beside chat names. Some badges appear after opening a profile |
-| ShowConnections | Linked accounts and public GitHub organizations from the user menu. Native profile icons, spacing and modal placement are unavailable |
-| ShowHiddenChannels | Lists the names and topics of channels closed to you, in a server's menu |
-| ShowHiddenThings | Member timeouts and invite pause status from person/server menus. Native icons, tooltips and mod view are unavailable |
-| ShowMessageEmbeds | Shows previews for a message's links when it has none |
-| ShowResourceChannels | Shows resource channels in the sidebar as new server data loads. Reload Discord after toggling |
-| ShowRolesInChat | Shows an author's highest visible role beside their name. Hide roles from the server menu |
-| ShowSongName | Shows loaded Spotify titles beside member names. Discord's native activity text stays unchanged |
-| SilenceUsers | Chosen people can't ping you |
-| SilentDelete | Replaces your message before deleting it, so message loggers keep nothing |
-| SilentEdit | Sends your message anew instead of editing it, so it has no edited mark |
-| SilentGroupCall | Calls start without ringing anyone |
-| Snowfall | Snow falls over Discord. Needs Snowcord |
-| SongLink | Opens a music link on song.link, for every other music service |
-| SortFriends | /friend-requests lists incoming and outgoing requests newest first. Native friend rows stay unchanged |
-| SplitLargeMessages | Sends a message over the limit in parts |
-| StaffDetector | Tells you when someone who can moderate the server is in your call |
-| StatusCycler | Goes through custom statuses you write |
-| StatusPresets | /status-save keeps your custom status under a name, and /status-use brings it back |
-| StatusWhileActive | Sets a status while you are in voice |
-| SteamStatusSync | Sets Steam's status when yours changes. Needs Snowcord |
-| StickerBlocker | Hides stickers you block from the message menu |
-| StickerPaste | A picked sticker waits and goes out with your next message |
-| Streaks | Counts the days in a row you and a friend both wrote |
-| StreamProofEnhanched | Keeps Discord's window out of screenshots, recordings and shared screens. Needs Snowcord |
-| TalkInReverse | Sends your messages backwards |
-| ThemeLibrary | /themes opens Equicord's theme library, whose colors apply here |
-| Timezones | Shows people's local time beside their name. Set it from their menu |
-| Title | Puts your own words in Discord's window title. Needs Snowcord |
-| ToastNotifications | Popups for direct messages and mentions |
-| ToneIndicators | Explains tags like /srs and /j |
-| TriviaAI | Has an AI answer a message, from its menu. The message goes to the AI service you choose |
-| TypingFriends | Marks friends typing to you or in your servers |
-| Unindent | Removes shared code-block indentation on sends and edits; native rendering is unchanged |
-| UnitConverter | Shows metric for imperial units and the other way around |
-| UniversalMention | @ and a user id becomes a mention, whoever it is |
-| UnreadCountBadge | Shows how many unread messages a channel has |
-| UrlHighlighter | Tints messages with links that match |
-| UserMessagesPronouns | Shows pronouns beside names after Discord has loaded the person's profile |
-| ValidReply | Check and open the original message from a reply's menu. No hover preview |
-| VcNarrator | Popups when people join, leave or move in your voice channel |
-| VoiceButtons | Message, server mute or server deafen a person from their menu |
-| VoiceChannelLog | Keeps a log of your voice channel. /voicelog opens it |
-| VoiceChatUtilities | Mute, unmute or disconnect everyone in a voice channel you moderate |
-| VoiceJoinMessages | Tells you when friends join a voice channel |
-| VoiceMessageTranscriber | Writes out a voice message under it, from its menu. The recording goes to the speech service you choose, which can be one on your computer |
-| VoiceRejoin | If Discord closes during a call, opens that call at the next start, for you to join |
-| VoiceServerInfo | Names the voice server you connect to |
-| VoiceStats | Counts how long you've spent in calls with each person. See it in their menu |
-| WaitForSlot | Tells you when a full voice channel has room. Turn it on in the channel's menu |
-| WhitelistedEmojis | Shows only the custom emojis you allow, others as their name |
-| WhoReacted | Lists up to 100 users for regular and super reactions, from the message menu. No inline avatars or read-only filtering |
-| WhosWatching | Popup when someone starts watching your stream |
-| WriteUpperCase | Capitalizes sentence starts except configured prefixes |
-| XSOverlay | Shows messages and calls in VR, through XSOverlay. Needs Snowcord |
-| ZeroWidthSanitizer | Removes upstream invisible characters, including emoji joiners, on sends and edits |
-| ZipPreview | Lists what is in an attached ZIP file without saving it |
-
-## Commands
-
-| Plugin | Notes |
-| --- | --- |
-| CustomCommands | `/tags` |
-| FriendCodes | `/create-friend-invite` |
-| FriendInvites | `/create-friend-invite` and two more |
-| GoogleThat | `/googlethat` |
-| MoreCommands | `/echo`, `/mock`, `/uwuify` and more |
-| PetPet | `/petpet` |
-| SaveFavoriteGIFs | `/savegifs` |
-| Signature | `/signature` |
-| SpotifyShareCommands | `/track`, `/album`, `/artist` |
-
-## Sunbird
-
-| Plugin | Notes |
-| --- | --- |
-| AlwaysExpandRoles | Turn on `always-expand-roles` |
-| AnonymiseFileNames | Turn on `anonymise-file-names` |
-| BetterFolders | Turn on `better-folders` |
-| BiggerStreamPreview | Turn on `bigger-stream-preview` |
-| BlockKeywords | Turn on `block-keywords` |
-| BlurNSFW | Turn on `blur-nsfw` |
-| CallTimer | Turn on `call-timer` |
-| CharacterCounter | Turn on `character-counter` |
-| ClearURLs | Turn on `clear-urls` |
-| CopyUserURLs | Turn on `copy-user-urls` |
-| CustomIdle | Turn on `custom-idle` |
-| CustomSounds | Turn on `custom-sounds` |
-| CustomTimestamps | Turn on `custom-timestamps` |
-| Dearrow | Turn on `dearrow` |
-| DisableAnimations | Turn on `no-animations` |
-| DisableCallIdle | Turn on `disable-call-idle` |
-| FakeNitro | Turn on `fakenitro`, from the Plugin Catalog tab |
-| FakeProfileThemes | Turn on `fake-profile-themes` |
-| FavoriteAnything | Turn on `favorite-anything` |
-| GameActivityToggle | Turn on `game-activity-toggle` |
-| GifPaste | Turn on `gif-paste` |
-| GifProviderSwitcher | Turn on `gif-provider-switcher`, from the Plugin Catalog tab |
-| GlobalBadges | Turn on `global-badges` |
-| HideChatButtons | Turn on `hide-composer-buttons` |
-| HideMedia | Turn on `hide-media` |
-| IgnoreCalls | Turn on `ignore-calls` |
-| ImageZoom | Turn on `image-zoom` |
-| KeywordNotify | Turn on `keyword-notify`, from the Plugin Catalog tab |
-| MemberCount | Turn on `member-count` |
-| MentionAvatars | Turn on `mention-avatars`, from the Plugin Catalog tab |
-| MessageLatency | Turn on `message-latency` |
-| MessageTranslate | Turn on `translate` |
-| MoreQuickReactions | Turn on `more-quick-reactions` |
-| NewGuildSettings | Turn on `new-guild-settings` |
-| NoBlockedMessages | Turn on `no-blocked-messages` |
-| NoF1 | Turn on `no-f1` |
-| NoPendingCount | Turn on `no-pending-count` |
-| NoProfileThemes | Turn on `no-profile-themes` |
-| NoReplyMention | Turn on `no-reply-mention` |
-| NotificationVolume | Turn on `notification-volume` |
-| PermissionsViewer | Turn on `permissions-viewer`, from the Plugin Catalog tab |
-| PinDMs | Turn on `pin-dms` |
-| PlainFolderIcon | Turn on `better-folders` |
-| PlatformIndicators | Turn on `platform-indicators` for device icons beside names. Some indicators require a new presence update |
-| PreviewMessage | Turn on `preview-message` |
-| Questify | Turn on `questify` |
-| QuickMention | Turn on `quick-mention` |
-| ReadAllNotificationsButton | Turn on `read-all` |
-| ReverseImageSearch | Turn on `reverse-image-search` |
-| ReviewDB | Turn on `reviewdb`, from the Plugin Catalog tab |
-| RoleColorEverywhere | Turn on `role-color-everywhere`, from the Plugin Catalog tab |
-| SendTimestamps | Turn on `send-timestamps` |
-| ServerListIndicators | Turn on `server-list-indicators` |
-| ShowAllMessageButtons | Turn on `show-all-message-buttons`, from the Plugin Catalog tab |
-| ShowMeYourName | Turn on `show-me-your-name` |
-| ShowTimeoutDuration | Turn on `show-timeout-duration` |
-| SilentMessageToggle | Turn on `silent-message-toggle` |
-| SilentTyping | Turn on `silent-typing` |
-| SpotifyCrack | Turn on `spotify-tweaks` |
-| StreamingCodecDisabler | Turn on `stream-codec-selector` |
-| TextReplace | Turn on `text-replace` |
-| Translate | Turn on `translate` |
-| TypingIndicator | Turn on `typing-indicator` |
-| UnsuppressEmbeds | Turn on `unsuppress-embeds` |
-| UserVoiceShow | Turn on `voice-indicator` |
-| ValidUser | Turn on `valid-user` |
-| ViewIcons | Turn on `view-icons` |
-| ViewRaw | Turn on `view-raw` |
-| VoiceChatDoubleClick | Turn on `double-click-voice-channel` |
-
-## Partly
-
-| Plugin | Notes |
-| --- | --- |
-| BetterForwards | Sunbird's `send-and-forget` stays in the current channel after forwarding to one destination. Other forwarding controls are unavailable |
-| ClientDiagnostics | The Client diagnostics tab: no JavaScript heap, as Phoenix has none |
-| CollapsibleUI | Sunbird's `collapse-channels`: the channel list only |
-| Declutter | Sunbird's `no-ads`, `no-profile-themes` and `hide-composer-buttons` |
-| EditUsers | Sunbird's `edit-users`: names, not pictures |
-| EquicordToolbox | Quick Actions in the Legalcord tab |
-| Experiments | The developer options in the Legalcord tab |
-| FollowUser | `FollowVoiceUser` |
-| GifCollections | Sunbird's `gif-names`: named GIFs, not collections |
-| GifMaker | `/petpet` and `/imgtogif`: no captions |
-| Hisako's Optimizations | Sunbird's `no-animations` |
-| HomeTyping | `TypingFriends`: beside the person, not on the home button |
-| IGP | `Securecord` locks messages with a password. No PGP keys |
-| IllegalcordAnnouncements | The Changelog tab shows what changed in Illegalcord |
-| IllegalMessageLogger | `MessageLogger` inline edit and deletion markers. No persistent archive, imports or ghost-ping alerts |
-| InvisibleChat | `Securecord` locks messages, but doesn't hide that they are locked |
-| JumpToTop | `JumpTo`: a menu row, not a button |
-| KeyboardNavigation | `CommandPalette`: Ctrl+Shift+P |
-| LarpCord | Sunbird's `edit-users`: names only |
-| MessageClickActions | Sunbird's `taptap`: double click only |
-| MessageLinkTooltip | `MessageLinkEmbeds`: under the message, not on hover |
-| MessageLoggerEnhanced | `MessageLogger` inline edit and deletion markers with native previews while available. No persistent archive, image cache, ghost-ping alerts or imports |
-| MiddleClickTweaks | Sunbird's `middle-click-autoscroll` |
-| NewPluginsManager | The Changelog tab marks the new plugins |
-| NoNitroUpsell | Sunbird's `no-ads` hides the Nitro row and Gift button. Other promotions can still appear |
-| NotificationTitle | `ToastNotifications`: its own popups, not Discord's |
-| OpenOptimizer | Sunbird's `no-animations` |
-| PingNotifications | `ToastNotifications` and `MessageNotifier` |
-| PluginStars | The star in each plugin's window, and Show Favorites in the filter |
-| SecurecordOpossum | `Securecord`: the plain version. The two can't read each other |
-| ShareClientConfig | The Backup & Restore tab exports everything to one file |
-| SuperReactionTweaks | Sunbird's `always-super`: the default, not the limit |
-| Translate+ | Sunbird's `translate`: real languages only |
-| UserpluginInstaller | Install from a file or a link, at the top of the Plugins tab |
-| VoiceDownload | `DownloadAllAttachments`: a menu row |
-
-## Not ported
-
-| Plugin | Notes |
-| --- | --- |
-| 1FA | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| AccountPanelServerProfile | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| AddAttachments | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| AltKrispSwitch | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| AlwaysAnimate | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| AlwaysExpandProfiles | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| AlwaysTrust | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| AnonLi | It needs files, programs or connections on your computer, which plugins can't reach |
-| AutoZipper | It needs files, programs or connections on your computer, which plugins can't reach |
-| BannersEverywhere | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| BetterActivities | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| BetterAudioPlayer | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| BetterBackreading | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| BetterBanReasons | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| BetterCommands | It fixes or extends the web or Electron client, which Phoenix isn't |
-| BetterGifPicker | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| BetterImageEditor | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| BetterMicrophone | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| BetterRoleDot | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| BetterScreenshare | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| BetterSettings | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| BetterUploadButton | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| BetterYouTubeEmbeds | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| BlockKrisp | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| CleanerChannelGroups | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| ClipsEnhancements | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| ClipUpload | It needs files, programs or connections on your computer, which plugins can't reach |
-| ColorSighted | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| ConfigEditor | It serves the mod itself, and Legalcord has its own settings, updates and plugin list |
-| ConsoleCleaner | It fixes or extends the web or Electron client, which Phoenix isn't |
-| ConsoleJanitor | It fixes or extends the web or Electron client, which Phoenix isn't |
-| ConsoleShortcuts | It fixes or extends the web or Electron client, which Phoenix isn't |
-| CrashHandler | It fixes or extends the web or Electron client, which Phoenix isn't |
-| CrashHandlerEnhanced | It fixes or extends the web or Electron client, which Phoenix isn't |
-| CustomDNS | It needs files, programs or connections on your computer, which plugins can't reach |
-| Decor | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| DevCompanion | It fixes or extends the web or Electron client, which Phoenix isn't |
-| DisableCameras | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| DisableDeepLinks | It fixes or extends the web or Electron client, which Phoenix isn't |
-| DiscordDevBanner | It fixes or extends the web or Electron client, which Phoenix isn't |
-| DiscordLock | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| DontLimitMe | It changes the web client's queue of messages to send, which Phoenix has nothing like that a plugin can reach |
-| DraftNavigator | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| DragFavoriteEmotes | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| Dragify | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| ElementHighlighter | It fixes or extends the web or Electron client, which Phoenix isn't |
-| EquibopStreamFixes | It fixes or extends the web or Electron client, which Phoenix isn't |
-| EquicordHelper | It fixes or extends the web or Electron client, which Phoenix isn't |
-| Equissant | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| EquiTweaks | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| ExpandedWidgets | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| F8Break | It fixes or extends the web or Electron client, which Phoenix isn't |
-| FastGifPicker | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| FixCodeblockGap | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| FixSpotifyEmbeds | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| FloeP2PService | It needs files, programs or connections on your computer, which plugins can't reach |
-| FrequentQuickSwitcher | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| FullSearchContext | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| FullVCPFP | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| GhostClient | It fixes or extends the web or Electron client, which Phoenix isn't |
-| HideServers | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| IconViewer | It fixes or extends the web or Electron client, which Phoenix isn't |
-| IllegalcordDynamicIsland | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| IllegalcordEasterEgg | It serves the mod itself, and Legalcord has its own settings, updates and plugin list |
-| IllegalcordTutorial | It serves the mod itself, and Legalcord has its own settings, updates and plugin list |
-| LegalWarnings | It serves the mod itself, and Legalcord has its own settings, updates and plugin list |
-| LimitlessScreenshare | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| LoadingQuotes | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| LoginWithQR | It needs files, programs or connections on your computer, which plugins can't reach |
-| MediaPlaybackSpeed | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| MicLoopbackTester | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| MultiInstance | It fixes or extends the web or Electron client, which Phoenix isn't |
-| MutedServersActivityBadge | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| NeverPausePreviews | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| NightcordPort | It serves the mod itself, and Legalcord has its own settings, updates and plugin list |
-| NoDevtoolsWarning | It fixes or extends the web or Electron client, which Phoenix isn't |
-| NoMaskedUrlPaste | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| NoMiddleClickPaste | It fixes or extends the web or Electron client, which Phoenix isn't |
-| NoMosaic | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| NoOnboardingDelay | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| NoPushToTalk | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| NoRoleHeaders | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| NoSystemBadge | It fixes or extends the web or Electron client, which Phoenix isn't |
-| NoTypingAnimation | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| NoUnblockToJump | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| OrbolayBridge | It needs files, programs or connections on your computer, which plugins can't reach |
-| OverrideForumDefaults | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| PartyMode | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| PermissionFreeWill | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| PhilsPluginLibrary | It fixes or extends the web or Electron client, which Phoenix isn't |
-| PictureInPicture | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| PlatformSpoofer | It keeps your status in step with another service, and a plugin can only change a status Discord is already sending |
-| ReactErrorDecoder | It fixes or extends the web or Electron client, which Phoenix isn't |
-| RemixRevived | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| ScreenRecorder | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| SearchFix | It fixes or extends the web or Electron client, which Phoenix isn't |
-| SecretRingToneEnabler | It plays sounds of its own, which Legalcord's plugins can't |
-| SecureZipper | It needs files, programs or connections on your computer, which plugins can't reach |
-| ServerBadges | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| ShikiCodeblocks | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| SidebarChat | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| SongSpotlight | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| SoundcloudRPC | It keeps your status in step with another service, and a plugin can only change a status Discord is already sending |
-| SoundPad | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| StartupTimings | It fixes or extends the web or Electron client, which Phoenix isn't |
-| StereoInstaller | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| StereoScreenshareAudio | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| StopAutoUnread | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| StreamerModeOn | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| ThemeAttributes | It fixes or extends the web or Electron client, which Phoenix isn't |
-| TidalEmbeds | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| ToggleVideoBind | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| TypingTweaks | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| UnlimitedAccounts | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| UnlockedAvatarZoom | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| UserPFP | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| USRBG | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| VCPanelSettings | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| VoiceMessages | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| VoiceMessagesInBackground | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| VolumeBooster | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| WebContextMenus | It fixes or extends the web or Electron client, which Phoenix isn't |
-| WebKeybinds | It fixes or extends the web or Electron client, which Phoenix isn't |
-| WebpackTarball | It fixes or extends the web or Electron client, which Phoenix isn't |
-| WebPWA | It fixes or extends the web or Electron client, which Phoenix isn't |
-| WebRichPresence | It fixes or extends the web or Electron client, which Phoenix isn't |
-| WebRTCLeakPrevent | It needs the microphone, camera, stream or call itself, which Legalcord's plugins can't reach |
-| WebScreenShare | It fixes or extends the web or Electron client, which Phoenix isn't |
-| WebScreenShareFixes | It fixes or extends the web or Electron client, which Phoenix isn't |
-| WigglyText | It changes how Discord draws or lays out its own interface, which Legalcord's plugins can't |
-| YMusicSync | It keeps your status in step with another service, and a plugin can only change a status Discord is already sending |
-
-## Declined
-
-| Plugin | Notes |
-| --- | --- |
-| AutoModBypass | Removed by maintainer: moderation bypass, deceptive voice state or automated account scanning |
-| FakeMuteAndDeafen | Removed by maintainer: moderation bypass, deceptive voice state or automated account scanning |
-| GhostSelfbot | It hands your account to a self-bot |
-| MassMention | It spams people |
-| MutualScanner | Removed by maintainer: moderation bypass, deceptive voice state or automated account scanning |
-| NitroSniper | It takes gifts meant for others |
-| NitroSniper Nighty Ver | It hands your account to a self-bot |
-| Stalker | It watches or profiles other people without their knowing |
-| Surveillance | It watches or profiles other people without their knowing |
+| BetterMicrophone | It changes settings inside the Electron client's voice engine, which has no counterpart to reach in Phoenix |
+| BetterScreenshare | It changes settings inside the Electron client's voice engine, which has no counterpart to reach in Phoenix |
+| ConsoleCleaner | It filters Discord's messages in the browser's DevTools, which Phoenix doesn't have |
+| CrashHandlerEnhanced | It brings the web page back after a crash. Phoenix isn't one |
+| DontLimitMe | It lifts the limit that keeps people from spamming, and says itself that it gets accounts banned |
+| ExpandedWidgets | It changes a check inside the web page's profile editor |
+| FastGifPicker | It loads lighter previews in the web page's GIF picker. Phoenix's own already does |
+| NightcordPort | It marks where Illegalcord's plugins came from in Illegalcord's list. The table above says it |
+| OpenOptimizer | A hidden second name for Hisako's Optimizations, which is here |
+| PhilsPluginLibrary | It only holds what BetterMicrophone and BetterScreenshare share |
+| PluginStars | Snowcord's plugin list has favorites of its own |
+| StereoInstaller | It replaces the voice files of the Electron client |
+| StereoScreenshareAudio | It changes the browser's WebRTC. Phoenix has its own voice engine |
+| WebRTCLeakPrevent | It wraps the browser's WebRTC. Phoenix has its own voice engine |
+| Stalker, Surveillance, MassMention, NitroSniper, NitroSniper Nighty Ver, GhostSelfbot | Declined: they spam, spy on people or take over an account |
+| AutoModBypass, FakeMuteAndDeafen, MutualScanner, PlatformIndicatorsSpoofer | Removed at the maintainer's request, see docs/REMOVED_PLUGINS.md |

@@ -1,0 +1,6 @@
+// @ts-nocheck
+export { DraftType } from "./common";
+export const ChannelType = { GUILD_TEXT: 0, DM: 1, GUILD_VOICE: 2, GROUP_DM: 3, GUILD_CATEGORY: 4, GUILD_ANNOUNCEMENT: 5, ANNOUNCEMENT_THREAD: 10, PUBLIC_THREAD: 11, PRIVATE_THREAD: 12, GUILD_STAGE_VOICE: 13, GUILD_FORUM: 15, GUILD_MEDIA: 16 };
+export const RelationshipType = { NONE: 0, FRIEND: 1, BLOCKED: 2, INCOMING_REQUEST: 3, OUTGOING_REQUEST: 4, IMPLICIT: 5 }, StatusType = { ONLINE: "online", IDLE: "idle", DND: "dnd", INVISIBLE: "invisible", OFFLINE: "offline" }, ActivityType = { PLAYING: 0, STREAMING: 1, LISTENING: 2, WATCHING: 3, CUSTOM_STATUS: 4, COMPETING: 5, HANG_STATUS: 6 }, ActivityFlags = { INSTANCE: 1 }, ActivityStatusDisplayType = { NAME: 0, STATE: 1, DETAILS: 2 }, MessageFlags = { EPHEMERAL: 64 }, UserFlags = {}, PremiumType = { NONE: 0, TIER_1: 1, TIER_2: 2, TIER_0: 3 }, CloudUploadPlatform = { WEB: 1 }, StickerFormatType = { PNG: 1, APNG: 2, LOTTIE: 3, GIF: 4 }, StickerType = { STANDARD: 1, GUILD: 2 };
+export const MessageReferenceType = { DEFAULT: 0, FORWARD: 1 }, MessageType = { DEFAULT: 0, REPLY: 19, CHAT_INPUT_COMMAND: 20 };
+export const UserNotificationSetting = { ALL_MESSAGES: 0, ONLY_MENTIONS: 1, NO_MESSAGES: 2, NULL: 3 };
