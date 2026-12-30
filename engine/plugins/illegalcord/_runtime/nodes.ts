@@ -285,7 +285,9 @@ export class Surface {
         const drawing: Drawing = this.drawing = { actions: new Map(), hosts: new Map() };
         host.props = { style: { display: "flex", flexDirection: "column", width: "100%" } };
         const node = finish(draw(host, drawing));
-        return node ?? { type: "box", children: [] };
+        if (!node) return { type: "box", children: [] };
+        narrowest(node);
+        return node;
     }
 
     action(action: string, value?: string) {
@@ -299,10 +301,43 @@ export class Surface {
             }
             this.last = { host, at: Date.now() };
         }
-        try { handler?.(value); } catch (err) { console.error(err); }
+        acting = this.root;
+        try { handler?.(value); } catch (err) { console.error(err); } finally { acting = undefined; }
     }
 
     close() { this.root.close(); }
+}
+
+/**
+ * How narrow a node can get, as CSS works it out: down to its longest word. Phoenix takes a whole line of text for that, so
+ * what holds text that wraps is told here, or it would push its neighbours out of the box instead of wrapping.
+ */
+function narrowest(node: any): { least: number; wraps: boolean; } {
+    const { type, padding, border } = node;
+    const sides = [1, 3].reduce((sum, side) => sum + (typeof padding?.[side] === "number" ? padding[side] : 0) + (border?.[side] ?? 0), 0);
+    let least = 0, wraps = false;
+    if (type === "label") {
+        const text = String(node.text ?? ""), wide = (part: string) => part.length * (node.size ?? 14) * 0.58;
+        wraps = !node.nowrap && /\S\s+\S/.test(text);
+        least = node.ellipsis ? 0 : wraps ? Math.max(...text.split(/\s+/).map(wide)) : wide(text);
+    } else if (type === "box") {
+        const row = !node.column && !node.wrap;
+        const inside = (node.children ?? []).filter((child: any) => !child.absolute).map((child: any) => {
+            const its = narrowest(child);
+            wraps ||= its.wraps;
+            // Without stretching, only its line of text would limit it.
+            if (its.wraps && !row && child.width === undefined) child.maxWidth ??= "100%";
+            return its.least + [1, 3].reduce((sum, side) => sum + (typeof child.margin?.[side] === "number" ? child.margin[side] : 0), 0);
+        });
+        least = row ? inside.reduce((sum: number, its: number) => sum + its, 0) + (node.columnGap ?? 0) * Math.max(0, inside.length - 1) : Math.max(0, ...inside);
+    } else {
+        node.children?.forEach(narrowest);
+        return { least: typeof node.width === "number" ? node.width : type === "scroll" ? 0 : 60, wraps: type === "scroll" };
+    }
+    if (typeof node.width === "number") return { least: node.shrink === 0 ? node.width : Math.min(node.width, least + sides), wraps: false };
+    least += sides;
+    if (wraps && node.minWidth === undefined && node.shrink !== 0) node.minWidth = Math.ceil(Math.min(least, 480));
+    return { least: typeof node.minWidth === "number" ? node.minWidth : least, wraps };
 }
 
 /** Puts what is painted behind a box's children in front of them in the list, once the children are settled. */
@@ -334,12 +369,15 @@ function press(host: Host) {
         if (at.tag === "summary") {
             const details = at.parent!;
             open.set(details.path, !(open.get(details.path) ?? !!details.props.open));
-            details.props.onToggle?.(fakeEvent(details));
+            acting?.schedule();
+            details.props.onToggle?.({ ...fakeEvent(details), currentTarget: { open: open.get(details.path) }, target: { open: open.get(details.path) } });
             break;
         }
     }
 }
 const open = new Map<string, boolean>();
+/** Whose press is being handled: opening a section has to draw it again. */
+let acting: Root | undefined;
 
 function toggle(host: Host): Host | undefined {
     for (const child of host.children) {
@@ -620,6 +658,11 @@ function field(host: Host, style: Style, drawing: Drawing): any {
     if (tag === "select") {
         const options = host.children.flatMap(child => typeof child === "object" ? child.tag === "optgroup" ? child.children : [child] : []).filter(child => typeof child === "object") as Host[];
         drawing.actions.set(action, change);
+        const above = host.parent && styleOf(host.parent);
+        if (frame.width === "100%" && !style.width && /flex/.test(above?.display ?? "") && !above!["flex-direction"]?.startsWith("column")) {
+            // Next to others it is as wide as its longest option.
+            Object.assign(frame, { width: Math.min(260, Math.max(...options.map(option => textOf(option).length), 4) * 8 + 48), shrink: 0 });
+        }
         return { ...frame, children: [{ type: "select", id: action, action, value: String(props.value ?? ""), disabled: !!props.disabled, options: options.map(option => ({ label: textOf(option), value: String(option.props.value ?? textOf(option)) })) }] };
     }
     if (type === "checkbox" || type === "radio") {
@@ -649,6 +692,8 @@ function field(host: Host, style: Style, drawing: Drawing): any {
         if (value?.includes("\n") && tag === "input") props.onKeyDown?.({ ...fakeEvent(host, value), key: "Enter" });
     });
     if (props.readOnly || props.disabled) return { ...shell(host, style), type: "box", width: frame.width, background: "#17171a", radius: 8, padding: [8, 12, 8, 12], children: [lines(label(String(props.value ?? props.placeholder ?? "") || " ", style))] };
+    // The engine's shows the colour's code as well.
+    if (type === "color") Object.assign(frame, { width: Math.max(typeof frame.width === "number" ? frame.width : 0, 150), height: undefined, shrink: 0 });
     return { ...frame, children: [{ type: type === "color" ? "color" : "input", id: action, action, value: String(props.value ?? props.defaultValue ?? ""), placeholder: props.placeholder, multiline: tag === "textarea", sensitive: type === "password" }] };
 }
 

@@ -264,7 +264,7 @@ function registerSendTrailSettingsTab() {
 
 export default definePlugin({
     name: "SendTrail",
-    description: "Tracks your newly sent messages, lets you select them, and purges them in a dedicated Illegalcord settings page.",
+    description: "Tracks your newly sent messages, lets you select them, and purges them in a dedicated Snowcord settings page.",
     authors: [Devs.clrxxo],
     dependencies: ["Settings", "MessageEventsAPI", "HeaderBarAPI"],
     tags: ["Chat", "Utility"],

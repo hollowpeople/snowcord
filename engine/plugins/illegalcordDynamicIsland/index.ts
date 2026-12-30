@@ -401,7 +401,7 @@ function tick() {
 const cleanups: (() => void)[] = [];
 
 definePlugin({
-    name: "IllegalcordDynamicIsland",
+    name: "SnowcordDynamicIsland",
     description: "Adds a Dynamic Island for Spotify, SoundCloud, calls, screen sharing, and notifications.",
     authors: [{ name: "irritably", id: "0" }],
     tags: ["Media", "Voice"],

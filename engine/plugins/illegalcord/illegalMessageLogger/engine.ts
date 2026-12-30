@@ -14,7 +14,7 @@ import { applyBatch, clearLogs, clearUnprotectedLogs, getDatabase, runMaintenanc
 import { settings } from "./settings";
 import { LoggedMessage, LogRecord, LogStatus, MessageCreatePayload, MessageDeleteBulkPayload, MessageDeletePayload, MessageUpdatePayload } from "./types";
 
-const logger = new Logger("IllegalMessageLogger");
+const logger = new Logger("SnowcordMessageLogger");
 const recentMessages = new Map<string, LoggedMessage>();
 const pendingWrites = new Map<string, LogRecord>();
 const pendingDeletes = new Set<string>();
@@ -215,7 +215,7 @@ function saveDeletedMessage(payload: MessageDeletePayload) {
         if (notifyGhostPings) {
             const authorName = message.author.global_name ?? message.author.globalName ?? message.author.username;
             showNotification({
-                title: "Illegal Message Logger",
+                title: "Snowcord Message Logger",
                 body: `Captured a ghost ping from ${authorName}.`
             });
         }

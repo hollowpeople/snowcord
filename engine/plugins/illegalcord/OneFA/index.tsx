@@ -6,6 +6,7 @@
 
 import { EquicordDevs } from "@utils/constants";
 import definePlugin from "@utils/types";
+import { showToast, UserStore } from "@webpack/common";
 
 // Phoenix shows the warning for servers that ask their moderators for two steps, so it is told that none does.
 function hide(guild: { mfa_level?: number; properties?: { mfa_level?: number; }; } | undefined) {
@@ -23,6 +24,10 @@ export default definePlugin({
     description: "hide the 2fa moderation warning because annoying",
     tags: ["Appearance", "Utility"],
     authors: [EquicordDevs.Death],
+    start() {
+        // Phoenix reads it when a server arrives, which has happened by now.
+        if (UserStore.getCurrentUser()) showToast("Restart Discord to hide the 2FA warning.");
+    },
     phoenix: {
         gatewayBefore: {
             READY(data: { guilds?: Parameters<typeof hide>[0][]; }) {

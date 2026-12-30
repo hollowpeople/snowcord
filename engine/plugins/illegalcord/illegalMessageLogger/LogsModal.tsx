@@ -333,7 +333,7 @@ function LogsModal({ modalProps, initialQuery = "" }: LogsModalProps) {
         <Modal
             {...modalProps}
             size="xl"
-            title="Illegal Message Logger"
+            title="Snowcord Message Logger"
             subtitle="Browse deleted messages, edit history, and ghost pings saved on this device."
             actions={[{ text: "Done", variant: "secondary", onClick: modalProps.onClose }]}
         >

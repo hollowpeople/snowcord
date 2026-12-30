@@ -27,7 +27,7 @@ v0.1.8 adds **NameChanger** for Windows x64. Enable it in **Plugins** to set a l
 
 The [v1.0.1 prerelease](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.1) uses Equicord-2 and needs no Sunbird. Its installer includes its own Launcher v0.7.1. Installing it removes the older Snowcord integration and moves the old shortcuts over. Settings do not transfer. [Read the prerelease instructions first](docs/INSTALL.md#v101-prerelease).
 
-v1.0.1 has **NameChanger** too, and the new window and logo of v0.1.8.
+v1.0.1 has **NameChanger** too, a redesigned launcher and installer, and plugin pages that look and work the way they should.
 
 ## About this branch
 
@@ -36,7 +36,7 @@ The code, plugin list, settings and build instructions on `main` describe the Eq
 Snowcord adds plugins, themes and client settings to Discord Phoenix on Windows. It began as
 [Legalcord Phoenix](https://github.com/conciers/legalcord-phoenix) by [conciers](https://github.com/conciers),
 runs on the engine of [Equicord-2](https://github.com/Equicord/Equicord-2), and carries Equicord's, Vencord's and
-[Illegalcord](https://github.com/ImHisako/Illegalcord)'s plugins.
+[Illegalcord](https://github.com/ImHisako/Illegalcord)'s plugins. Illegalcord's carry the Snowcord icon in the app.
 
 ## Plugins
 
@@ -49,7 +49,7 @@ finished for Phoenix: the list marks those as `not working yet` or `partly`.
 | Tab | What it has |
 | --- | --- |
 | Snowcord | Quick actions, the notification log, and switches for the client |
-| Plugins | All plugins, each with the icon of the mod it comes from |
+| Plugins | All plugins, each with the icon of the mod it comes from. The filter shows only Vencord's, Snowcord's or Equicord's, and one button turns all of them on or off |
 | Themes | Your themes, QuickCSS, and importing from a link or a file |
 | Updater | Updates of Snowcord itself |
 | Changelog | What changed in Snowcord |

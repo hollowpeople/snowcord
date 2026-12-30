@@ -78,13 +78,13 @@ function collectRecords(value: unknown, output: LogRecord[], depth = 0) {
 
 export async function exportLogs() {
     const messages = await getAllLogs();
-    exportLogRecords(messages, "illegal-message-logger");
+    exportLogRecords(messages, "snowcord-message-logger");
     return messages.length;
 }
 
 export function exportLogRecords(messages: LogRecord[], prefix: string) {
     const data: LogExport = {
-        format: "IllegalMessageLogger",
+        format: "SnowcordMessageLogger",
         version: 1,
         exportedAt: new Date().toISOString(),
         messages

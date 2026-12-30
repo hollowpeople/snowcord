@@ -710,7 +710,7 @@ export const keyManager = new KeyManager();
 
 export default definePlugin({
     name: "IGP",
-    description: "Illegalcord PGP encryption.",
+    description: "Snowcord PGP encryption.",
     authors: [EquicordDevs.irritably],
     settings,
 

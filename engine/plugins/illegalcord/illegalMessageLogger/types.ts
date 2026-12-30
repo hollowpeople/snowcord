@@ -109,7 +109,7 @@ export interface LogStats {
 }
 
 export interface LogExport {
-    format: "IllegalMessageLogger";
+    format: "SnowcordMessageLogger";
     version: 1;
     exportedAt: string;
     messages: LogRecord[];

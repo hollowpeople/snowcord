@@ -18,7 +18,7 @@ import definePlugin from "@utils/types";
 import type { Message, MessageAttachment } from "@vencord/discord-types";
 import { ChannelStore, ConfirmModal, DraftType, openModal, showToast, UploadHandler } from "@webpack/common";
 
-const FILE_NAME = "illegalcord-config.json";
+const FILE_NAME = "snowcord-config.json";
 const FORMAT = "illegalcord-shared-config";
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const SENSITIVE_KEYS = /(?:api.?keys?|tokens?|secrets?|passwords?|passphrases?|credentials?|webhooks?(?:.?urls?)?|cookies?|authorization|bearer|sessions?|userhash|usernames?|userids?)$/i;
@@ -144,7 +144,7 @@ async function applySharedConfig(attachment: MessageAttachment): Promise<void> {
 
         const settings = sanitizeObject(parsed.settings, "", []);
         await importSettings(JSON.stringify({ settings }), "plugins");
-        showToast({ text: "Configuration applied. Restart Illegalcord to finish applying the changes.", variant: "success" });
+        showToast({ text: "Configuration applied. Restart Snowcord to finish applying the changes.", variant: "success" });
     } catch (error) {
         logger.error("Failed to import shared configuration", error);
         showToast({ text: error instanceof Error ? error.message : "Failed to import the configuration.", variant: "critical" });
@@ -162,7 +162,7 @@ function openImportConfirmation(attachment: MessageAttachment, author: string) {
         >
             <Paragraph>
                 This will import {attachment.filename} shared by {author}, including which plugins are enabled.
-                Your API keys and other recognized sensitive values will not be replaced. Restart Illegalcord after applying the configuration.
+                Your API keys and other recognized sensitive values will not be replaced. Restart Snowcord after applying the configuration.
             </Paragraph>
         </ConfirmModal>
     ));
@@ -185,7 +185,7 @@ const ConfigAccessory = ErrorBoundary.wrap(function ConfigAccessory({ message }:
                     size="small"
                     onClick={() => openImportConfirmation(attachment, message.author.username)}
                 >
-                    Apply Illegalcord configuration
+                    Apply Snowcord configuration
                 </Button>
             </div>
         ))}
@@ -202,7 +202,7 @@ function ConfigIcon() {
 
 export default definePlugin({
     name: "ShareClientConfig",
-    description: "Share your Illegalcord configuration in chat without API keys or other sensitive values.",
+    description: "Share your Snowcord configuration in chat without API keys or other sensitive values.",
     authors: [EquicordDevs.irritably],
     tags: ["Chat", "Privacy", "Utility"],
     dependencies: ["CommandsAPI", "MessageAccessoriesAPI", "MessagePopoverAPI"],
@@ -212,7 +212,7 @@ export default definePlugin({
             <>
                 <Heading tag="h3">How ShareClientConfig works</Heading>
                 <Paragraph>
-                    Share your Illegalcord and plugin settings through a chat attachment.
+                    Share your Snowcord and plugin settings through a chat attachment.
                     ShareClientConfig must be enabled in each client to create or apply a configuration.
                 </Paragraph>
                 <Heading tag="h4">1. Share your configuration</Heading>
@@ -224,9 +224,9 @@ export default definePlugin({
                 </Paragraph>
                 <Heading tag="h4">2. Apply a shared configuration</Heading>
                 <Paragraph>
-                    Click <strong>Apply Illegalcord configuration</strong> below the message containing <code>{FILE_NAME}</code>.
+                    Click <strong>Apply Snowcord configuration</strong> below the message containing <code>{FILE_NAME}</code>.
                     You can also use the same action in the message action bar.
-                    Confirm with <strong>Apply</strong>, wait for the success message, then restart Illegalcord.
+                    Confirm with <strong>Apply</strong>, wait for the success message, then restart Snowcord.
                     Keep the original attachment filename so the plugin can recognize it.
                 </Paragraph>
                 <Heading tag="h4">3. What changes in your client</Heading>
@@ -234,7 +234,7 @@ export default definePlugin({
                     Values in the file replace the corresponding settings, including which plugins are enabled.
                     Settings absent from the file stay unchanged. Missing plugins are not installed, and QuickCSS,
                     theme files, and data stored separately by plugins are not transferred.
-                    You can save a backup from the Illegalcord settings before applying a configuration.
+                    You can save a backup from the Snowcord settings before applying a configuration.
                 </Paragraph>
                 <Heading tag="h4">4. Which data is excluded</Heading>
                 <Paragraph>
@@ -250,7 +250,7 @@ export default definePlugin({
 
     commands: [{
         name: "share-config",
-        description: "Prepare your Illegalcord configuration for sharing without sensitive data.",
+        description: "Prepare your Snowcord configuration for sharing without sensitive data.",
         inputType: ApplicationCommandInputType.BUILT_IN,
         execute(_args, context) {
             try {
@@ -278,7 +278,7 @@ export default definePlugin({
             if (!attachment) return null;
 
             return {
-                label: "Apply Illegalcord configuration",
+                label: "Apply Snowcord configuration",
                 icon: ConfigIcon,
                 message,
                 channel: ChannelStore.getChannel(message.channel_id),

@@ -108,7 +108,7 @@ const MEDIUM: u8 = 2;
 const START: u8 = 0;
 const FLEX_END: u8 = 1;
 const CENTER: u8 = 4;
-const STRETCH: u8 = 3;
+const STRETCH: u8 = 6;
 const SPACE_BETWEEN: u8 = 6;
 const SPACE_AROUND: u8 = 8;
 

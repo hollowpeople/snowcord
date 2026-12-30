@@ -32,13 +32,25 @@ fn sides(style: &Style, at: usize, value: &Value) {
     }
 }
 
-fn align(value: &Value) -> Option<u8> {
+/// GPUI's `AlignItems`, which counts differently from `AlignContent` after `center`.
+fn align_items(value: &Value) -> Option<u8> {
     Some(match value.as_str()? {
-        "start" => 0,
-        "end" => 1,
-        "stretch" => 3,
+        "start" => 2,
+        "end" => 3,
         "center" => 4,
         "baseline" => 5,
+        "stretch" => 6,
+        _ => return None,
+    })
+}
+
+/// GPUI's `AlignContent`, for the direction the children run in.
+fn justify(value: &Value) -> Option<u8> {
+    Some(match value.as_str()? {
+        "start" => 2,
+        "end" => 3,
+        "center" => 4,
+        "stretch" => 5,
         "between" => 6,
         "evenly" => 7,
         "around" => 8,
@@ -69,7 +81,7 @@ fn frame(style: &Style, node: &Value) {
     if let Some(shrink) = number(&node["shrink"]) {
         style.flex_shrink(shrink);
     }
-    if let (Some(at), Some(value)) = (layout.align_self, align(&node["alignSelf"])) {
+    if let (Some(at), Some(value)) = (layout.align_self, align_items(&node["alignSelf"])) {
         style.put(at, value);
     }
     if let Some(radius) = number(&node["radius"]) {
@@ -120,10 +132,10 @@ pub(crate) fn draw(
             }
             div = g.style(div, |style| {
                 let layout = style.layout;
-                if let Some(value) = align(&node["align"]) {
+                if let Some(value) = align_items(&node["align"]) {
                     style.put(layout.align_items, value);
                 }
-                if let Some(value) = align(&node["justify"]) {
+                if let Some(value) = justify(&node["justify"]) {
                     style.put(layout.justify_content, value);
                 }
                 if node["wrap"].as_bool() == Some(true) {
@@ -213,4 +225,29 @@ pub(crate) fn draw(
         div = click(div, action);
     }
     Some(div)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::components::gpui::surface_style::enum_values;
+
+    #[test]
+    fn alignment_is_what_gpui_calls_it() {
+        let named = |property: &str, value: u8| {
+            enum_values(property).iter().find(|(number, _)| *number == value).map(|(_, name)| *name)
+        };
+        for (word, items, content) in [
+            ("start", "flex-start", "flex-start"),
+            ("end", "flex-end", "flex-end"),
+            ("center", "center", "center"),
+            ("stretch", "stretch", "stretch"),
+        ] {
+            assert_eq!(align_items(&word.into()).and_then(|value| named("align-items", value)), Some(items));
+            assert_eq!(justify(&word.into()).and_then(|value| named("justify-content", value)), Some(content));
+        }
+        for (word, content) in [("between", "space-between"), ("evenly", "space-evenly"), ("around", "space-around")] {
+            assert_eq!(justify(&word.into()).and_then(|value| named("justify-content", value)), Some(content));
+        }
+    }
 }

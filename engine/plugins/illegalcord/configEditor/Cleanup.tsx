@@ -42,7 +42,7 @@ export function Cleanup({ busy, run, canApply }: ActionProps) {
 
     return <div className="vc-config-editor-stack">
         <Heading tag="h3">Clean unused plugin settings</Heading>
-        <Paragraph>Checks Vencord, Equicord, Illegalcord and user plugins against this client build. Missing plugins are selected automatically. Disabled plugins are optional and keep enabled set to false after cleanup.</Paragraph>
+        <Paragraph>Checks Vencord, Equicord, Snowcord and user plugins against this client build. Missing plugins are selected automatically. Disabled plugins are optional and keep enabled set to false after cleanup.</Paragraph>
         <Notice.Info>A plugin missing from this build may still exist in another client or platform. Cleanup reduces configuration size; it does not unload plugins or clear their separate DataStore data.</Notice.Info>
         <div className="vc-config-editor-toolbar">
             <Paragraph>{selected.length} selected · About {(selected.reduce((bytes, candidate) => bytes + candidate.bytes, 0) / 1024).toFixed(1)} KB of plugin values</Paragraph>

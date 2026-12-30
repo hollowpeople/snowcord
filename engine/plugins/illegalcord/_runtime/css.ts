@@ -15,7 +15,7 @@ export type Style = Record<string, string>;
 const rules: Rule[] = [];
 const byClass = new Map<string, Rule[]>();
 const loose: Rule[] = [];
-const sheets = new Map<string, { css: string; on: boolean; }>();
+const sheets = new Map<string, { css: string; on: boolean; shared: boolean; }>();
 let stale = false;
 
 /** Discord's dark theme, for the names plugins read. */
@@ -55,8 +55,9 @@ const TOKENS: Record<string, string> = {
 const NAMED: Record<string, string> = { white: "#ffffff", black: "#000000", transparent: "#00000000", red: "#ff0000", green: "#008000", blue: "#0000ff", gray: "#808080", grey: "#808080", orange: "#ffa500", yellow: "#ffff00", pink: "#ffc0cb", purple: "#800080", gold: "#ffd700", crimson: "#dc143c", tomato: "#ff6347", limegreen: "#32cd32" };
 const INHERITED = ["color", "font-size", "font-weight", "font-family", "text-transform", "white-space", "text-align", "line-height", "visibility"];
 
-export function registerCss(id: string, css: string, on = true) {
-    sheets.set(id, { css, on });
+/** `shared` is a component's own look, which a plugin's stylesheet comes after and may change. */
+export function registerCss(id: string, css: string, on = true, shared = false) {
+    sheets.set(id, { css, on, shared });
     stale = true;
 }
 export function toggleCss(id: string, on: boolean): boolean {
@@ -288,7 +289,7 @@ function reload() {
     stale = pseudos = false;
     rules.length = loose.length = order = 0;
     byClass.clear();
-    for (const { css, on } of sheets.values()) if (on) read(css.replace(/\/\*[^]*?\*\//g, ""));
+    for (const { css, on } of [...sheets.values()].sort((a, b) => Number(b.shared) - Number(a.shared))) if (on) read(css.replace(/\/\*[^]*?\*\//g, ""));
 }
 
 function matches(rule: Rule, host: Host, at = rule.parts.length - 1): boolean {

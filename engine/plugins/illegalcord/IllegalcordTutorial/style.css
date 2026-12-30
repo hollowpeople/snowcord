@@ -34,7 +34,7 @@
 
 .vc-illegalcord-tutorial-layout {
     display: grid;
-    grid-template-columns: minmax(140px, 170px) minmax(0, 1fr);
+    grid-template-columns: minmax(170px, 200px) minmax(0, 1fr);
     gap: 12px;
     align-items: start;
 }

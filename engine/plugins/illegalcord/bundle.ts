@@ -46,7 +46,7 @@ const resolve: Plugin = {
         build.onResolve({ filter: /^file:\/\// }, args => ({ path: join(dirname(args.importer), args.path.slice(7).replace(/\?.*$/, "")), namespace: args.path.endsWith("base64") ? "base64" : "text" }));
         build.onResolve({ filter: /\.css(\?managed)?$/ }, args => ({ path: join(dirname(args.importer), args.path.replace(/\?managed$/, "")), namespace: args.path.endsWith("?managed") ? "managed" : "css" }));
         for (const [namespace, on] of [["css", true], ["managed", false]] as const) build.onLoad({ filter: /.*/, namespace }, async args => ({
-            contents: `import { registerCss } from ${JSON.stringify(join(runtime, "css.ts"))};const id = ${JSON.stringify(basename(dirname(args.path)) + "/" + basename(args.path))};registerCss(id, ${JSON.stringify(await readFile(args.path, "utf8"))}, ${on});export default id;`, resolveDir: runtime,
+            contents: `import { registerCss } from ${JSON.stringify(join(runtime, "css.ts"))};const id = ${JSON.stringify(basename(dirname(args.path)) + "/" + basename(args.path))};registerCss(id, ${JSON.stringify(await readFile(args.path, "utf8"))}, ${on}, ${/[\\/]_(runtime|kamidereCompat)[\\/]/.test(args.path)});export default id;`, resolveDir: runtime,
         }));
         build.onLoad({ filter: /.*/, namespace: "base64" }, async args => ({ contents: `export default ${JSON.stringify((await readFile(args.path)).toString("base64"))}` }));
         build.onLoad({ filter: /.*/, namespace: "text" }, async args => ({ contents: `export default ${JSON.stringify(await readFile(args.path, "utf8"))}` }));

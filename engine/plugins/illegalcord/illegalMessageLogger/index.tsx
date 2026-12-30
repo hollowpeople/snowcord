@@ -27,14 +27,14 @@ import { settings } from "./settings";
 import { FetchMessagesResponse, LoadMessagesPayload, LoggedMessage, MessageCreatePayload, MessageDeleteBulkPayload, MessageDeletePayload, MessageUpdatePayload } from "./types";
 import { cl } from "./utils";
 
-const logger = new Logger("IllegalMessageLogger");
+const logger = new Logger("SnowcordMessageLogger");
 const HEADER_SETTINGS: Array<"showHeaderButton"> = ["showHeaderButton"];
 
 function OpenLogsButton() {
     const { showHeaderButton } = settings.use(HEADER_SETTINGS);
     if (!showHeaderButton) return null;
 
-    return <HeaderBarButton tooltip="Open Illegal Message Logger" icon={LogsIcon} onClick={() => openLogs()} />;
+    return <HeaderBarButton tooltip="Open Snowcord Message Logger" icon={LogsIcon} onClick={() => openLogs()} />;
 }
 
 const messageContextMenu: NavContextMenuPatchCallback = (children, { message }: { message: Message; }) => {
@@ -45,12 +45,12 @@ const messageContextMenu: NavContextMenuPatchCallback = (children, { message }: 
     group.push(
         <Menu.MenuItem
             id="illegal-ml-search-author"
-            label="Search Illegal logs from author"
+            label="Search Snowcord logs from author"
             action={() => openLogs(`from:${message.author.id}`)}
         />,
         <Menu.MenuItem
             id="illegal-ml-search-channel"
-            label="Search Illegal logs in channel"
+            label="Search Snowcord logs in channel"
             action={() => openLogs(`channel:${message.channel_id}`)}
         />
     );
@@ -60,7 +60,7 @@ function SettingsActions() {
     return (
         <div>
             <MessageLoggerLegalWarning />
-            <p>MessageLoggerEnhanced must remain disabled while IllegalMessageLogger is enabled.</p>
+            <p>MessageLoggerEnhanced must remain disabled while SnowcordMessageLogger is enabled.</p>
             <div className={cl("actions")}>
                 <Button onClick={() => openLogs()}>Open logs</Button>
                 <Button
@@ -135,7 +135,7 @@ function mergeLoadedMessages(messages: LoggedMessage[] & { extra?: LoggedMessage
 }
 
 export default definePlugin({
-    name: "IllegalMessageLogger",
+    name: "SnowcordMessageLogger",
     description: "Persistently logs deleted and edited messages with batched storage, pagination, search and automatic maintenance.",
     authors: [EquicordDevs.irritably],
     tags: ["Chat", "Utility"],
@@ -144,7 +144,7 @@ export default definePlugin({
     settingsAboutComponent: SettingsActions,
 
     commands: [{
-        name: "illegal-logs",
+        name: "snowcord-logs",
         description: "Open the persistent message log.",
         options: [{
             name: "query",
@@ -186,7 +186,7 @@ export default definePlugin({
         if (settings.store.hideFromToolbox) return {};
 
         return {
-            "Illegal Message Logger": openLogs
+            "Snowcord Message Logger": openLogs
         };
     },
 
@@ -203,7 +203,7 @@ export default definePlugin({
     start() {
         if (isPluginEnabled("MessageLoggerEnhanced")) {
             Settings.plugins.MessageLoggerEnhanced.enabled = false;
-            showToast({ text: "MessageLoggerEnhanced was disabled. Restart to activate IllegalMessageLogger safely.", variant: "critical" });
+            showToast({ text: "MessageLoggerEnhanced was disabled. Restart to activate SnowcordMessageLogger safely.", variant: "critical" });
             return;
         }
 

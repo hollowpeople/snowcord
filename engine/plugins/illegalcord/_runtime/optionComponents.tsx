@@ -12,7 +12,7 @@ import { useState } from "./react";
 const name = id => id.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, c => c.toUpperCase());
 const off = (setting, defined) => typeof setting.disabled === "function" ? !!setting.disabled.call(defined) : !!setting.disabled;
 const Row = ({ id, setting, children }) => <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}><div style={{ fontSize: 16, fontWeight: 500, color: "var(--text-strong)" }}>{name(id)}</div><div style={{ fontSize: 14, color: "var(--text-muted)" }}>{setting.description}</div>{children}</div>;
-const useValue = ({ id, pluginSettings, setting, onChange }) => { const [value, set] = useState(pluginSettings[id] ?? setting.default); return [value, next => { set(next); onChange(next); }]; };
+const useValue = ({ id, pluginSettings, setting, onChange }) => { const [value, set] = useState(pluginSettings?.[id] ?? setting.default); return [value, next => { set(next); onChange(next); }]; };
 const Bool = props => { const [value, set] = useValue(props); return <FormSwitch title={name(props.id)} description={props.setting.description} value={!!value} onChange={set} disabled={off(props.setting, props.definedSettings)} />; };
 const Words = props => { const [value, set] = useValue(props); return <Row {...props}><TextInput value={String(value ?? "")} placeholder={props.setting.placeholder ?? "Enter a value"} onChange={set} /></Row>; };
 const Num = props => { const [value, set] = useValue(props); return <Row {...props}><TextInput type="number" value={String(value ?? "")} onChange={text => { if (text !== "" && Number.isFinite(Number(text))) set(Number(text)); }} /></Row>; };

@@ -18,7 +18,7 @@ export * from "./react";
 export * from "./stores";
 export { React };
 
-registerCss("discord", TextInputStyles);
+registerCss("discord", TextInputStyles, true, true);
 
 const { native, RestAPI: Rest } = equicord;
 const fail = error => { throw Object.assign(error, { status: error.status, body: error.body }); };
@@ -58,7 +58,7 @@ export const Toasts = { Type: { MESSAGE: 0, SUCCESS: 1, FAILURE: 2, CUSTOM: 3 },
 const Shell = React.createContext(null);
 const open = new Map();
 const SIZES = { small: "sm", medium: "md", large: "lg", dynamic: "lg", sm: "sm", md: "md", lg: "lg", xl: "xl" };
-const WIDTHS = { sm: 392, md: 552, lg: 752, xl: 1000 };
+const WIDTHS = { sm: 392, md: 440, lg: 630, xl: 740 };
 const plain = node => node == null || typeof node === "boolean" ? "" : Array.isArray(node) ? node.map(plain).join("") : typeof node === "object" ? node.$el ? plain(typeof node.type === "function" && !node.props.children ? "" : node.props.children) : "" : String(node);
 export const textFrom = plain;
 let modalIds = 0;

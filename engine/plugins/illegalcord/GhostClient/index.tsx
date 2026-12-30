@@ -27,7 +27,7 @@ const RECOGNIZABLE_PLUGINS: Record<string, string> = {
     BadgeSelector: "Modified local profile badges can remain visible in screen captures.",
     ServerBadges: "Modified local server badges remain visible in screen captures.",
     MessageLoggerEnhanced: "Deleted and edited messages can remain visible in screen captures.",
-    IllegalMessageLogger: "Local message logs remain visible in screen captures.",
+    SnowcordMessageLogger: "Local message logs remain visible in screen captures.",
     ShowHiddenChannels: "Hidden channel entries remain visible in screen captures."
 };
 const AUDIT_KEYS: Parameters<typeof useSettings>[0] = Object.keys(RECOGNIZABLE_PLUGINS).map((name: string) => `plugins.${name}.enabled` as const);

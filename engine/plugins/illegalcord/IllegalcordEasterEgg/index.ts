@@ -38,8 +38,8 @@ function showQuotes() {
 }
 
 export default definePlugin({
-    name: "IllegalcordEasterEgg",
-    description: "Shows random Illegalcord loading jokes.",
+    name: "SnowcordEasterEgg",
+    description: "Shows random Snowcord loading jokes.",
     authors: [EquicordDevs.irritably],
     tags: ["Fun"],
     settings,

@@ -182,7 +182,7 @@ function TutorialModal({ modalProps, initialStep = 0 }: TutorialModalProps) {
             {...modalProps}
             onClose={close}
             size="lg"
-            title="Illegalcord Tutorial"
+            title="Snowcord Tutorial"
             subtitle={`${stepIndex + 1}/${TUTORIAL_STEPS.length} · ${step.route[language]}`}
             actions={[
                 {

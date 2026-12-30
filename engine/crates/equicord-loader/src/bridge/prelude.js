@@ -3324,7 +3324,7 @@
                         parts.push({ type: "literal", value: ", " });
                         parts.push({ type: "year", value: opts.year === "2-digit" ? pad2(year % 100) : String(year) });
                     }
-                } else if (opts.year || opts.month || opts.day || !hasTime) {
+                } else if (opts.year || opts.month || opts.day || !hasTime && !opts.weekday) {
                     parts.push({ type: "month", value: opts.month === "2-digit" ? pad2(month + 1) : String(month + 1) });
                     parts.push({ type: "literal", value: "/" });
                     parts.push({ type: "day", value: opts.day === "2-digit" ? pad2(day) : String(day) });

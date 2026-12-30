@@ -101,6 +101,8 @@ export class Blob {
     slice(from, to, type) { return new Blob([this.$bytes.slice(from, to)], { type }); }
 }
 export class File extends Blob { constructor(parts, name, options) { super(parts, options); this.name = name; this.lastModified = options?.lastModified ?? Date.now(); } }
+/** Phoenix's requests carry only JSON. */
+export class FormData { constructor() { throw new Error("Phoenix can't upload files from plugins"); } }
 export class FileReader {
     #read(blob, make) { blob.arrayBuffer().then(data => { this.result = make(new Uint8Array(data)); this.onload?.({ target: this }); this.onloadend?.({ target: this }); }, error => { this.error = error; this.onerror?.({ target: this }); }); }
     readAsText(blob) { this.#read(blob, data => new TextDecoder().decode(data)); }

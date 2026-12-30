@@ -39,7 +39,7 @@ export const UI_COPY = {
         languageLabel: "Language",
         english: "English",
         italian: "Italiano",
-        reopenHint: "You can reopen this tutorial from the IllegalcordTutorial settings.",
+        reopenHint: "You can reopen this tutorial from the SnowcordTutorial settings.",
         settingsDescription: "Reopen the guided tutorial, jump to recommended plugins, or show the popup again on the next startup.",
         openTutorial: "Open tutorial",
         openRecommendations: "Recommended plugins",
@@ -69,7 +69,7 @@ export const UI_COPY = {
         languageLabel: "Lingua",
         english: "English",
         italian: "Italiano",
-        reopenHint: "Puoi riaprire questo tutorial dalle impostazioni di IllegalcordTutorial.",
+        reopenHint: "Puoi riaprire questo tutorial dalle impostazioni di SnowcordTutorial.",
         settingsDescription: "Riapri il tutorial guidato, vai ai plugin consigliati, o fai comparire il popup al prossimo avvio.",
         openTutorial: "Apri tutorial",
         openRecommendations: "Plugin consigliati",
@@ -119,8 +119,8 @@ export const UI_COPY = {
 export const TUTORIAL_STEPS: TutorialStep[] = [
     {
         title: {
-            en: "Welcome to Illegalcord",
-            it: "Benvenuta in Illegalcord"
+            en: "Welcome to Snowcord",
+            it: "Benvenuta in Snowcord"
         },
         route: {
             en: "First startup",
@@ -133,45 +133,45 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
         bullets: {
             en: [
                 "Open Discord user settings.",
-                "Scroll until you find Illegalcord Settings.",
+                "Scroll until you find Snowcord Settings.",
                 "Use the buttons in this tutorial to jump straight to the right page."
             ],
             it: [
                 "Apri le impostazioni utente di Discord.",
-                "Scorri fino a Illegalcord Settings.",
+                "Scorri fino a Snowcord Settings.",
                 "Usa i pulsanti del tutorial per aprire direttamente la pagina giusta."
             ]
         }
     },
     {
         title: {
-            en: "Illegalcord settings",
-            it: "Impostazioni Illegalcord"
+            en: "Snowcord settings",
+            it: "Impostazioni Snowcord"
         },
         route: {
-            en: "Settings > Illegalcord Settings",
-            it: "Settings > Illegalcord Settings"
+            en: "Settings > Snowcord Settings",
+            it: "Settings > Snowcord Settings"
         },
         body: {
-            en: "The Illegalcord section is the control room for the client. Start there when you want to change behavior or find a tool.",
-            it: "La sezione Illegalcord è la sala comandi del client. Parti da lì quando vuoi cambiare comportamento o trovare uno strumento."
+            en: "The Snowcord section is the control room for the client. Start there when you want to change behavior or find a tool.",
+            it: "La sezione Snowcord è la sala comandi del client. Parti da lì quando vuoi cambiare comportamento o trovare uno strumento."
         },
         bullets: {
             en: [
-                "Illegalcord contains general client settings.",
-                "Plugins lists Vencord, Equicord, Illegalcord, and user plugins.",
+                "Snowcord contains general client settings.",
+                "Plugins lists Vencord, Equicord, Snowcord, and user plugins.",
                 "Themes, Updater, Changelog, and Backup each have their own page."
             ],
             it: [
-                "Illegalcord contiene le impostazioni generali del client.",
-                "Plugins mostra i plugin Vencord, Equicord, Illegalcord e quelli dell'utente.",
+                "Snowcord contiene le impostazioni generali del client.",
+                "Plugins mostra i plugin Vencord, Equicord, Snowcord e quelli dell'utente.",
                 "Themes, Updater, Changelog e Backup hanno pagine dedicate."
             ]
         },
         panel: "equicord_main_panel",
         actionLabel: {
-            en: "Open Illegalcord",
-            it: "Apri Illegalcord"
+            en: "Open Snowcord",
+            it: "Apri Snowcord"
         }
     },
     {
@@ -180,8 +180,8 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
             it: "Plugin consigliati"
         },
         route: {
-            en: "Settings > Illegalcord Settings > Plugins",
-            it: "Settings > Illegalcord Settings > Plugins"
+            en: "Settings > Snowcord Settings > Plugins",
+            it: "Settings > Snowcord Settings > Plugins"
         },
         body: {
             en: "Plugins are optional modules. Search by name, open the settings gear, and enable the ones that fit how you use Discord.",
@@ -216,8 +216,8 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
             it: "Settings > Client diagnostics"
         },
         body: {
-            en: "If Illegalcord lags, freezes, or starts using too much memory, open Client Diagnostics before disabling random plugins.",
-            it: "Se Illegalcord lagga, si blocca, o usa troppa memoria, apri Client Diagnostics prima di disattivare plugin a caso."
+            en: "If Snowcord lags, freezes, or starts using too much memory, open Client Diagnostics before disabling random plugins.",
+            it: "Se Snowcord lagga, si blocca, o usa troppa memoria, apri Client Diagnostics prima di disattivare plugin a caso."
         },
         bullets: {
             en: [
@@ -243,8 +243,8 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
             it: "Themes"
         },
         route: {
-            en: "Settings > Illegalcord Settings > Themes",
-            it: "Settings > Illegalcord Settings > Themes"
+            en: "Settings > Snowcord Settings > Themes",
+            it: "Settings > Snowcord Settings > Themes"
         },
         body: {
             en: "Themes controls the look of the client. You can enable local themes, online themes, and saved theme links.",
@@ -274,8 +274,8 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
             it: "Strumenti Kamidere"
         },
         route: {
-            en: "Settings > Illegalcord Settings",
-            it: "Impostazioni > Illegalcord Settings"
+            en: "Settings > Snowcord Settings",
+            it: "Impostazioni > Snowcord Settings"
         },
         body: {
             en: "Kamidere tools are local advanced workflows such as Presence Lab, Mutual Scanner, and Send Trail.",
@@ -341,12 +341,12 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
             it: "Updater"
         },
         route: {
-            en: "Settings > Illegalcord Settings > Updater",
-            it: "Settings > Illegalcord Settings > Updater"
+            en: "Settings > Snowcord Settings > Updater",
+            it: "Settings > Snowcord Settings > Updater"
         },
         body: {
-            en: "Updater checks for Illegalcord updates. Use it when a patch breaks, the client crashes, or you want the newest fixes.",
-            it: "Updater controlla gli aggiornamenti di Illegalcord. Usalo quando una patch si rompe, il client crasha, o vuoi gli ultimi fix."
+            en: "Updater checks for Snowcord updates. Use it when a patch breaks, the client crashes, or you want the newest fixes.",
+            it: "Updater controlla gli aggiornamenti di Snowcord. Usalo quando una patch si rompe, il client crasha, o vuoi gli ultimi fix."
         },
         bullets: {
             en: [
@@ -372,8 +372,8 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
             it: "Changelog"
         },
         route: {
-            en: "Settings > Illegalcord Settings > Changelog",
-            it: "Settings > Illegalcord Settings > Changelog"
+            en: "Settings > Snowcord Settings > Changelog",
+            it: "Settings > Snowcord Settings > Changelog"
         },
         body: {
             en: "Changelog explains what changed after updates, including new plugins, changed settings, fixes, and removals.",
@@ -403,8 +403,8 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
             it: "Backup & Restore"
         },
         route: {
-            en: "Settings > Illegalcord Settings > Backup & Restore",
-            it: "Settings > Illegalcord Settings > Backup & Restore"
+            en: "Settings > Snowcord Settings > Backup & Restore",
+            it: "Settings > Snowcord Settings > Backup & Restore"
         },
         body: {
             en: "Backup & Restore saves and restores settings, plugins, CSS, and local data. Use it before big experiments.",

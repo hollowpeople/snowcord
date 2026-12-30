@@ -214,7 +214,46 @@ fn dir() -> PathBuf {
     home().join("settings")
 }
 
+// Plugins that have a new name, with what was saved under the old one.
+const RENAMED: [(&str, &str); 5] = [
+    ("IllegalMessageLogger", "SnowcordMessageLogger"),
+    ("IllegalcordAnnouncements", "SnowcordAnnouncements"),
+    ("IllegalcordDynamicIsland", "SnowcordDynamicIsland"),
+    ("IllegalcordEasterEgg", "SnowcordEasterEgg"),
+    ("IllegalcordTutorial", "SnowcordTutorial"),
+];
+
+fn renamed(mut values: BTreeMap<String, Value>) -> BTreeMap<String, Value> {
+    for (old, new) in RENAMED {
+        let prefix = format!("plugins.{old}.");
+        let keys: Vec<_> = values.keys().filter(|key| key.starts_with(&prefix)).cloned().collect();
+        for key in keys {
+            if let Some(value) = values.remove(&key) {
+                values.entry(format!("plugins.{new}.{}", &key[prefix.len()..])).or_insert(value);
+            }
+        }
+        if let Some(Value::Array(favorites)) = values.get_mut("plugins.favorites") {
+            for name in favorites.iter_mut().filter(|name| *name == old) {
+                *name = new.into();
+            }
+        }
+    }
+    values
+}
+
 fn load() -> BTreeMap<String, Value> {
+    for (old, new) in RENAMED {
+        let data = |name: &str| dir().join("plugins-data").join(format!("{name}.json"));
+        if data(old).exists() && !data(new).exists() {
+            if let Err(err) = fs::rename(data(old), data(new)) {
+                crate::log(&format!("settings: the data of {old} could not be moved to {new}: {err}"));
+            }
+        }
+    }
+    renamed(read())
+}
+
+fn read() -> BTreeMap<String, Value> {
     match fs::read(dir().join("settings.json")) {
         Ok(bytes) => match serde_json::from_slice(&bytes) {
             Ok(values) => return values,
@@ -711,6 +750,23 @@ pub(crate) mod tests {
         // Re-parse from disk, independent of the cached store.
         assert_eq!(load()["useQuickCss"], false);
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn a_renamed_plugin_keeps_its_settings() {
+        let saved = serde_json::json!({
+            "plugins.IllegalcordTutorial.enabled": true,
+            "plugins.IllegalMessageLogger.limit": 5,
+            "plugins.SnowcordMessageLogger.limit": 7,
+            "plugins.favorites": ["IllegalcordEasterEgg", "NoTrack"],
+        });
+        let values = renamed(serde_json::from_value(saved).unwrap());
+        let expected = serde_json::json!({
+            "plugins.SnowcordTutorial.enabled": true,
+            "plugins.SnowcordMessageLogger.limit": 7,
+            "plugins.favorites": ["SnowcordEasterEgg", "NoTrack"],
+        });
+        assert_eq!(serde_json::to_value(values).unwrap(), expected);
     }
 
     #[test]

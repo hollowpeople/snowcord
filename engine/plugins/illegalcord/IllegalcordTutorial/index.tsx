@@ -34,8 +34,8 @@ async function openFirstRunTutorial() {
 }
 
 export default definePlugin({
-    name: "IllegalcordTutorial",
-    description: "Shows a first-run guided tutorial for Illegalcord features.",
+    name: "SnowcordTutorial",
+    description: "Shows a first-run guided tutorial for Snowcord features.",
     authors: [EquicordDevs.irritably],
     required: true,
     enabledByDefault: true,
@@ -45,8 +45,8 @@ export default definePlugin({
         if (settings.store.hideFromToolbox) return {};
 
         return {
-            "Open Illegalcord tutorial": openTutorial,
-            "Show Illegalcord tutorial next startup": resetTutorialSeen
+            "Open Snowcord tutorial": openTutorial,
+            "Show Snowcord tutorial next startup": resetTutorialSeen
         };
     },
 

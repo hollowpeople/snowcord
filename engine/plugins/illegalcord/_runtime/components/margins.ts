@@ -52,4 +52,4 @@ export function generateMarginCss() {
 }
 
 // Vencord adds these when it starts.
-registerCss("vencord-margins", generateMarginCss());
+registerCss("vencord-margins", generateMarginCss(), true, true);

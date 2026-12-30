@@ -31,7 +31,7 @@ import { definePluginSettings } from "@api/Settings";
 import { EquicordDevs } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
 import type { Guild, GuildFeatures } from "@vencord/discord-types";
-import { GuildStore, React, UserStore } from "@webpack/common";
+import { GuildStore, React, showToast, UserStore } from "@webpack/common";
 
 
 type Override = "none" | "verified" | "partner" | "both";
@@ -74,7 +74,8 @@ function OwnedServersSetting() {
         else next[id] = value;
         settings.store.overrides = next;
         forceUpdate();
-        // Phoenix shows it the next time Discord sends the server, at the latest after a restart.
+        // Phoenix reads it when Discord sends the server.
+        showToast("Restart Discord to see the server's new badge.");
     }
 
     if (!guilds.length)

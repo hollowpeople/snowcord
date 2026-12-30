@@ -17,8 +17,8 @@ import definePlugin, { OptionType } from "@utils/types";
 import type { RenderModalProps } from "@vencord/discord-types";
 import { closeModal, Modal, openModal } from "@webpack/common";
 
-const TELEGRAM_URL = "https://t.me/Illegalcord";
-const GITHUB_URL = "https://github.com/ImHisako/Illegalcord";
+const RELEASES_URL = "https://github.com/hollowpeople/snowcord/releases";
+const GITHUB_URL = "https://github.com/hollowpeople/snowcord";
 const cl = classNameFactory("vc-illegalcord-announcements-");
 const DISCORD_LOCK_UNLOCKED_EVENT = "vencord-discordlock-unlocked";
 
@@ -34,7 +34,7 @@ const settings = definePluginSettings({
     },
     showStartupModal: {
         type: OptionType.BOOLEAN,
-        description: "Show the Illegalcord announcements popup on startup.",
+        description: "Show the Snowcord announcements popup on startup.",
         default: true
     }
 });
@@ -60,11 +60,11 @@ function deferUntilDiscordUnlock(force: boolean) {
         const forceOpen = pendingForceOpen;
         pendingOpen = false;
         pendingForceOpen = false;
-        openIllegalcordAnnouncementModal(forceOpen);
+        openSnowcordAnnouncementModal(forceOpen);
     }, { once: true });
 }
 
-function IllegalcordAnnouncementModal({ modalProps }: AnnouncementModalProps) {
+function SnowcordAnnouncementModal({ modalProps }: AnnouncementModalProps) {
     const dismissForever = () => {
         settings.store.showStartupModal = false;
         modalProps.onClose();
@@ -74,8 +74,8 @@ function IllegalcordAnnouncementModal({ modalProps }: AnnouncementModalProps) {
         <Modal
             {...modalProps}
             size="md"
-            title={<BaseText tag="h2" size="lg" weight="semibold" className={cl("title")}>Illegalcord Updates</BaseText>}
-            subtitle="Join the Telegram for updates, announcements, issue notices, and a direct place to contact the Illegalcord maintainer."
+            title={<BaseText tag="h2" size="lg" weight="semibold" className={cl("title")}>Snowcord Updates</BaseText>}
+            subtitle="See what is new, download the latest version, and tell us when something does not work."
             actions={[
                 {
                     text: "Do not show again",
@@ -94,13 +94,13 @@ function IllegalcordAnnouncementModal({ modalProps }: AnnouncementModalProps) {
                 <div className={cl("actions")}>
                     <section className={cl("action")}>
                         <div>
-                            <BaseText size="md" weight="semibold">Telegram community</BaseText>
+                            <BaseText size="md" weight="semibold">New versions</BaseText>
                             <BaseText tag="p" size="sm" color="text-muted">
-                                Updates, announcements, problem reports, and support contact live here.
+                                Every update and what changed in it lives here.
                             </BaseText>
                         </div>
-                        <Button onClick={() => openExternal(TELEGRAM_URL)} className={cl("action-button")}>
-                            Join Telegram
+                        <Button onClick={() => openExternal(RELEASES_URL)} className={cl("action-button")}>
+                            See updates
                             <OpenExternalIcon height={16} width={16} />
                         </Button>
                     </section>
@@ -109,7 +109,7 @@ function IllegalcordAnnouncementModal({ modalProps }: AnnouncementModalProps) {
                         <div>
                             <BaseText size="md" weight="semibold">Source code</BaseText>
                             <BaseText tag="p" size="sm" color="text-muted">
-                                Star the GitHub repository if Illegalcord is useful to you.
+                                Star the GitHub repository if Snowcord is useful to you.
                             </BaseText>
                         </div>
                         <Button variant="secondary" onClick={() => openExternal(GITHUB_URL)} className={cl("action-button")}>
@@ -124,24 +124,24 @@ function IllegalcordAnnouncementModal({ modalProps }: AnnouncementModalProps) {
     );
 }
 
-const SafeIllegalcordAnnouncementModal = ErrorBoundary.wrap(IllegalcordAnnouncementModal, { noop: true });
+const SafeSnowcordAnnouncementModal = ErrorBoundary.wrap(SnowcordAnnouncementModal, { noop: true });
 
-function IllegalcordAnnouncementSettings() {
+function SnowcordAnnouncementSettings() {
     return (
         <div className={cl("settings")}>
             <BaseText tag="p" size="sm" color="text-muted">
                 You can reopen the announcement popup here whenever you want.
             </BaseText>
-            <Button size="small" onClick={() => openIllegalcordAnnouncementModal(true)}>
+            <Button size="small" onClick={() => openSnowcordAnnouncementModal(true)}>
                 Open popup
             </Button>
         </div>
     );
 }
 
-const SafeIllegalcordAnnouncementSettings = ErrorBoundary.wrap(IllegalcordAnnouncementSettings, { noop: true });
+const SafeSnowcordAnnouncementSettings = ErrorBoundary.wrap(SnowcordAnnouncementSettings, { noop: true });
 
-export function openIllegalcordAnnouncementModal(force = false) {
+export function openSnowcordAnnouncementModal(force = false) {
     if (!force && (!settings.store.showStartupModal || hasOpened)) return;
     if (isDiscordLockActive()) {
         deferUntilDiscordUnlock(force);
@@ -151,30 +151,30 @@ export function openIllegalcordAnnouncementModal(force = false) {
     hasOpened = true;
     const modalKey = openModal(modalProps => (
         <ErrorBoundary noop onError={() => closeModal(modalKey)}>
-            <SafeIllegalcordAnnouncementModal modalProps={modalProps} />
+            <SafeSnowcordAnnouncementModal modalProps={modalProps} />
         </ErrorBoundary>
     ));
 }
 
 export default definePlugin({
-    name: "IllegalcordAnnouncements",
-    description: "Shows Illegalcord Telegram and GitHub announcements.",
+    name: "SnowcordAnnouncements",
+    description: "Shows where to find Snowcord updates and its GitHub page.",
     tags: ["Utility"],
     authors: [EquicordDevs.irritably],
     required: true,
     enabledByDefault: true,
     settings,
-    settingsAboutComponent: SafeIllegalcordAnnouncementSettings,
+    settingsAboutComponent: SafeSnowcordAnnouncementSettings,
     get toolboxActions(): Record<string, () => void> {
         if (settings.store.hideFromToolbox) return {};
 
         return {
-            "Open Illegalcord popup": () => openIllegalcordAnnouncementModal(true)
+            "Open Snowcord popup": () => openSnowcordAnnouncementModal(true)
         };
     },
     flux: {
         POST_CONNECTION_OPEN() {
-            openIllegalcordAnnouncementModal();
+            openSnowcordAnnouncementModal();
         }
     }
 });

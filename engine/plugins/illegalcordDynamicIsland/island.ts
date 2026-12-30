@@ -368,7 +368,7 @@ export class Island {
         }
 
         const title = notification?.title ?? (stream ? "You are sharing your screen"
-            : soundCloud?.title ?? primaryTrack?.name ?? (primary === IslandType.Voice ? "Discord call" : "Illegalcord Dynamic Island"));
+            : soundCloud?.title ?? primaryTrack?.name ?? (primary === IslandType.Voice ? "Discord call" : "Snowcord Dynamic Island"));
         const line = notification?.body ?? (stream ? `Live for ${streamTimer(state, this.now)}`
             : soundCloud ? `${soundCloud.artist || "SoundCloud"} · ${soundCloud.playing ? "SoundCloud" : "SoundCloud paused"}`
                 : primaryTrack ? primaryTrack.artist

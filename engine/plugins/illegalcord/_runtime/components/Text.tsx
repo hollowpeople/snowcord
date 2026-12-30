@@ -70,7 +70,7 @@ export function generateTextCss() {
 }
 
 // Vencord adds these when it starts.
-registerCss("vencord-text", generateTextCss());
+registerCss("vencord-text", generateTextCss(), true, true);
 
 export type TextSize = keyof typeof TextSizes;
 export type TextWeight = keyof typeof TextWeights;

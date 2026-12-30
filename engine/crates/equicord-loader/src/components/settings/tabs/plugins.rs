@@ -53,6 +53,9 @@ const SHOW_ALL: &str = "show-all";
 const SHOW_ENABLED: &str = "show-enabled";
 const SHOW_DISABLED: &str = "show-disabled";
 const SHOW_FAVORITES: &str = "show-favorites";
+const SHOW_VENCORD: &str = "show-vencord";
+const SHOW_SNOWCORD: &str = "show-snowcord";
+const SHOW_EQUICORD: &str = "show-equicord";
 const SHOW_USERPLUGINS: &str = "show-userplugins";
 const FAVORITES_KEY: &str = "plugins.favorites";
 
@@ -63,6 +66,16 @@ const DISABLE_ALL_ASK: Ask = Ask {
     action: disable_all,
 };
 
+// What a button for all plugins must not turn on: a lock the user may have no password for, and a ban risk.
+const ONE_BY_ONE: [&str; 2] = ["DiscordLock", "PlatformSpoofer"];
+
+const ENABLE_ALL_ASK: Ask = Ask {
+    title: "Enable All Plugins",
+    message: "Are you sure you want to enable every plugin? Discord may become slow, and some plugins change the same thing. You may need to restart Discord. DiscordLock, which locks Discord right away, and PlatformSpoofer, which can get an account banned, stay off unless you turn them on yourself.",
+    confirm: "Enable All",
+    action: enable_all,
+};
+
 const RESET_MODAL_ASK: Ask = Ask {
     title: "Reset Plugin Settings",
     message: "Reset all settings for this plugin back to their default values?",
@@ -70,7 +83,7 @@ const RESET_MODAL_ASK: Ask = Ask {
     action: reset_modal_plugin,
 };
 
-const STATUSES: [Choice; 5] = [
+const STATUSES: [Choice; 8] = [
     Choice {
         label: "Show All",
         value: SHOW_ALL,
@@ -92,6 +105,21 @@ const STATUSES: [Choice; 5] = [
         icon: None,
     },
     Choice {
+        label: "Show Vencord",
+        value: SHOW_VENCORD,
+        icon: None,
+    },
+    Choice {
+        label: "Show Snowcord",
+        value: SHOW_SNOWCORD,
+        icon: None,
+    },
+    Choice {
+        label: "Show Equicord",
+        value: SHOW_EQUICORD,
+        icon: None,
+    },
+    Choice {
         label: "Show UserPlugins",
         value: SHOW_USERPLUGINS,
         icon: None,
@@ -100,6 +128,7 @@ const STATUSES: [Choice; 5] = [
 
 static RESTART: AtomicBool = AtomicBool::new(false);
 static ARMED_DISABLE: AtomicBool = AtomicBool::new(false);
+static ARMED_ENABLE: AtomicBool = AtomicBool::new(false);
 static MODAL_PLUGIN: Mutex<Option<&'static str>> = Mutex::new(None);
 // What a plugin said about the last value entered, by setting key.
 static ERRORS: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
@@ -268,6 +297,27 @@ fn set(name: &'static str, enabled: bool) {
     settings_model::set(&plugin.key(), enabled);
     if plugin.restart_needed {
         RESTART.store(true, Ordering::Relaxed);
+    }
+}
+
+fn left_to_enable(plugin: &Plugin, enabled: bool) -> bool {
+    !enabled && !plugin.required && !ONE_BY_ONE.contains(&plugin.name)
+}
+
+fn enable_all() {
+    ARMED_ENABLE.store(false, Ordering::Relaxed);
+    for plugin in plugins::all().into_iter().filter(|plugin| left_to_enable(plugin, plugin.enabled())) {
+        // Asked once for all of them, so not again for each.
+        settings_model::set(&plugin.key(), true);
+        if plugin.restart_needed {
+            RESTART.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+fn enable_all_armed() {
+    if ARMED_ENABLE.swap(true, Ordering::Relaxed) {
+        enable_all();
     }
 }
 
@@ -497,6 +547,27 @@ fn stat(g: &Gpui, label: &str, value: &str) -> Div {
     )
 }
 
+// Who a plugin comes from, as its badge says.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Provider {
+    User,
+    Snowcord,
+    Vencord,
+    Equicord,
+}
+
+fn provider(plugin: &Plugin) -> Provider {
+    if plugin.userplugin {
+        Provider::User
+    } else if plugin.illegalcord {
+        Provider::Snowcord
+    } else if plugin.modified || plugin.vencord {
+        Provider::Vencord
+    } else {
+        Provider::Equicord
+    }
+}
+
 struct CardMeta {
     info_id: Option<&'static str>,
     #[cfg(any(windows, target_os = "macos"))]
@@ -522,7 +593,7 @@ fn build_card_meta(plugin: &'static Plugin) -> &'static CardMeta {
     let source_badge = if plugin.userplugin {
         artwork::USERPLUGIN_BADGE
     } else if plugin.illegalcord {
-        artwork::ILLEGALCORD_BADGE
+        artwork::SNOWCORD_BADGE
     } else if plugin.modified {
         artwork::MODIFIED_BADGE
     } else if plugin.vencord {
@@ -840,6 +911,9 @@ fn shown(plugin: &Plugin, enabled: bool, search: &str, status: &str, tags: &[&st
         SHOW_ENABLED => enabled,
         SHOW_DISABLED => !enabled,
         SHOW_FAVORITES => is_favorite(plugin.name),
+        SHOW_VENCORD => provider(plugin) == Provider::Vencord,
+        SHOW_SNOWCORD => provider(plugin) == Provider::Snowcord,
+        SHOW_EQUICORD => provider(plugin) == Provider::Equicord,
         SHOW_USERPLUGINS => plugin.userplugin,
         _ => true,
     };
@@ -874,6 +948,9 @@ fn shown_fast(
         SHOW_ENABLED => enabled,
         SHOW_DISABLED => !enabled,
         SHOW_FAVORITES => favs.contains(plugin.name),
+        SHOW_VENCORD => provider(plugin) == Provider::Vencord,
+        SHOW_SNOWCORD => provider(plugin) == Provider::Snowcord,
+        SHOW_EQUICORD => provider(plugin) == Provider::Equicord,
         SHOW_USERPLUGINS => plugin.userplugin,
         _ => true,
     };
@@ -969,7 +1046,7 @@ fn grid(
     g.child(page, list)
 }
 
-fn management(g: &Gpui, enabled: usize) -> Div {
+fn management(g: &Gpui, enabled: usize, all_enabled: bool) -> Div {
     let card = g.card(4.0, 16.0, SURFACE, true);
     if RESTART.load(Ordering::Relaxed) {
         let card = g.child(card, g.text("Restart required!", 16.0, 600.0, TEXT));
@@ -1001,36 +1078,27 @@ fn management(g: &Gpui, enabled: usize) -> Div {
             MUTED,
         ),
     );
+    let card = if all_enabled {
+        card
+    } else {
+        g.child(card, all_button(g, &ENABLE_ALL_ASK, POSITIVE, &ARMED_ENABLE, enable_all_armed))
+    };
     if enabled == 0 {
         return card;
     }
-    let disable = g
-        .confirm_button(
-            || row(g, 0.0, FLEX_END),
-            "Disable All Plugins",
-            DANGER,
-            SMALL,
-            None,
-            false,
-            &DISABLE_ALL_ASK,
-        )
+    g.child(card, all_button(g, &DISABLE_ALL_ASK, DANGER, &ARMED_DISABLE, disable_all_armed))
+}
+
+// Asks in a dialog. Where that can't be shown, the button asks for a second press.
+fn all_button(g: &Gpui, ask: &'static Ask, look: u8, armed: &AtomicBool, press: fn()) -> Div {
+    g.confirm_button(|| row(g, 0.0, FLEX_END), ask.title, look, SMALL, None, false, ask)
         .unwrap_or_else(|| {
-            let label = match ARMED_DISABLE.load(Ordering::Relaxed) {
-                true => "Confirm Disable All",
-                false => "Disable All Plugins",
+            let label = match armed.load(Ordering::Relaxed) {
+                true => "Press again to confirm",
+                false => ask.title,
             };
-            g.button_with(
-                row(g, 0.0, FLEX_END),
-                label,
-                DANGER,
-                SMALL,
-                false,
-                None,
-                false,
-                disable_all_armed,
-            )
-        });
-    g.child(card, disable)
+            g.button_with(row(g, 0.0, FLEX_END), label, look, SMALL, false, None, false, press)
+        })
 }
 
 fn maybe_mark_component_restart(plugin: &str, key: &str) {
@@ -2239,7 +2307,7 @@ pub(crate) fn modal(g: &Gpui, name: &str) -> Div {
     } else if matches!(plugin.name, "NoTrack" | "DevTools" | "NoBuildExpiry" | "Settings") {
         badges = g.child(badges, chip(g, "Native"));
     } else if plugin.illegalcord {
-        badges = g.child(badges, chip(g, "Illegalcord"));
+        badges = g.child(badges, chip(g, "Snowcord"));
     } else if plugin.modified {
         badges = g.child(badges, chip(g, "Modified Vencord"));
     } else if plugin.vencord {
@@ -2511,6 +2579,7 @@ pub fn render(g: &Gpui) -> Div {
         (flags, favs)
     });
     let count = |n: usize| n.to_string();
+    let all_enabled = !plugins.iter().zip(&enabled_flags).any(|(plugin, &on)| left_to_enable(plugin, on));
     let mut stock_total = 0usize;
     let mut enabled = 0usize;
     let mut user = 0usize;
@@ -2528,7 +2597,7 @@ pub fn render(g: &Gpui) -> Div {
             }
         }
     }
-    let page = g.child(g.stack(16.0), management(g, enabled + user_enabled));
+    let page = g.child(g.stack(16.0), management(g, enabled + user_enabled, all_enabled));
     let user_tile = if user == 0 {
         tile(g, &[("Total Userplugins", count(0))])
     } else {
@@ -2583,7 +2652,7 @@ pub fn render(g: &Gpui) -> Div {
     ) {
         filters = g.child(filters, input);
     }
-    let statuses = &STATUSES[..if user > 0 { 5 } else { 4 }];
+    let statuses = &STATUSES[..STATUSES.len() - usize::from(user == 0)];
     let tags = cached_tags(&plugins);
     let controls = halves(
         g,
@@ -2783,6 +2852,14 @@ mod tests {
         assert!(!shown(&PLUGIN, false, "", SHOW_ENABLED, &[]));
         assert!(shown(&PLUGIN, false, "", SHOW_DISABLED, &[]));
         assert!(!shown(&PLUGIN, true, "", SHOW_DISABLED, &[]));
+        let from = |illegalcord, vencord, modified| Plugin { illegalcord, vencord, modified, ..PLUGIN };
+        for (plugin, status) in [(from(true, false, false), SHOW_SNOWCORD), (from(false, true, false), SHOW_VENCORD), (from(false, true, true), SHOW_VENCORD), (from(false, false, false), SHOW_EQUICORD)] {
+            for other in [SHOW_SNOWCORD, SHOW_VENCORD, SHOW_EQUICORD] {
+                assert_eq!(shown(&plugin, false, "", other, &[]), status == other);
+            }
+        }
+        assert!(left_to_enable(&PLUGIN, false) && !left_to_enable(&PLUGIN, true));
+        assert!(!left_to_enable(&Plugin { name: "DiscordLock", ..PLUGIN }, false));
         assert!(!shown(&PLUGIN, true, "", SHOW_USERPLUGINS, &[]));
         assert!(shown(&user, false, "", SHOW_USERPLUGINS, &[]));
         assert!(shown(&PLUGIN, true, "", SHOW_ALL, &["Servers"]));

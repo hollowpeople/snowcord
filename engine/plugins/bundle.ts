@@ -67,7 +67,7 @@ const bundles = await Promise.all(names.map(async dir => {
         ["enabled", plugin.enabledByDefault ?? false],
         ...plugin.required ? [["required", true]] : [],
         ...plugin.isVencord ? [["vencord", true]] : [],
-        ...converted.includes(dir) || dir === "illegalcordDynamicIsland" ? [["illegalcord", true]] : [],
+        ...converted.includes(dir) || ["illegalcordDynamicIsland", "nameChanger"].includes(dir) ? [["illegalcord", true]] : [],
         ...plugin.isModified ? [["modified", true]] : [],
         ...(plugin.patches ?? []).map(patch => ["patch", JSON.stringify(patch)]),
     ];

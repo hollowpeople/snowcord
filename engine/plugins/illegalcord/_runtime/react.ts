@@ -32,6 +32,20 @@ class Instance {
     constructor(readonly type: any) { }
 }
 
+/** A short name for a place in the tree. A component's output starts a new one, so no two elements share a path. */
+function shortened(path: string) {
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = 0; i < path.length; i++) {
+        const code = path.charCodeAt(i);
+        a = Math.imul(a ^ code, 2654435761);
+        b = Math.imul(b ^ code, 1597334677);
+    }
+    a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909);
+    b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+
+let roots = 0;
 let root: Root | null = null;
 let current: Instance | null = null;
 let index = 0;
@@ -218,6 +232,7 @@ export class Root {
     private queued = false;
     private closed = false;
     private poller?: number;
+    private readonly start = `${(++roots).toString(36)}`;
 
     constructor(public element: any, private readonly changed: () => void) { }
 
@@ -236,7 +251,7 @@ export class Root {
         root = this;
         this.pass++;
         try {
-            this.expand(this.element, this.top, host, "0");
+            this.expand(this.element, this.top, host, this.start);
             this.sweep(this.top);
         } finally {
             root = outer;
@@ -323,7 +338,7 @@ export class Root {
         } finally {
             [current, index] = outer;
         }
-        this.expand(output, instance, into, "0");
+        this.expand(output, instance, into, shortened(`${path}>`));
         if (context) contexts.get(context)!.pop();
     }
 }

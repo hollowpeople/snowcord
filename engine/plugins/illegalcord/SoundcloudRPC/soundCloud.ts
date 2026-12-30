@@ -10,8 +10,8 @@ import { showToast } from "@webpack/common";
 
 import type { SoundCloudTrack } from "./native";
 
-export const Native = IS_WEB ? undefined : VencordNative.pluginHelpers.IllegalcordDynamicIsland as PluginNative<typeof import("./native")> | undefined;
-const logger = new Logger("IllegalcordDynamicIsland");
+export const Native = IS_WEB ? undefined : VencordNative.pluginHelpers.SnowcordDynamicIsland as PluginNative<typeof import("./native")> | undefined;
+const logger = new Logger("SnowcordDynamicIsland");
 
 export function watchSoundCloud(consumer: "island" | "rpc", update: (track: SoundCloudTrack | null) => void) {
     if (!Native?.waitForChange) {

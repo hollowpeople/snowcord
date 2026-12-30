@@ -36,7 +36,7 @@ function GhostSelfbotWarning() {
         <Notice.Warning className={Margins.bottom8}>
             <strong>High-risk account and credential feature.</strong>
             <p>Selfbots violate Discord&apos;s rules and can result in account termination. Use only your own account and token. Token auto-fill writes the credential to readable files on this computer so the independently downloaded Ghost program can authenticate with Discord. Never use, import, or share another person&apos;s token.</p>
-            <p>You are responsible for reviewing the Ghost code or executable, protecting its files, webhook configuration, and token, and accepting the platform and security risks before launch. Illegalcord does not receive the token through this integration. Nothing in this notice excludes liability that cannot be excluded under applicable law.</p>
+            <p>You are responsible for reviewing the Ghost code or executable, protecting its files, webhook configuration, and token, and accepting the platform and security risks before launch. Snowcord does not receive the token through this integration. Nothing in this notice excludes liability that cannot be excluded under applicable law.</p>
         </Notice.Warning>
     );
 }
@@ -94,7 +94,7 @@ const activationWarnings: Record<string, { Component?: React.ComponentType; deta
     GhostSelfbot: { Component: GhostSelfbotLegalWarning, apiAbuse: true },
     AutoModBypass: { Component: AutomationLegalWarning, apiAbuse: false },
     MassMention: { Component: AutomationLegalWarning, apiAbuse: true },
-    IllegalMessageLogger: { Component: MessageLoggerLegalWarning, apiAbuse: false },
+    SnowcordMessageLogger: { Component: MessageLoggerLegalWarning, apiAbuse: false },
     NitroSniper: { Component: SniperLegalWarning, apiAbuse: true },
     ClanSwitcher: { Component: ApiUsageLegalWarning, apiAbuse: true },
     StatusCycler: { Component: ApiUsageLegalWarning, apiAbuse: true },
@@ -118,7 +118,7 @@ const activationWarnings: Record<string, { Component?: React.ComponentType; deta
 
 export default definePlugin({
     name: "LegalWarnings",
-    description: "Displays legal and responsible use warnings for Illegalcord plugins.",
+    description: "Displays legal and responsible use warnings for Snowcord plugins.",
     authors: [EquicordDevs.irritably],
     settings,
 

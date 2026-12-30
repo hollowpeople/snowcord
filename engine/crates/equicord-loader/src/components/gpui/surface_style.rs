@@ -207,7 +207,7 @@ pub(super) fn field(name: &str, fields: &ComputedFields) -> Option<usize> {
     .find_map(|(names, offsets)| offsets[names.iter().position(|candidate| *candidate == name)?])
 }
 
-pub(super) fn enum_values(name: &str) -> &'static [(u8, &'static str)] {
+pub(crate) fn enum_values(name: &str) -> &'static [(u8, &'static str)] {
     const ALIGN: &[(u8, &str)] = &[
         (0, "start"),
         (1, "end"),

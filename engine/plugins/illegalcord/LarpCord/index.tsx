@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { userHooks } from "../_runtime/users";
+import { selfHooks } from "../_runtime/users";
 import "./styles.css";
 
 import { NavContextMenuPatchCallback } from "@api/ContextMenu";
@@ -1068,6 +1068,7 @@ function forceAccountPanelRerender() {
         const WP = (Vencord as any).Webpack;
         UserStore.emitChange();
         UserProfileStore.emitChange();
+        self.replay();
 
         const MAS = WP?.findByProps?.("getUsers", "getValidUsers", "getHasLoggedInAccounts");
         MAS?.emitChange?.();
@@ -1368,6 +1369,31 @@ function CustomProfileButton() {
 
 const CustomProfileButtonWithBoundary = ErrorBoundary.wrap(CustomProfileButton, { noop: true });
 
+/** Your own data, changed on its way into Phoenix. */
+const self = selfHooks(
+    (user: any) => {
+        if (!isEnabled || !user || !isMe(user.id)) return false;
+        if (storedData.username) user.username = storedData.username;
+        if (storedData.globalName) user.global_name = storedData.globalName;
+        if (storedData.badgeFlags != null) user.public_flags = user.flags = storedData.badgeFlags;
+        if (user.email && storedData.email) user.email = storedData.email;
+        if (user.phone && storedData.phone) user.phone = storedData.phone;
+        if (user.bio !== undefined && storedData.bio) user.bio = storedData.bio;
+        if (user.pronouns !== undefined && storedData.pronouns) user.pronouns = storedData.pronouns;
+        if (storedData.accentColor != null) user.accent_color = storedData.accentColor;
+        if (user.premium_type !== undefined && storedData.nitro) user.premium_type = 2;
+        const decoration = getStoredDecorationData(storedData);
+        if (decoration) user.avatar_decoration_data = { asset: decoration.asset, sku_id: decoration.skuId };
+        else if (storedData.copiedUserId) user.avatar_decoration_data = null;
+        return true;
+    },
+    (userId: string, member: any) => {
+        if (!isEnabled || !storedData.username || !isMe(userId)) return false;
+        member.nick = storedData.globalName || storedData.username;
+        return true;
+    }
+);
+
 export default definePlugin({
     name: "LarpCord",
     description: "Visually customize your local Discord profile preview with names, avatars, banners, badges and effects.",
@@ -1393,29 +1419,7 @@ export default definePlugin({
 
     phoenix: {
         // Phoenix reads names, badges and decorations out of the events, so your own are changed there.
-        gatewayBefore: userHooks(
-            (user: any) => {
-                if (!isEnabled || !user || !isMe(user.id)) return false;
-                if (storedData.username) user.username = storedData.username;
-                if (storedData.globalName) user.global_name = storedData.globalName;
-                if (storedData.badgeFlags != null) user.public_flags = user.flags = storedData.badgeFlags;
-                if (user.email && storedData.email) user.email = storedData.email;
-                if (user.phone && storedData.phone) user.phone = storedData.phone;
-                if (user.bio !== undefined && storedData.bio) user.bio = storedData.bio;
-                if (user.pronouns !== undefined && storedData.pronouns) user.pronouns = storedData.pronouns;
-                if (storedData.accentColor != null) user.accent_color = storedData.accentColor;
-                if (user.premium_type !== undefined && storedData.nitro) user.premium_type = 2;
-                const decoration = getStoredDecorationData(storedData);
-                if (decoration) user.avatar_decoration_data = { asset: decoration.asset, sku_id: decoration.skuId };
-                else if (storedData.copiedUserId) user.avatar_decoration_data = null;
-                return true;
-            },
-            (userId: string, member: any) => {
-                if (!isEnabled || !storedData.username || !isMe(userId)) return false;
-                member.nick = storedData.globalName || storedData.username;
-                return true;
-            }
-        )
+        gatewayBefore: self.hooks
     },
 
     fakeCurrentUser(user: any) {
@@ -1714,6 +1718,8 @@ export default definePlugin({
         await loadData();
         updateCachedRealData();
         applyAvatarPatchEarly();
+        self.start();
+        if (isEnabled) self.replay();
 
         try {
             const US = (Vencord as any).Webpack?.findByProps?.("getCurrentUser", "getUser");
@@ -1902,6 +1908,8 @@ export default definePlugin({
     },
 
     stop() {
+        isEnabled = false;
+        self.replay();
         if (this._origExtractTimestamp && SnowflakeUtils) {
             (SnowflakeUtils as any).extractTimestamp = this._origExtractTimestamp;
             this._origExtractTimestamp = null;
