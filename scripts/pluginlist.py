@@ -33,7 +33,7 @@ def bundles():
             if not field:
                 break
             head.setdefault(field[1], field[2])
-        origin = "Illegalcord" if "illegalcord" in head else "Vencord, changed by Equicord" if "modified" in head else "Vencord" if "vencord" in head else "Equicord"
+        origin = "Larpcord" if head["name"] == "NameChanger" else "Illegalcord" if "illegalcord" in head else "Vencord, changed by Equicord" if "modified" in head else "Vencord" if "vencord" in head else "Equicord"
         yield head["name"], origin, head["description"]
 
 
@@ -69,7 +69,7 @@ excluded = set((ROOT / "excluded-plugins.txt").read_text().split())
 assert not excluded & {row[0] for row in rows}, "a removed plugin is back"
 count = {origin: sum(row[1] == origin for row in rows) for origin in sorted({row[1] for row in rows})}
 def state(name, origin):
-    if origin in ("Illegalcord", "The engine"):
+    if origin in ("Illegalcord", "Larpcord", "The engine"):
         return ""
     return "not working yet" if name.lower() in stubs else "partly" if name.lower() in partial else ""
 
@@ -81,7 +81,8 @@ out = [
     f"{len(rows)} plugins: " + ", ".join(f"{number} from {origin[0].lower() + origin[1:] if origin == 'The engine' else origin}" for origin, number in count.items()) + ".",
     "`scripts/pluginlist.py` writes this file. Don't change it by hand.", "",
     "Equicord's and Vencord's plugins are Equicord-2's own code for Phoenix. Illegalcord's run from their original source on the layer in",
-    "`engine/plugins/illegalcord/_runtime`. What a plugin did by patching Discord's web page can't happen in Phoenix, so some have less than the original.",
+    "`engine/plugins/illegalcord/_runtime`. NameChanger is a",
+    "port of [Larpcord's](https://github.com/aquaxs1/Larpcord), GPL-3.0-or-later. What a plugin did by patching Discord's web page can't happen in Phoenix, so some have less than the original.",
     "They were tested with made-up data, not on a real account.", "",
     f"Equicord-2 is not finished either. **{len(empty)} of its plugins are marked `not working yet`**: they are listed and may have settings, but do nothing",
     "in Phoenix yet. The ones marked `partly` have something missing. [Equicord-2's own list](engine/docs/parity.md) says what, though its code has moved on since.", "",

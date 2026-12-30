@@ -130,6 +130,10 @@ impl Places {
             .and_then(|()| fs::write(home.join("source.tar.gz"), SOURCE))
             .and_then(|()| fs::write(home.join("snowcord.ico"), include_bytes!("../assets/snowcord.ico")))
             .map_err(|err| format!("Snowcord is in, but its source and icon couldn't be written: {err}"))?;
+        #[cfg(feature = "bundle-launcher")]
+        if let Err(why) = crate::updates::install_launcher(&self.app_launcher(), include_bytes!("../../dist/Snowcord Launcher.exe")) {
+            said.push_str(&format!(". {why}"));
+        }
         let old = self.clear_old()?;
         if self.shortcuts && self.make_shortcuts(true, "", RUN_KEY).is_err() {
             said.push_str(". The shortcut couldn't be made, so start Discord as you always do");
@@ -181,7 +185,9 @@ impl Places {
                 gone |= name == "phoenix.dll";
             }
         }
-        // Only goes when nothing else is in it.
+        let _ = fs::remove_file(self.private());
+        // These only go when nothing else is in them.
+        let _ = fs::remove_dir(home.join("dependencies"));
         let _ = fs::remove_dir(&home);
         for file in fs::read_dir(self.discord.join("sunbird").join("plugins")).into_iter().flatten().flatten() {
             let path = file.path();
@@ -212,22 +218,32 @@ foreach ($folder in $places) {
         $file = Join-Path $folder ($name + '.lnk')
         if (-not (Test-Path -LiteralPath $file)) { continue }
         $target = $shell.CreateShortcut($file).TargetPath
-        if ($target -in $env:SC_LAUNCHER, $env:SC_FIRST, $env:SC_EXE) { Remove-Item -LiteralPath $file }
+        if ($target -in $env:SC_LAUNCHER, $env:SC_PRIVATE, $env:SC_FIRST, $env:SC_EXE) { Remove-Item -LiteralPath $file }
     }
     if ($env:SC_MAKE) {
         $link = $shell.CreateShortcut((Join-Path $folder 'Snowcord.lnk'))
         $link.TargetPath = $env:SC_EXE
+        $link.Arguments = ''
         $link.WorkingDirectory = Split-Path $env:SC_EXE
         $link.IconLocation = $env:SC_ICON
         $link.Save()
     }
+    $file = Join-Path $folder 'Snowcord Launcher.lnk'
+    if ($env:SC_KEEP -and (Test-Path -LiteralPath $env:SC_APP -PathType Leaf)) {
+        $link = $shell.CreateShortcut($file)
+        $link.TargetPath = $env:SC_APP
+        $link.Arguments = '--open-discord "' + $env:SC_DISCORD + '"'
+        $link.WorkingDirectory = Split-Path $env:SC_APP
+        $link.IconLocation = $env:SC_APP + ',0'
+        $link.Save()
+    } elseif (-not $env:SC_KEEP -and (Test-Path -LiteralPath $file)) { Remove-Item -LiteralPath $file }
 }
 foreach ($folder in $places + $pins) {
     if (-not $folder -or -not (Test-Path -LiteralPath $folder)) { continue }
     foreach ($file in Get-ChildItem -LiteralPath $folder -Filter '*.lnk') {
         $link = $shell.CreateShortcut($file.FullName)
         $first = $link.TargetPath -eq $env:SC_FIRST
-        if (-not $first -and ($link.TargetPath -ne $env:SC_LAUNCHER -or -not $link.Arguments.Contains($env:SC_OLD))) { continue }
+        if (-not $first -and ($link.TargetPath -notin $env:SC_LAUNCHER, $env:SC_PRIVATE -or -not $link.Arguments.Contains($env:SC_OLD))) { continue }
         if ($link.IconLocation.StartsWith($env:SC_FIRST, 'OrdinalIgnoreCase')) { $link.IconLocation = $env:SC_EXE + ',0' }
         $link.TargetPath = $env:SC_EXE
         $link.Arguments = ''
@@ -251,6 +267,10 @@ foreach ($name in $starts.Keys) {
             .env("SC_EXE", self.exe())
             .env("SC_ICON", format!("{},0", self.home().join("snowcord.ico").display()))
             .env("SC_LAUNCHER", self.launcher())
+            .env("SC_KEEP", if make { "1" } else { "" })
+            .env("SC_APP", self.app_launcher())
+            .env("SC_DISCORD", &self.discord)
+            .env("SC_PRIVATE", self.private())
             .env("SC_FIRST", self.local.join("Legalcord").join("legalcord.exe"))
             .env("SC_OLD", self.local.join("Legalcord").join("phoenix.dll"))
             .env("SC_FOLDER", folder)
@@ -264,6 +284,16 @@ foreach ($name in $starts.Keys) {
     #[cfg(not(windows))]
     fn make_shortcuts(&self, _make: bool, _folder: &str, _run: &str) -> io::Result<()> {
         Err(io::ErrorKind::Unsupported.into())
+    }
+
+    /// Where the installer puts Snowcord's own launcher.
+    fn app_launcher(&self) -> PathBuf {
+        self.home().join("Snowcord.Launcher.exe")
+    }
+
+    /// The copy of Sunbird that Snowcord 0.1.7 and 0.1.8 got for themselves.
+    fn private(&self) -> PathBuf {
+        self.local.join("Legalcord").join("dependencies").join("sunbird-0.8.8.exe")
     }
 
     /// Sunbird's launcher, which started the Snowcord before this one.
@@ -283,6 +313,8 @@ foreach ($name in $starts.Keys) {
         if self.shortcuts {
             let _ = self.make_shortcuts(false, "", RUN_KEY);
         }
+        // Stays when it is what runs this.
+        let _ = fs::remove_file(self.app_launcher());
         let _ = fs::remove_file(self.home().join("source.tar.gz"));
         let _ = fs::remove_file(self.home().join("snowcord.ico"));
         Ok(if there || old { format!("Removed Snowcord. Its settings stay in {}", self.home().display()) } else { "There was nothing to remove".to_owned() })
@@ -364,7 +396,7 @@ fn hash(bytes: &[u8]) -> u64 {
     })
 }
 
-fn holds(bytes: &[u8], part: &[u8]) -> bool {
+pub(crate) fn holds(bytes: &[u8], part: &[u8]) -> bool {
     bytes.windows(part.len()).any(|window| window == part)
 }
 
@@ -529,13 +561,29 @@ mod tests {
         }
         fs::write(home.join("phoenix.dll"), "old").unwrap();
         fs::write(home.join("legalcord.exe"), "old").unwrap();
+        fs::create_dir_all(home.join("dependencies")).unwrap();
+        fs::write(places.private(), "a copy of Sunbird").unwrap();
         fs::write(home.join("notes.txt"), "the user's").unwrap();
         fs::write(plugins.join("Ours.wasm"), OLD_MARK).unwrap();
         fs::write(plugins.join("Theirs.wasm"), "someone else's").unwrap();
         assert!(places.install(false).unwrap().contains("needed Sunbird is gone"));
-        assert!(!home.join("phoenix.dll").exists() && !home.join("legalcord.exe").exists() && !plugins.join("Ours.wasm").exists());
+        assert!(!home.join("phoenix.dll").exists() && !home.join("legalcord.exe").exists() && !home.join("dependencies").exists() && !plugins.join("Ours.wasm").exists());
         assert!(home.join("notes.txt").exists() && plugins.join("Theirs.wasm").exists());
         assert!(!places.install(false).unwrap().contains("Sunbird"));
+    }
+
+    #[test]
+    fn keeps_a_launcher_unless_it_needs_sunbird() {
+        let (_sandbox, places) = Sandbox::new("launcher");
+        let app = places.app_launcher();
+        let read = || fs::read(&app).unwrap();
+        crate::updates::install_launcher(&app, b"new").unwrap();
+        crate::updates::install_launcher(&app, b"older").unwrap();
+        assert_eq!(read(), b"new");
+        fs::write(&app, "0.6.1 with sunbird-windows-x86_64.exe").unwrap();
+        crate::updates::install_launcher(&app, b"new").unwrap();
+        assert_eq!(read(), b"new");
+        assert!(!app.with_extension("old").exists());
     }
 
     #[test]

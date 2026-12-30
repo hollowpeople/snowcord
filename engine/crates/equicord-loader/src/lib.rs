@@ -265,6 +265,8 @@ fn on_attach() {
         status.push(patches::no_role_headers::install(host));
         status.push(patches::force_owner_crown::install(host));
         status.push(patches::clickable_roles::install(host));
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        status.push(patches::name_changer::install(host));
         status.push(crate::plugin_api::member_list_decorators::rows::install(host));
         status.push(patches::alt_krisp_switch::install(host));
         status.push(patches::advanced_permissions::install(host));

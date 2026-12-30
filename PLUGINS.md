@@ -1,10 +1,11 @@
 # Plugins
 
-428 plugins: 206 from Equicord, 61 from Illegalcord, 6 from the engine, 126 from Vencord, 29 from Vencord, changed by Equicord.
+428 plugins: 205 from Equicord, 61 from Illegalcord, 1 from Larpcord, 6 from the engine, 126 from Vencord, 29 from Vencord, changed by Equicord.
 `scripts/pluginlist.py` writes this file. Don't change it by hand.
 
 Equicord's and Vencord's plugins are Equicord-2's own code for Phoenix. Illegalcord's run from their original source on the layer in
-`engine/plugins/illegalcord/_runtime`. What a plugin did by patching Discord's web page can't happen in Phoenix, so some have less than the original.
+`engine/plugins/illegalcord/_runtime`. NameChanger is a
+port of [Larpcord's](https://github.com/aquaxs1/Larpcord), GPL-3.0-or-later. What a plugin did by patching Discord's web page can't happen in Phoenix, so some have less than the original.
 They were tested with made-up data, not on a real account.
 
 Equicord-2 is not finished either. **47 of its plugins are marked `not working yet`**: they are listed and may have settings, but do nothing
@@ -155,7 +156,6 @@ in Phoenix yet. The ones marked `partly` have something missing. [Equicord-2's o
 | FrequentQuickSwitcher | Equicord | not working yet | Rewrites and filters the quick switcher results to be your most frequent channels |
 | FriendCodes | Equicord | not working yet | Generate FriendCodes to easily add friends |
 | FriendInvites | Vencord |  | Create and manage friend invite links via slash commands (/create friend invite, /view friend invites, /revoke friend invites). |
-| FriendshipRanks | Equicord |  | Adds badges showcasing how long you have been friends with a user for |
 | FriendTags | Equicord | partly | Allows you to filter by custom tags in the quick switcher by starting a search with & |
 | FullSearchContext | Vencord | partly | Makes the message context menu in message search results have all options you'd expect |
 | FullVCPFP | Equicord | partly | Makes avatars take up the entire vc tile |
@@ -243,6 +243,7 @@ in Phoenix yet. The ones marked `partly` have something missing. [Equicord-2's o
 | MusicRichPresence | Vencord |  | Rich Presence for Last.FM/Listenbrainz |
 | MutedServersActivityBadge | Vencord | not working yet | Keeps the servers activity badge visible even when server is muted. |
 | MutualGroupDMs | Vencord | partly | Shows mutual group dms in profiles |
+| NameChanger | Larpcord |  | Change your display name and username locally. Only you see it, your account stays the same. |
 | NeverPausePreviews | Equicord |  | Prevents in-call/PiP previews (screenshare, streams, etc) from pausing even if the client loses focus |
 | NewGuildSettings | Vencord, changed by Equicord | partly | Automatically mute new servers and change various other settings upon joining |
 | NewPluginsManager | Equicord | partly | Utility that notifies you when new plugins are added to Equicord |
@@ -460,4 +461,4 @@ in Phoenix yet. The ones marked `partly` have something missing. [Equicord-2's o
 | StereoScreenshareAudio | It changes the browser's WebRTC. Phoenix has its own voice engine |
 | WebRTCLeakPrevent | It wraps the browser's WebRTC. Phoenix has its own voice engine |
 | Stalker, Surveillance, MassMention, NitroSniper, NitroSniper Nighty Ver, GhostSelfbot | Declined: they spam, spy on people or take over an account |
-| AutoModBypass, FakeMuteAndDeafen, MutualScanner, PlatformIndicatorsSpoofer | Removed at the maintainer's request, see docs/REMOVED_PLUGINS.md |
+| AutoModBypass, FakeMuteAndDeafen, FriendshipRanks, MutualScanner, PlatformIndicatorsSpoofer | Removed at the maintainer's request, see docs/REMOVED_PLUGINS.md |

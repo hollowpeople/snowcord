@@ -1,4 +1,5 @@
 AutoModBypass
 FakeMuteAndDeafen
+FriendshipRanks
 MutualScanner
 PlatformIndicatorsSpoofer

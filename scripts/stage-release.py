@@ -1,6 +1,6 @@
 """Stage Snowcord release assets locally. Never contacts GitHub or runs what it stages.
 
-python scripts/stage-release.py --output .build/releases/1.0.0 --version 1.0.0 [--launcher]
+python scripts/stage-release.py --output .build/releases/1.0.1 --version 1.0.1 [--launcher]
 """
 import argparse
 import hashlib

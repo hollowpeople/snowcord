@@ -69,6 +69,8 @@ pub fn parse(bytes: &[u8]) -> Result<Available, String> {
             }
             continue;
         }
+        // Those before 1.0.0 need Sunbird. They are no update for this Snowcord, however new they are.
+        if tag.strip_prefix('v').and_then(version).is_some_and(|number| number < (1, 0, 0)) { continue; }
         let Some(asset) = assets.iter().find(|a| a["name"] == INSTALLER && a["state"] == "uploaded") else { continue; };
         let published = release["published_at"].as_str().ok_or("Release has no publication date")?;
         if published.len() != 20 || !published.ends_with('Z') { return Err("Release has an invalid publication date".into()); }
@@ -140,6 +142,31 @@ impl Work {
     }
 }
 impl Drop for Work { fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); } }
+
+/// Puts the launcher in, and leaves one that updated itself. One from the Snowcord that needed Sunbird goes, since it
+/// refuses this Snowcord.
+#[cfg(any(feature = "bundle-launcher", test))]
+pub(crate) fn install_launcher(target: &Path, bytes: &[u8]) -> Result<(), String> {
+    const NEEDS_SUNBIRD: &[u8] = b"sunbird-windows-x86_64.exe";
+    let old = fs::read(target).is_ok_and(|there| crate::places::holds(&there, NEEDS_SUNBIRD));
+    if target.is_file() && !old { return Ok(()); }
+    let work = Work::new(target.parent().ok_or("Missing launcher folder")?)?;
+    let staged = work.0.join("launcher.exe");
+    fs::write(&staged, bytes).map_err(|e| e.to_string())?;
+    // Windows lets a program that is open be renamed, not replaced.
+    let aside = target.with_extension("old");
+    if old {
+        let _ = fs::remove_file(&aside);
+        fs::rename(target, &aside).map_err(|e| format!("Could not replace the old Snowcord Launcher: {e}"))?;
+    }
+    let done = match fs::hard_link(staged, target) {
+        Err(_) if target.is_file() => Ok(()),
+        done => done.map_err(|e| format!("Could not save Snowcord Launcher: {e}")),
+    };
+    if done.is_err() && old { let _ = fs::rename(&aside, target); }
+    let _ = fs::remove_file(aside);
+    done
+}
 
 fn record(root: &Path, discord: &Path) -> PathBuf {
     let path = discord.to_string_lossy().replace('/', "\\").to_lowercase();

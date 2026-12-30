@@ -48,7 +48,7 @@ Two jobs can run at once. Input files are limited to 8 MiB. Each axis is limited
   - Check card descriptions, the NEW badge, required switches, settings and Back in Phoenix. Continue should save the reviewed plugins and settings.
 
 - Badges
-  - Check round FriendshipRanks and GlobalBadges icons in profiles and the Badge Directory on Windows, Linux and macOS. Without a profile id, check that the directory shows your badges. Check both GlobalBadges copy actions and the server invite modal in settings.
+  - Check round GlobalBadges icons in profiles and the Badge Directory on Windows, Linux and macOS. Without a profile id, check that the directory shows your badges. Check both GlobalBadges copy actions and the server invite modal in settings.
 
 - Images
   - GifMaker on a message attachment, including font selection, wrapping, resizing and saving an animated GIF

@@ -17,7 +17,7 @@ Covers the 120 upstream plugins that have no webpack patches. Their ports match 
 | | collapsibleUi | managed style (port uses `styles.register`) |
 | | quickThemeSwitcher | themes |
 | MessagePopover | baseDecoder, downloadAllAttachments, husk, unitConverter, translatePlus, repeatMessages, quickMention, addAttachments, translate, triviaAI | popover button |
-| MessageDecorations | showBadgesInChat, streaks, friendshipRanks (icon), showRolesInChat (role indicator) | decoration next to the name |
+| MessageDecorations | showBadgesInChat, streaks, showRolesInChat (role indicator) | decoration next to the name |
 | ProfileCollections | reviewDB | profile card |
 
 ## Missing pieces

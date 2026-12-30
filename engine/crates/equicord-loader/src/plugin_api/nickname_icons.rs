@@ -241,6 +241,12 @@ fn resolve(user: u64) -> Vec<Icon> {
     icons
 }
 
+/// The user whose profile is drawn, or 0.
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(crate) fn drawn_profile() -> u64 {
+    native::PROFILE.get()
+}
+
 pub fn install(image: &crate::utils::image::Image) -> String {
     #[cfg(any(
         all(target_arch = "x86_64", any(windows, target_os = "linux")),
@@ -315,7 +321,7 @@ mod native {
     static CARD_LAST: AtomicBool = AtomicBool::new(false);
     static APPEND_NAME: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
 
-    thread_local! { static PROFILE: Cell<u64> = const { Cell::new(0) }; }
+    thread_local! { pub(super) static PROFILE: Cell<u64> = const { Cell::new(0) }; }
 
     fn references(image: &Image, label: &[u8], prefix: usize) -> BTreeSet<usize> {
         image

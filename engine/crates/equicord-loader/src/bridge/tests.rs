@@ -7540,7 +7540,6 @@ fn batch6_badges_timezones_voice_and_profile_plugins() {
 
     for p in [
         "GlobalBadges",
-        "FriendshipRanks",
         "Timezones",
         "UserVoiceShow",
         "CopyProfileColors",
@@ -7572,7 +7571,7 @@ fn batch6_badges_timezones_voice_and_profile_plugins() {
         "Timezones.resetDatabaseTimezone",
     );
 
-    // GlobalBadges and FriendshipRanks answer for user 200 once asked.
+    // GlobalBadges answers for user 200 once asked.
     crate::plugin_api::badges::get_for_user("200", "");
     rig.after(
         "equicord:badges",
@@ -7588,10 +7587,6 @@ fn batch6_badges_timezones_voice_and_profile_plugins() {
     assert!(
         ids.contains(&"global_badges_badge_0"),
         "missing global badge in {ids:?}"
-    );
-    assert!(
-        ids.contains(&"friendship_ranks_badge_6"),
-        "missing friendship rank badge in {ids:?}"
     );
 
     crate::api::state::reset();

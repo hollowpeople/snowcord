@@ -7,7 +7,7 @@ folder on this computer, checks them and writes their checksums. It contacts nob
 bash scripts/engine.sh build
 bash scripts/installer.sh build
 bash scripts/installer.sh launcher
-python scripts/stage-release.py --output .build/releases/1.0.0 --version 1.0.0 --launcher
+python scripts/stage-release.py --output .build/releases/1.0.1 --version 1.0.1 --launcher
 ```
 
 Commit first, so that the manifest and the build name the right commit. The folder must be new or empty. It then holds:

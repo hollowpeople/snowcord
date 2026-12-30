@@ -39,6 +39,9 @@ bash scripts/installer.sh build
 Settings, all optional: `J` is how many jobs Cargo runs,
 `LEGALCORD_BUILD` a folder on another drive for the build files, which take several GB.
 
+`scripts/installer.sh build` builds Snowcord Launcher first and embeds it in the installer. Both get the Snowcord icon through
+`zig rc`, so set `ZIG_EXE` as above or put Zig on PATH.
+
 The first build of anything is slow, since every library is built too. Later ones are much quicker.
 On a computer with 8 GB of memory, don't run two builds at once.
 

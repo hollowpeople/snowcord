@@ -107,7 +107,7 @@ Import the API like Equicord does. The `@api/*` and `@utils/*` modules are in `p
 | Add items to the server list | `addServerListElement` from `@api/ServerList` | `plugins/hideServers` |
 | Add icons after nicknames, sections to profiles or items to the member list | `addNicknameIcon` from `@api/NicknameIcons`, `renderProfileSection` in the manifest or `addProfileSection` from `@api/ProfileSections`, `addMemberListItem` from `@api/MemberList` | `plugins/ghosted`, `plugins/voiceStats`, `plugins/memberCount` |
 | Add icons and text after names in the member list and the DM list | `renderMemberListDecorator` in the manifest, or `addMemberListDecorator` from `@api/MemberListDecorators` | `plugins/platformIndicators` |
-| Add badges to the badge row of user profiles | `userProfileBadges` in the manifest, or `addProfileBadge` from `@api/Badges` | `plugins/friendshipRanks` |
+| Add badges to the badge row of user profiles | `userProfileBadges` in the manifest, or `addProfileBadge` from `@api/Badges` | `plugins/globalBadges` |
 | Watch Phoenix window keys | `addKeyListener` and `removeKeyListener` from `@api/Keyboard`. Use `{ passive: true }` for portable keydown listeners. Text focus and keydown cancellation require Windows or Linux x64. | `plugins/partyMode`, `plugins/recentDMSwitcher` |
 | Know when the mouse wheel or a touchpad scrolls | the `equicord:wheel` event | `plugins/idleAutoRestart` |
 | Watch mouse buttons going up, and keep a release from Phoenix | the `equicord:mouseup` and `equicord:auxclick` events | `plugins/noMiddleClickPaste` |

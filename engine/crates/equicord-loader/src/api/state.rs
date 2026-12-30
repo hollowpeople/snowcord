@@ -7,7 +7,7 @@
 // rather than `serde_json::Value` BTreeMap trees (~8-12x lower memory footprint on large
 // signed-in accounts, and zero re-serialization overhead on JS store queries).
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
@@ -117,6 +117,7 @@ struct ClientState {
     user_order: VecDeque<String>,
     guilds: HashMap<String, Box<str>>,
     guild_owners: HashMap<u64, u64>,
+    own_nicknames: HashSet<u64>,
     channels: HashMap<String, (Option<String>, Box<str>)>,
     read_states: ReadStates,
     relationships: HashMap<String, (Option<u64>, Box<str>)>,
@@ -181,6 +182,7 @@ impl Default for ClientState {
             user_order: VecDeque::new(),
             guilds: HashMap::new(),
             guild_owners: HashMap::new(),
+            own_nicknames: HashSet::new(),
             channels: HashMap::new(),
             read_states: ReadStates::default(),
             relationships: HashMap::new(),
@@ -555,6 +557,7 @@ fn record_guild(state: &mut ClientState, guild: &Value, self_member: Option<Valu
             .unwrap_or_default(),
     };
     if let Some(me) = self_member {
+        record_own_nickname(&mut state.own_nicknames, gid, &me);
         put_self_member(&mut members, me);
     }
     let summary = json!({
@@ -582,6 +585,15 @@ fn member_user_id(member: &Value) -> Option<&str> {
         .and_then(|u| u.get("id"))
         .or_else(|| member.get("user_id"))
         .and_then(Value::as_str)
+}
+
+fn record_own_nickname(own: &mut HashSet<u64>, guild: &str, me: &Value) {
+    let Ok(guild) = guild.parse() else { return };
+    if me["nick"].as_str().is_some_and(|nick| !nick.is_empty()) {
+        own.insert(guild);
+    } else {
+        own.remove(&guild);
+    }
 }
 
 fn put_self_member(members: &mut Vec<Value>, me: Value) {
@@ -730,6 +742,7 @@ pub fn ingest(event: &str, data_json: &str) {
             state.user_order.clear();
             state.guilds.clear();
             state.guild_owners.clear();
+            state.own_nicknames.clear();
             state.channels.clear();
             state.relationships.clear();
             state.voice_states.clear();
@@ -892,6 +905,7 @@ pub fn ingest(event: &str, data_json: &str) {
                 if let Some(fields) = me.as_object_mut() {
                     fields.remove("guild_id");
                 }
+                record_own_nickname(&mut state.own_nicknames, gid, &me);
                 put_self_member(members, me);
                 *raw = compact(&g);
             }
@@ -920,6 +934,7 @@ pub fn ingest(event: &str, data_json: &str) {
                 state.guilds.remove(id);
                 if let Ok(id) = id.parse() {
                     state.guild_owners.remove(&id);
+                    state.own_nicknames.remove(&id);
                 }
                 let removed_channels: Vec<String> = state
                     .channels
@@ -2161,6 +2176,16 @@ pub fn activities(user_id: u64) -> Vec<Value> {
         },
         None => Vec::new(),
     }
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn own_id() -> Option<u64> {
+    with_state(|s| s.me_id.as_deref()?.parse().ok()).flatten()
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn has_own_nickname(guild_id: u64) -> bool {
+    with_state(|s| s.own_nicknames.contains(&guild_id)).unwrap_or(false)
 }
 
 pub fn is_guild_owner(guild_id: u64, user_id: u64) -> bool {

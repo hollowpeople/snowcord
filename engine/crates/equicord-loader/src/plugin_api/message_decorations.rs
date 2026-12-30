@@ -1319,6 +1319,12 @@ thread_local! {
     static RENDERING_ROW: Cell<(u64, u64)> = const { Cell::new((0, 0)) };
 }
 
+/// The channel and the message of the row that is drawn, until its header is done.
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(crate) fn rendering_row() -> (u64, u64) {
+    RENDERING_ROW.get()
+}
+
 static HEADER_DECORATIONS: AtomicBool = AtomicBool::new(false);
 
 struct HeaderDecorations {

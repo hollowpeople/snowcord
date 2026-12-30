@@ -42,6 +42,8 @@ pub mod messages;
 pub mod mic_loopback_tester;
 pub mod middle_click_tweaks;
 pub mod native_audio;
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub mod name_changer;
 pub mod never_pause_previews;
 pub mod no_mosaic;
 pub mod no_role_headers;

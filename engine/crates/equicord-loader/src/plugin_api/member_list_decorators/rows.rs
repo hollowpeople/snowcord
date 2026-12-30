@@ -164,6 +164,11 @@ extern "C-unwind" fn name_detour(
     // SAFETY: set before the entry is patched.
     let original: extern "C-unwind" fn(u64, usize, usize, usize, usize, usize) -> usize =
         unsafe { transmute(NAME_TRAMP.load(Ordering::Acquire)) };
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    // SAFETY: the row passes the text it built for this call.
+    unsafe {
+        crate::patches::name_changer::member_name(user, name as *mut [usize; 3])
+    };
     let element = original(user, name, looks, extra, font, flag);
     let row = BUILDING
         .take()
