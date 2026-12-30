@@ -8,6 +8,7 @@ use std::time::Instant;
 use iced_x86::{Mnemonic, Register};
 
 use crate::components::gpui::surface_hooks;
+use crate::patches::image_filename::{self, MESSAGE};
 use crate::patches::locate::{functions_referencing, x86_code, x86_entry};
 use crate::plugin_api::message_decorations;
 use crate::utils::arguments::{self, Refusal};
@@ -303,15 +304,24 @@ impl Drop for RestoreChannel {
     }
 }
 
+struct RestoreMessage(u64);
+
+impl Drop for RestoreMessage {
+    fn drop(&mut self) {
+        MESSAGE.set(self.0);
+    }
+}
+
 extern "C-unwind" fn render_body(body: *const u8, context: usize, flags: u8) -> usize {
     let sites = BODY.get().unwrap();
     // SAFETY: locate_body checks the outer call and its three arguments.
     let original: extern "C-unwind" fn(*const u8, usize, u8) -> usize = unsafe { std::mem::transmute(sites.render) };
+    // SAFETY: the outer call borrows the body whose ID feeds both attachment and forwarded message builders.
+    let message = unsafe { body.add(sites.message).cast::<u64>().read_unaligned() };
+    let _shown = RestoreMessage(MESSAGE.replace(message));
     if !READY.load(Ordering::Acquire) || !crate::api::settings_model::get_or("plugins.BlurNSFW.enabled", false) {
         return original(body, context, flags);
     }
-    // SAFETY: the outer call borrows the body whose ID feeds both attachment and forwarded message builders.
-    let message = unsafe { body.add(sites.message).cast::<u64>().read_unaligned() };
     let channel = message_decorations::rendered_channel(message).unwrap_or_default();
     let _restore = RestoreChannel(CHANNEL.replace(channel));
     original(body, context, flags)
@@ -337,6 +347,12 @@ pub(crate) fn pointer(window: usize, point: Option<[f32; 2]>) {
     if redraw {
         surface_hooks::redraw_surfaces();
     }
+}
+
+extern "C-unwind" fn append_embed(parent: usize, child: usize) -> usize {
+    let parent = append(parent, child);
+    // SAFETY: the tile call returns the parent it owns.
+    unsafe { image_filename::embed_tile(parent) }
 }
 
 extern "C-unwind" fn append(parent: usize, child: usize) -> usize {
@@ -414,7 +430,12 @@ pub(super) fn install(image: &Image) -> Result<(), String> {
     }
     hook::replace_direct_call(image, sites.paint, sites.filter, paint as *const () as usize, || Ok(()))?;
     for site in sites.tiles {
-        hook::replace_direct_call(image, site, sites.append, append as *const () as usize, || Ok(()))?;
+        let tile = if image_filename::draws_attachments(image, site) {
+            append
+        } else {
+            append_embed
+        };
+        hook::replace_direct_call(image, site, sites.append, tile as *const () as usize, || Ok(()))?;
     }
     READY.store(true, Ordering::Release);
     crate::plugins::natives::register("mediaHoverBlur", |_| Ok(true.into()));

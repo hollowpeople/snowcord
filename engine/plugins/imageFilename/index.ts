@@ -2,7 +2,7 @@ import { definePluginSettings } from "@api/Settings";
 import { MessageStore, SelectedChannelStore } from "@api/Stores";
 import { copyToClipboard } from "@utils/clipboard";
 import { Devs } from "@utils/constants";
-import { showToast } from "@utils/native";
+import { imageTooltips, showToast } from "@utils/native";
 import definePlugin, { OptionType } from "@utils/types";
 
 const settings = definePluginSettings({
@@ -59,7 +59,7 @@ function imageTitles(message: Record<string, any>) {
 
 definePlugin({
     name: "ImageFilename",
-    description: "Show image filenames and GIF links in the message hover menu.",
+    description: "Display the file name of images & GIFs as a tooltip when hovering over them",
     tags: ["Media", "Utility"],
     authors: [Devs.Ven],
     isVencord: true,
@@ -89,7 +89,7 @@ definePlugin({
         icon: "icons/Image.svg",
         render(message) {
             const msg = message.attachments || message.embeds ? message : MessageStore.getMessage(message.channel_id, message.id);
-            if (!msg) return null;
+            if (!msg || imageTooltips?.()) return null;
             const titles = new Set(imageTitles(msg).values());
             if (!titles.size) return null;
             const label = [...titles].join("\n");
@@ -104,7 +104,7 @@ definePlugin({
     },
 
     renderMessageAccessory({ message }) {
-        if (!message) return null;
+        if (!message || imageTooltips?.()) return null;
         const images = imageTitles(message);
         if (!images.size) return null;
         return {

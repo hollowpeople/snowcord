@@ -1055,6 +1055,8 @@ declare namespace Equicord {
         /** Whether the anonymise button is on for each upload the composer shows, in the order the message sends them. */
         anonymisedUploads?(): boolean[];
         mediaHoverBlur?(): boolean;
+        /** Whether pictures in messages get their name as a tooltip while ImageFilename is on. */
+        imageTooltips?(): boolean;
         setChannelBadges?(badges: Record<string, { text: string; color: string; defaultColor?: string; }> | null, single?: boolean): boolean;
         setChannelTyping?(channels: Record<string, ChannelTypingIndicator> | null): void;
         setChannelUnread?(counts: Record<string, number> | null, limit?: boolean): void;

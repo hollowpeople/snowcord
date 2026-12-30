@@ -24310,46 +24310,58 @@ fn reaction_timestamps_only_show_observed_reactions_still_on_the_message() {
 }
 
 #[test]
-fn reveal_all_spoilers_scopes_text_to_the_clicked_message_or_channel_snapshot() {
-    use crate::plugin_api::{extensions, message_accessories};
+fn reveal_all_spoilers_uncovers_the_clicked_message_or_the_loaded_ones() {
+    use crate::api::{gateway, state};
     let mut rig = Rig::new();
-    crate::api::state::reset();
+    state::reset();
+    gateway::enable_local();
     rig.builtin("RevealAllSpoilers");
-    for (id, content) in [
-        ("1", "||one|| and ||two||"),
-        ("2", "||three||"),
-        ("3", r#"`||code||` \||escaped||"#),
-    ] {
-        crate::api::state::ingest(
+    let ids = ["111111111111111121", "111111111111111122", "111111111111111123"];
+    for (id, content) in ids
+        .into_iter()
+        .zip(["||one|| and ||*two*||", "||three||", r#"`||code||` \||escaped||"#])
+    {
+        state::ingest(
             "MESSAGE_CREATE",
-            &json!({"channel_id":"12","id":id,"content":content}).to_string(),
+            &json!({"channel_id":"100000000000000012","id":id,"content":content}).to_string(),
         );
     }
-    let render = |rig: &mut Rig, id| {
-        let nodes = || message_accessories::resolve(12, id, extensions::visible_for_slot("message_accessory"), || None);
-        nodes();
-        rig.pump();
-        nodes()
-            .into_iter()
-            .filter_map(|node| node.entry)
-            .find(|e| e.owner == "RevealAllSpoilers")
-            .map(|e| e.meta["node"].clone())
-    };
     let click = |id, shift| {
-        json!({"channelId":"12","messageId":id,"event":{"button":0,"ctrlKey":true,"shiftKey":shift}}).to_string()
+        json!({"channelId":"100000000000000012","messageId":id,"event":{"button":0,"ctrlKey":true,"shiftKey":shift}})
+            .to_string()
     };
-    assert!(render(&mut rig, 1).is_none());
-    rig.before("equicord:message-click", &click("1", false));
-    assert_eq!(render(&mut rig, 1).unwrap()["children"][1]["text"], "two");
-    assert!(render(&mut rig, 2).is_none());
-    rig.before("equicord:message-click", &click("1", true));
-    assert_eq!(render(&mut rig, 2).unwrap()["children"][0]["text"], "three");
-    assert!(render(&mut rig, 3).is_none());
-    rig.after("MESSAGE_UPDATE", r#"{"id":"2","content":"||changed||"}"#);
-    assert!(render(&mut rig, 2).is_none());
+    let shown = || {
+        let mut shown = Vec::new();
+        while gateway::has_local_frames() {
+            let frame = gateway::next_local_frame().unwrap();
+            let event: Value = serde_json::from_slice(&frame.bytes).unwrap();
+            assert_eq!(event["t"], "MESSAGE_UPDATE");
+            shown.push(event["d"]["content"].as_str().unwrap().to_owned());
+        }
+        shown.sort_unstable();
+        shown
+    };
+    rig.before("equicord:message-click", &click(ids[0], false));
+    rig.pump();
+    assert_eq!(shown(), ["one and *two*"]);
+    assert_eq!(
+        state::query("message", "100000000000000012", ids[0])["content"],
+        "||one|| and ||*two*||"
+    );
+    rig.before("equicord:message-click", &click(ids[0], false));
+    rig.pump();
+    assert_eq!(shown(), ["||one|| and ||*two*||"]);
+    rig.before("equicord:message-click", &click(ids[2], false));
+    rig.pump();
+    assert!(shown().is_empty());
+    rig.before("equicord:message-click", &click(ids[0], true));
+    rig.pump();
+    assert_eq!(shown(), ["one and *two*", "three"]);
     rig.after("equicord:channel-select", r#"{"channelId":"99"}"#);
-    assert!(render(&mut rig, 1).is_none());
-    crate::api::state::reset();
+    rig.pump();
+    assert_eq!(shown(), ["||one|| and ||*two*||", "||three||"]);
+    gateway::disable_local();
+    state::reset();
 }
 
 #[test]

@@ -1,6 +1,6 @@
 import { updateMessage } from "@api/MessageUpdater";
 
-export function createMessageDisplay() {
+export function createMessageDisplay(limit = 32) {
     const displayed = new Map<string, { channelId: string; original: string; text: string; }>();
 
     function restore(messageId: string) {
@@ -11,12 +11,14 @@ export function createMessageDisplay() {
     }
 
     return {
+        has: (messageId: string, original: string) => displayed.get(messageId)?.original === original,
+        restore,
         set(channelId: string, messageId: string, original: string, text: string) {
             const previous = displayed.get(messageId);
             if (previous && previous.original !== original) displayed.delete(messageId);
             if (text === original) return restore(messageId);
             if (previous && previous.original === original && previous.text === text) return;
-            if (!displayed.has(messageId) && displayed.size >= 32) restore(displayed.keys().next().value!);
+            if (!displayed.has(messageId) && displayed.size >= limit) restore(displayed.keys().next().value!);
             if (updateMessage(channelId, messageId, { __equicordDisplayContent: { original, text } })) {
                 displayed.set(messageId, { channelId, original, text });
             }

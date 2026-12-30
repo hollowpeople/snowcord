@@ -742,6 +742,8 @@ fn on_attach() {
     }
     checkpoint("surface hooks");
     if let Some(image) = &host {
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        status.push(patches::image_filename::install(image));
         status.push(patches::blur_nsfw::install(image));
     }
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
