@@ -7,21 +7,21 @@
 
 ## How to install and update
 
-**[Download the stable installer for Windows x64](https://github.com/hollowpeople/snowcord/releases/latest/download/Snowcord.Installer.exe)** · [Release notes](https://github.com/hollowpeople/snowcord/releases/tag/v0.1.7) · [Installation guide](docs/INSTALL.md)
+**[Download the stable installer for Windows x64](https://github.com/hollowpeople/snowcord/releases/latest/download/Snowcord.Installer.exe)** · [Release notes](https://github.com/hollowpeople/snowcord/releases/tag/v0.1.8) · [Installation guide](docs/INSTALL.md)
 
-### Stable v0.1.7
+### Stable v0.1.8
 
 1. Install Discord Phoenix separately and close it.
 2. Run **Snowcord.Installer.exe** once. Confirm the Phoenix folder and select **Install Snowcord**.
 3. Open **Snowcord Launcher** from the Start menu and select **Launch Snowcord**.
 4. Open **User Settings → Snowcord Settings → Plugins** and enable the plugins you want.
 
-The installer includes Launcher v0.6.1 and [261 plugins](https://github.com/hollowpeople/snowcord/blob/v0.1.7/PLUGINS.md).
+The installer includes Launcher v0.6.1 and [262 plugins](https://github.com/hollowpeople/snowcord/blob/v0.1.8/PLUGINS.md).
 It reuses Sunbird or downloads and verifies a private copy automatically. If setup reports a conflict, choose a clean Phoenix folder or uninstall the conflicting modification first.
 
 **Already using stable Snowcord?** Open the launcher and choose **Check for updates**. Close Phoenix before selecting **Update Snowcord**. For the launcher itself, choose **Preferences → Update launcher**. [Launcher guide](docs/LAUNCHER.md)
 
-This update adds the SC logo, a longer black intro and wider controls. Snowcord settings use Discord's default accents. The ice-blue taskbar icon stays. FriendshipRanks and its Blooming label have been removed.
+v0.1.8 adds **NameChanger** for Windows x64. Enable it in **Plugins** to set a local display name and username. Clear both fields to restore Discord’s names.
 
 ### Testing v1.0.0
 

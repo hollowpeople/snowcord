@@ -1,7 +1,7 @@
 # Snowcord Launcher
 
 
-For stable v0.1.7, run **Snowcord Installer** once. Open **Snowcord Launcher** from the Start menu for later updates.
+For stable v0.1.8, run **Snowcord Installer** once. Open **Snowcord Launcher** from the Start menu for later updates.
 
 Launcher 0.6.1 and the matching installer use a dark split layout, the SC logo, a serif headline, raised buttons, ambient glow and falling snow. Preferences let you turn off snowfall, glow, interface animations and automatic update checks. Preferences are saved locally; manual update checks remain available. The system headline font is loaded at runtime and is not redistributed.
 It is a portable Windows launcher. Starting with 0.5.0, it can replace itself after you choose Update launcher; keep it in a writable folder.

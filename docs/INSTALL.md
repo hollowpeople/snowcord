@@ -1,13 +1,13 @@
 # How to install and update Snowcord
 
-## Stable v0.1.7
+## Stable v0.1.8
 
 For [v1.0.0 prerelease](#v100-prerelease), use the separate downloads below. These steps cover stable Windows x64. If you already have the stable launcher, skip to **Later updates**.
 
 ### First installation - run the installer once
 
 1. Close Discord Phoenix. If you don't have Discord Phoenix yet, install it separately first.
-2. Run [Snowcord.Installer.exe](https://github.com/hollowpeople/snowcord/releases/download/v0.1.7/Snowcord.Installer.exe), confirm the Phoenix folder and choose **Install Snowcord**.
+2. Run [Snowcord.Installer.exe](https://github.com/hollowpeople/snowcord/releases/download/v0.1.8/Snowcord.Installer.exe), confirm the Phoenix folder and choose **Install Snowcord**.
 3. Open **Snowcord Launcher** from the Start menu and choose **Launch Snowcord**.
 4. In Discord, open **User Settings → Snowcord Settings → Plugins** and enable the plugins you want.
 
