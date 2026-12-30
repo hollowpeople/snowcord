@@ -47,7 +47,7 @@ def stage(args):
              "source.tar.gz": dist / "source.tar.gz", "README.md": ROOT / "docs/INSTALL.md"}
     if args.launcher:
         names["Snowcord.Launcher.exe"] = dist / "Snowcord Launcher.exe"
-    user = re.compile(rb"[\\/]users[\\/][^\\/\0]{1,40}[\\/]", re.I)
+    user = re.compile(rb"[a-z]:[\\/]{1,2}users[\\/]{1,2}[^\\/\0]{1,40}[\\/]", re.I)
     assets = []
     for name, path in names.items():
         if name.endswith((".exe", ".dll")) and (found := user.search(path.read_bytes())):

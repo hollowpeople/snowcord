@@ -14,6 +14,10 @@ runs on the engine of [Equicord-2](https://github.com/Equicord/Equicord-2), and 
 
 **Run the installer once. Use the launcher for every update after that.**
 
+> [!NOTE]
+> This page describes Snowcord 1.0.0, which is still a pre-release: get its files from [v1.0.0](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.0).
+> The latest stable release, v0.1.6, still needs Sunbird. The launcher doesn't offer pre-releases.
+
 1. Close Discord Phoenix. You need nothing else besides Discord Phoenix itself.
 2. Download `Snowcord.Installer.exe` and `Snowcord.Launcher.exe` from the [latest stable release](https://github.com/hollowpeople/snowcord/releases/latest).
 3. Open the installer, confirm the Discord Phoenix folder and select **Install Snowcord**. It opens Discord again if it was open.
