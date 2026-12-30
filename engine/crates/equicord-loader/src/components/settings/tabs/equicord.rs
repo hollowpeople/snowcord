@@ -615,10 +615,9 @@ pub fn render(g: &Gpui) -> Div {
     );
     let snowcord = g.child(
         snowcord,
-        g.action_row(
-            false,
-            None,
-            &[("\u{2003}\u{2002}Donate", "icons/HeartOutline.svg", 47.0, snowcord_donate)],
+        g.action_row_for(
+            "snowcord-donate",
+            ("\u{2003}\u{2002}Donate", "icons/HeartOutline.svg", 47.0, snowcord_donate),
         ),
     );
 

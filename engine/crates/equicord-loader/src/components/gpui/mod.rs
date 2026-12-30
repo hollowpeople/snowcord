@@ -3049,7 +3049,12 @@ impl Gpui {
         backplate: Option<[f32; 4]>,
         actions: &[(&'static str, &'static str, f32, fn())],
     ) -> Div {
-        self.action_row_sized(equal_width.then(|| actions.len().max(1)), backplate, actions)
+        self.action_row_sized(equal_width.then(|| actions.len().max(1)), backplate, None, actions)
+    }
+
+    // For a button whose label is already on the page: the label is the element ID otherwise.
+    pub fn action_row_for(&self, id: &'static str, action: (&'static str, &'static str, f32, fn())) -> Div {
+        self.action_row_sized(None, None, Some(id), &[action])
     }
 
     #[allow(clippy::type_complexity)]
@@ -3057,7 +3062,7 @@ impl Gpui {
         let columns = columns.max(1);
         let mut grid = self.stack(0.0);
         for chunk in actions.chunks(columns) {
-            grid = self.child(grid, self.action_row_sized(Some(columns), None, chunk));
+            grid = self.child(grid, self.action_row_sized(Some(columns), None, None, chunk));
         }
         grid
     }
@@ -3067,6 +3072,7 @@ impl Gpui {
         &self,
         columns: Option<usize>,
         backplate: Option<[f32; 4]>,
+        id: Option<&'static str>,
         actions: &[(&'static str, &'static str, f32, fn())],
     ) -> Div {
         let equal_width = columns.is_some();
@@ -3101,7 +3107,10 @@ impl Gpui {
                     style.background(color);
                 });
             }
-            let button = self.button(cell, label, 1, click);
+            let button = match id {
+                Some(id) => self.any_button(cell, id, label, 1, [click as usize, 0, 0], &BUTTON_CALLBACK),
+                None => self.button(cell, label, 1, click),
+            };
             if icon.is_empty() {
                 row = self.child(row, button);
                 continue;
