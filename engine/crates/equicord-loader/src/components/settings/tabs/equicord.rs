@@ -21,6 +21,7 @@ const SURFACE: [f32; 4] = [0.65, 0.08, 0.52, 0.05];
 const TEXT: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 const MUTED: [f32; 4] = [0.0, 0.0, 0.86, 1.0];
 const BLUE: [f32; 4] = [0.60, 0.85, 0.65, 1.0];
+const SNOWCORD_DONATION_URL: &str = "https://nowpayments.io/donation/snowcord";
 
 static RESTART: AtomicBool = AtomicBool::new(false);
 
@@ -96,6 +97,10 @@ fn open_source() {
 
 pub(crate) fn donate() {
     open(OsStr::new("https://github.com/sponsors/thororen1234"));
+}
+
+fn snowcord_donate() {
+    open(OsStr::new(SNOWCORD_DONATION_URL));
 }
 
 pub(crate) fn invite() {
@@ -592,7 +597,31 @@ pub fn render(g: &Gpui) -> Div {
         client = g.child(client, banner);
     }
 
-    let content = g.child(g.stack(16.0), support);
+    let snowcord = g.recognition_card(
+        artwork::SNOWCORD_SUPPORT,
+        artwork::SNOWCORD_MARK,
+        148.0,
+        [0.60, 0.20, 0.07, 1.0],
+    );
+    let snowcord = g.child(snowcord, g.card_text("Support Snowcord", 16.0, true, false));
+    let snowcord = g.child(
+        snowcord,
+        g.card_text(
+            "Help keep Snowcord's plugins, updates and Phoenix compatibility work going.",
+            14.0,
+            false,
+            false,
+        ),
+    );
+    let snowcord = g.child(
+        snowcord,
+        g.action_row_for(
+            "snowcord-donate",
+            ("\u{2003}\u{2002}Donate", "icons/HeartOutline.svg", 47.0, snowcord_donate),
+        ),
+    );
+
+    let content = g.child(g.child(g.stack(16.0), support), snowcord);
     let contributor = recognition::user().is_some_and(|user| {
         badges::for_profile(&user.to_string(), "")
             .iter()
