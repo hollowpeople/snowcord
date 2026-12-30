@@ -284,7 +284,7 @@ in Phoenix yet. The ones marked `partly` have something missing. [Equicord-2's o
 | PinIcon | Equicord | partly | Adds a pin icon to pinned messages |
 | PlainFolderIcon | Vencord |  | Dont show the small guild icons in folders |
 | PlatformIndicators | Vencord, changed by Equicord | partly | Adds platform indicators (Desktop, Mobile, Web...) to users |
-| PlatformSpoofer | Snowcord |  | Spoof what platform or device you're on |
+| PlatformSpoofer | Snowcord |  | Spoof your Discord client platform status |
 | PolishWording | Equicord |  | Tweaks your messages to make them look nicer and have better grammar. See settings |
 | PresenceLab | Snowcord |  | Local-only dashboard for operators, targets, and manually logged experimental presence sessions. |
 | PreviewMessage | Vencord | partly | Lets you preview your message before sending it. |

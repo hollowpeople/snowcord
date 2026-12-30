@@ -312,6 +312,7 @@ unsafe fn draw_window_inner(platform: usize, hwnd: Hwnd, force: bool) -> Option<
 }
 
 unsafe extern "C-unwind" fn request_layout(drawable: *mut u8, window: usize, app: usize) -> usize {
+    surface_refs::note_window(window);
     // SAFETY: the verified Drawable vtable points directly to this Win64 layout method.
     let original = unsafe { REQUEST_LAYOUT.original() };
     let identity = SURFACE_STYLE
@@ -335,6 +336,7 @@ unsafe extern "C-unwind" fn request_layout(drawable: *mut u8, window: usize, app
 }
 
 unsafe extern "C-unwind" fn div_layout(window: usize, id: *const u8, captures: *const *mut u8) -> usize {
+    surface_refs::note_window(window);
     if !captures.is_null()
         && let Some(sites) = SURFACE_STYLE.get()
     {

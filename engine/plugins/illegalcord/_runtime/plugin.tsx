@@ -11,6 +11,7 @@
 import { findOption } from "./api/Commands";
 import { addedPage } from "./coreSettings";
 import { toggleCss } from "./css";
+import { isPluginEnabled, plugins } from "./api/PluginManager";
 import { iconPath } from "./icons";
 import { Surface } from "./nodes";
 import React, { isValidElement, Root } from "./react";
@@ -245,6 +246,10 @@ export function register(plugin) {
     const definition = {
         name, description: plugin.description, authors: (plugin.authors ?? []).filter(Boolean).map(author), tags: plugin.tags, isVencord: plugin.isVencord ?? false, isModified: plugin.isModified, settings: plugin.settings?.$real ?? plugin.settings,
         async start() {
+            // As Vencord does it: turning a plugin on turns on the plugins it needs. The APIs among them are built in here.
+            for (const needed of plugin.dependencies ?? []) {
+                if (plugins[needed] && !isPluginEnabled(needed)) equicord.Settings.plugins[needed].enabled = true;
+            }
             listenForStores();
             listenForJobs();
             for (const [event, callback] of Object.entries(plugin.flux ?? {})) {

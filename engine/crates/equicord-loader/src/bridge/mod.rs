@@ -32,8 +32,43 @@ include!(concat!(env!("OUT_DIR"), "/builtin.rs"));
 // How long a Phoenix thread may wait on plugins before its data goes through unchanged.
 // One-time multi-megabyte session bootstrap payloads (READY / READY_SUPPLEMENTAL) need more
 // headroom for JSON parse/stringify across plugins than hot-path message events.
+// Gateway frames come on the gateway's own thread, so they can wait far longer than what the UI thread asks.
 const BEFORE_LIMIT: Duration = Duration::from_millis(100);
-const READY_BEFORE_LIMIT: Duration = Duration::from_millis(1500);
+const GATEWAY_BEFORE_LIMIT: Duration = Duration::from_secs(2);
+const READY_BEFORE_LIMIT: Duration = Duration::from_secs(15);
+// A plugin that hangs is stopped after this, while the others still get their turn within the event's time.
+const PLUGIN_LIMIT: Duration = Duration::from_millis(250);
+const READY_PLUGIN_LIMIT: Duration = Duration::from_secs(4);
+// How long the sign-in waits for the plugins to load. Discord closes a session that does not sign in for much longer.
+const LOAD_LIMIT: Duration = Duration::from_secs(25);
+
+static LOADED: AtomicBool = AtomicBool::new(false);
+
+/// Holds the sign-in until every plugin is loaded, so none misses it or the READY that answers it.
+pub(crate) fn wait_until_loaded() {
+    if LOADED.load(Ordering::Acquire) || !HIGH_TASKS.lock().is_ok_and(|tasks| tasks.is_some()) {
+        return;
+    }
+    let began = Instant::now();
+    while !LOADED.load(Ordering::Acquire) && began.elapsed() < LOAD_LIMIT {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let waited = began.elapsed().as_millis();
+    log(&if LOADED.load(Ordering::Acquire) {
+        format!("gateway: the sign-in waited {waited} ms for the plugins")
+    } else {
+        format!("gateway: the plugins were still loading after {waited} ms, signed in without them")
+    });
+}
+
+/// The frames plugins can't get again until the next sign-in, asked for even while the JS thread is behind.
+fn signs_in(event: &str) -> bool {
+    matches!(event, "equicord:out:IDENTIFY" | "READY" | "READY_SUPPLEMENTAL")
+}
+
+fn from_gateway(event: &str) -> bool {
+    !event.starts_with("equicord:") || signs_in(event)
+}
 
 pub(crate) fn b64_decode(s: &str) -> Vec<u8> {
     let mut out = Vec::with_capacity((s.len() / 4) * 3);
@@ -59,9 +94,14 @@ pub(crate) fn b64_decode(s: &str) -> Vec<u8> {
     out
 }
 
+fn plugin_limit(event: &str) -> Duration {
+    if signs_in(event) { READY_PLUGIN_LIMIT } else { PLUGIN_LIMIT }
+}
+
 fn before_limit(event: &str) -> Duration {
     match event {
-        "READY" | "READY_SUPPLEMENTAL" => READY_BEFORE_LIMIT,
+        _ if signs_in(event) => READY_BEFORE_LIMIT,
+        _ if from_gateway(event) => GATEWAY_BEFORE_LIMIT,
         _ => BEFORE_LIMIT,
     }
 }
@@ -406,9 +446,12 @@ fn after_taken() {
 }
 
 static STALLED: AtomicBool = AtomicBool::new(false);
+// Apart from the UI's, whose short limit would otherwise let messages past the plugins.
+static GATEWAY_STALLED: AtomicBool = AtomicBool::new(false);
 
 fn task_done() {
-    if STALLED.swap(false, Ordering::Relaxed) {
+    STALLED.store(false, Ordering::Relaxed);
+    if GATEWAY_STALLED.swap(false, Ordering::Relaxed) {
         log("plugins: the JS thread answers again, plugins see gateway data before Discord again");
     }
 }
@@ -440,7 +483,9 @@ pub(crate) fn dispatch_input_notification(event: &str) {
 }
 
 fn ask(event: &str, data: &str) -> Verdict {
-    if STALLED.load(Ordering::Relaxed) {
+    let gateway = from_gateway(event);
+    let stalled = if gateway { &GATEWAY_STALLED } else { &STALLED };
+    if !signs_in(event) && stalled.load(Ordering::Relaxed) {
         return Verdict::Pass;
     }
     let (reply, answer) = sync_channel(1);
@@ -455,10 +500,12 @@ fn ask(event: &str, data: &str) -> Verdict {
         return Verdict::Pass;
     }
     answer.recv_timeout(limit).unwrap_or_else(|_| {
-        if !STALLED.swap(true, Ordering::Relaxed) {
-            log(&format!(
-                "gateway: plugins took too long on {event}, gateway data goes through unchanged until the JS thread answers"
-            ));
+        if !stalled.swap(true, Ordering::Relaxed) {
+            if gateway {
+                log(&format!(
+                    "gateway: plugins took too long on {event}, gateway data goes through unchanged until the JS thread answers"
+                ));
+            }
             send_priority(Task::Alive);
         }
         Verdict::Pass
@@ -860,6 +907,7 @@ pub fn start() {
                 plugins::all().len(),
                 engine.active_count()
             ));
+            LOADED.store(true, Ordering::Release);
             if cfg!(feature = "dev") {
                 watch();
             }

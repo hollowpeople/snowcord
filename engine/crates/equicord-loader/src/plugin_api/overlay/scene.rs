@@ -269,18 +269,17 @@ impl Node {
             }
             Paint::Vector(asset, color) => node = g.vector(node, asset, [width, height], *color),
             Paint::Shadow(asset, slices) => {
-                // Left and right pieces keep their size and the two pixel middle stretches between them.
-                let full = 2.0 * slices.corner + 2.0;
+                // Left and right pieces keep their size and the plain middle repeats between them.
+                let full = 2.0 * slices.corner + pictures::MIDDLE;
                 let tall = height + 2.0 * slices.reach;
                 let outer = width + 2.0 * slices.reach;
                 let corner = slices.corner.min(outer / 2.0);
-                let middle = (outer - 2.0 * corner).max(0.0);
-                let mut piece = |left: f32, wide: f32, offset: f32, stretch: f32| {
+                let mut piece = |left: f32, wide: f32, offset: f32| {
                     if wide <= 0.0 {
                         return;
                     }
-                    let picture = g.style(g.filled_image(asset, [full * stretch, tall], 0.0), |style| {
-                        place(&style, [offset, 0.0, full * stretch, tall]);
+                    let picture = g.style(g.filled_image(asset, [full, tall], 0.0), |style| {
+                        place(&style, [offset, 0.0, full, tall]);
                     });
                     let window = g.style(g.child(g.div(), picture), |style| {
                         place(&style, [left - slices.reach, -slices.reach, wide, tall]);
@@ -289,16 +288,40 @@ impl Node {
                     let whole = std::mem::replace(&mut node, g.div());
                     node = g.child(whole, window);
                 };
-                piece(0.0, corner, 0.0, 1.0);
-                let stretch = middle / 2.0;
-                piece(corner, middle, -slices.corner * stretch, stretch);
-                piece(corner + middle, corner, corner - full, 1.0);
+                piece(0.0, corner, 0.0);
+                for (left, wide) in tiles(corner, outer - corner) {
+                    piece(left, wide, -slices.corner);
+                }
+                piece(outer - corner, corner, corner - full);
             }
         }
         for child in &self.children {
             node = g.child(node, child.build(g));
         }
         if self.mouse { g.block_mouse(node) } else { node }
+    }
+}
+
+/// The pieces that cover `from..to`, none wider than the plain middle of a shadow picture.
+fn tiles(from: f32, to: f32) -> impl Iterator<Item = (f32, f32)> {
+    let count = ((to - from) / pictures::MIDDLE).ceil().max(0.0) as usize;
+    (0..count).map(move |i| {
+        let left = from + i as f32 * pictures::MIDDLE;
+        (left, (to - left).min(pictures::MIDDLE))
+    })
+}
+
+#[cfg(test)]
+#[test]
+fn shadow_tiles_leave_no_gap() {
+    for to in [100.0, 164.0, 293.5, 700.0] {
+        let mut at = 100.0;
+        for (left, wide) in tiles(100.0, to) {
+            assert_eq!(left, at);
+            assert!(wide > 0.0 && wide <= pictures::MIDDLE);
+            at += wide;
+        }
+        assert_eq!(at, to);
     }
 }
 

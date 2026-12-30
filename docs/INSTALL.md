@@ -2,7 +2,7 @@
 
 ## Stable v0.1.8
 
-For [v1.0.1 prerelease](#v101-prerelease), use the separate downloads below. These steps cover stable Windows x64. If you already have the stable launcher, skip to **Later updates**.
+For [v1.0.4 prerelease](#v104-prerelease), use the separate downloads below. These steps cover stable Windows x64. If you already have the stable launcher, skip to **Later updates**.
 
 ### First installation - run the installer once
 
@@ -46,13 +46,13 @@ Email: snowcord.inquiry@gmail.com
 
 Use Preferences for snowfall, ambient glow, interface animations and automatic update checks. Manual **Check for updates** remains available when automatic checks are off. These appearance choices are saved locally and shared by the installer and launcher.
 
-## v1.0.1 prerelease
+## v1.0.4 prerelease
 
 Back up your settings first. The stable launcher skips prereleases, so get the installer from the prerelease page.
 
 1. Close Discord Phoenix. Snowcord needs no other program.
 2. Download **Snowcord.Installer.exe** from the
-   [v1.0.1 prerelease](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.1).
+   [v1.0.4 prerelease](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.4).
 3. Run **Snowcord.Installer.exe**, check your Discord Phoenix folder and click **Install Snowcord**.
 4. Start Discord as you always do. **Snowcord Launcher** in the Start menu is there for updates and repairs.
 5. In Discord, open **User Settings → Snowcord Settings → Plugins** and enable only the
@@ -68,6 +68,9 @@ Back up your settings first. The stable launcher skips prereleases, so get the i
   Discord itself. That Snowcord's launcher is replaced, and the private copy of Sunbird it downloaded is deleted.
   Your own Sunbird and its plugins stay. Settings aren't carried over.
 - Snowcord Launcher goes to `%LOCALAPPDATA%\Snowcord\Snowcord.Launcher.exe`. Installing again keeps one that updated itself.
+
+If Discord closes within a minute twice in a row, the next start turns off the plugins you added since the last start that
+kept running. Your settings are backed up first, and `crash.log` in `%LOCALAPPDATA%\Snowcord` says where it happened.
 
 If Discord updated itself and the Snowcord tabs are gone, press **Repair**. If another mod is in the same Discord,
 the installer says so and changes nothing. A Discord that Sunbird started runs with Sunbird's plugins only.

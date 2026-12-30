@@ -210,7 +210,7 @@ extern "C" fn title_post(out: *mut Div, closure: usize) {
         unsafe { out.write(row) };
     }
     #[cfg(all(windows, target_arch = "x86_64"))]
-    if let Some(layer) = gpui::overlay_metrics().and_then(|(window, view, metrics)| {
+    if let Some(layer) = gpui::overlay_metrics().or_else(crate::plugin_api::overlay::no_window).and_then(|(window, view, metrics)| {
         gpui::render_with_app(gpui::render_app(), || {
             crate::plugin_api::overlay::render(window, view, metrics)
         })

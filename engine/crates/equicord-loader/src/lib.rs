@@ -1,6 +1,7 @@
 mod api;
 mod bridge;
 mod components;
+mod crash_guard;
 mod patches;
 mod plugin_api;
 mod plugins;
@@ -118,6 +119,7 @@ fn save_active_answers(host: &Image) -> Option<String> {
 
 fn on_attach() {
     let attach_started = Instant::now();
+    crash_guard::start();
     let host = Image::host();
     let answers = host.as_ref().map(restore_answers);
     plugins::register_native();
@@ -598,6 +600,7 @@ pub extern "system" fn DllMain(_module: *mut std::ffi::c_void, reason: u32, _res
     const DLL_PROCESS_ATTACH: u32 = 1;
     if reason == DLL_PROCESS_DETACH {
         api::datastore::flush();
+        crash_guard::closed();
     } else if reason == DLL_PROCESS_ATTACH {
         if is_crash_reporter() {
             std::thread::spawn(|| log(CRASH_REPORTER_IDLE));

@@ -530,6 +530,21 @@ fn bypasses_push_fg(op: GatewayOp) -> bool {
     }
 }
 
+/// The first sign-in goes out while the plugins may still load, and one that loads after it would miss it.
+fn wait_to_sign_in(bytes: &[u8]) {
+    static WAITED: AtomicBool = AtomicBool::new(false);
+    if WAITED.load(Ordering::Relaxed) {
+        return;
+    }
+    let op = gateway::outbound_op(bytes).and_then(GatewayOp::from_code);
+    if matches!(op, Some(GatewayOp::Identify | GatewayOp::Resume)) {
+        crate::bridge::wait_until_loaded();
+        WAITED.store(true, Ordering::Relaxed);
+        let name = gateway::outbound_op(bytes).map_or("", gateway::op_name);
+        log(&format!("gateway: signing in ({name})"));
+    }
+}
+
 fn should_intercept_at_encode(bytes: &[u8]) -> bool {
     // Foreground commands already ran through `push_fg_detour`, so only protocol frames and background
     // queue commands are intercepted here. Without that hook every frame is intercepted here.
@@ -584,6 +599,8 @@ extern "C-unwind" fn encode_detour(out: *mut u8, session: *const u8, text: *mut 
     // SAFETY: installed before any gateway session runs.
     let original: EncodeOutbound = unsafe { std::mem::transmute(OUT_ENCODE_TRAMP.load(Ordering::Acquire)) };
     let screened = COMMAND_FRAME.with(|frame| frame.replace(0));
+    // SAFETY: `text` is a valid Phoenix `String`.
+    wait_to_sign_in(unsafe { phoenix_string_bytes(text) });
     // SAFETY: `text` is a valid Phoenix `String`.
     if !gateway::has_outbound_listeners() || screened == unsafe { (*text)[1] } {
         return original(out, session, text);

@@ -11859,3 +11859,138 @@ fn converted_plugins_run_on_the_real_bridge() {
         .collect();
     assert!(errors.is_empty(), "{}", errors.join("\n"));
 }
+
+#[test]
+fn the_dynamic_island_shows_in_a_call() {
+    use crate::plugin_api::overlay::{has_frame, tests::{REFUSED, VIEWPORT}};
+    const OWNER: &str = "SnowcordDynamicIsland";
+    let mut rig = Rig::new();
+    crate::api::state::reset();
+    crate::api::state::ingest(
+        "READY",
+        r#"{"user":{"id":"100000000000000001","username":"me"},"guilds":[{"id":"200000000000000001","name":"g","channels":[{"id":"300000000000000001","type":2,"name":"voice"}]}]}"#,
+    );
+    *VIEWPORT.lock().unwrap() = Some([1280, 800]);
+    REFUSED.lock().unwrap().clear();
+    rig.builtin(OWNER);
+    let run = |rig: &mut Rig, frames: usize| {
+        for _ in 0..frames {
+            std::thread::sleep(std::time::Duration::from_millis(17));
+            rig.engine.fire_all_timers();
+            rig.pump();
+        }
+    };
+    run(&mut rig, 5);
+    assert!(!has_frame(OWNER), "shown without anything to show");
+    let joined = r#"{"user_id":"100000000000000001","guild_id":"200000000000000001","channel_id":"300000000000000001","session_id":"s","self_mute":false,"self_deaf":false}"#;
+    crate::api::state::ingest("VOICE_STATE_UPDATE", joined);
+    rig.after("VOICE_STATE_UPDATE", joined);
+    run(&mut rig, 60);
+    assert!(has_frame(OWNER), "hidden in a call");
+    // Opened, in every colour.
+    for kind in ["move", "down", "up"] {
+        rig.after("equicord:overlay-pointer", &json!({ "type": kind, "x": 640, "y": 25 }).to_string());
+    }
+    for color in ["theme", "amoled", "white", "blue", "pink", "transparent"] {
+        settings_model::put(&format!("plugins.{OWNER}.islandColor"), json!(color));
+        run(&mut rig, 12);
+        assert!(has_frame(OWNER), "hidden in {color}");
+    }
+    let refused = REFUSED.lock().unwrap().clone();
+    assert!(refused.is_empty(), "{} refused, first: {}", refused.len(), refused[0]);
+    let left = joined.replace("\"300000000000000001\"", "null");
+    crate::api::state::ingest("VOICE_STATE_UPDATE", &left);
+    rig.after("VOICE_STATE_UPDATE", &left);
+    run(&mut rig, 5);
+    assert!(!has_frame(OWNER), "still shown after the call");
+    *VIEWPORT.lock().unwrap() = None;
+    crate::api::state::reset();
+}
+
+const ME: &str = "100000000000000001";
+
+fn ready() -> String {
+    json!({ "user": { "id": ME, "username": "real", "global_name": "Real", "email": "a@example.com" }, "guilds": [] }).to_string()
+}
+
+#[test]
+fn larp_cord_changes_your_name_from_the_sign_in_on() {
+    let mut rig = Rig::new();
+    crate::api::state::reset();
+    let profile = json!({ ME: { "username": "larp", "globalName": "Larp" } });
+    crate::api::datastore::set(None, "customProfile_allData".to_owned(), profile).unwrap();
+    crate::api::datastore::set(None, "customProfile_allEnabled".to_owned(), json!({ ME: true })).unwrap();
+    rig.builtin("LarpCord");
+    rig.pump();
+    let Some(Verdict::Replace(changed)) = rig.before("READY", &ready()) else {
+        panic!("the sign-in data was not changed");
+    };
+    let changed: Value = serde_json::from_str(&changed).unwrap();
+    assert_eq!(changed["user"]["username"], "larp");
+    assert_eq!(changed["user"]["global_name"], "Larp");
+    // Your real name comes back at once when it is turned off.
+    crate::api::gateway::enable_local();
+    while crate::api::gateway::next_local_frame().is_some() {}
+    crate::api::state::ingest("READY", &ready());
+    rig.disable("LarpCord");
+    let frames: Vec<Value> = std::iter::from_fn(crate::api::gateway::next_local_frame)
+        .map(|frame| serde_json::from_slice(&frame.bytes).unwrap())
+        .collect();
+    let update = frames.iter().find(|frame| frame["t"] == "USER_UPDATE").expect("no update of your user");
+    crate::api::gateway::disable_local();
+    assert_eq!(update["d"]["username"], "real");
+    crate::api::state::reset();
+}
+
+#[test]
+fn platform_spoofer_changes_the_sign_in_until_discord_refuses_it() {
+    let mut rig = Rig::new();
+    let key = "plugins.PlatformSpoofer.platform";
+    // A choice of the plugin this one replaced is no platform here.
+    settings_model::put(key, json!("vr"));
+    rig.builtin("PlatformSpoofer");
+    let sent = json!({ "op": 2, "name": "IDENTIFY", "d": { "token": "", "capabilities": 1734653, "large_threshold": 250, "compress": false, "client_state": { "guild_versions": {} }, "properties": { "os": "Windows", "browser": "Discord Client", "release_channel": "stable", "client_build_number": 698224 } } });
+    let frame = sent.to_string();
+    let sign_in = |rig: &mut Rig| match rig.before("equicord:out:IDENTIFY", &frame) {
+        Some(Verdict::Replace(changed)) => serde_json::from_str::<Value>(&changed).unwrap(),
+        _ => sent.clone(),
+    };
+    assert_eq!(sign_in(&mut rig)["d"], sent["d"]);
+    settings_model::put(key, json!("meta"));
+    let mut expected = sent.clone();
+    for (name, value) in [("os", "Android"), ("browser", "Discord VR"), ("device", "Meta Quest")] {
+        expected["d"]["properties"][name] = json!(value);
+    }
+    // Two accounts of one start sign in together, and nothing else in the frame changes.
+    assert_eq!(sign_in(&mut rig)["d"], expected["d"]);
+    assert_eq!(sign_in(&mut rig)["d"], expected["d"]);
+    // Signing in again half a minute later means that Discord cancelled the login.
+    let at = "plugins.PlatformSpoofer.spoofedAt";
+    let spoofed = settings_model::value(at).and_then(|at| at.as_f64()).unwrap();
+    assert!(spoofed > 0.0);
+    settings_model::put(at, json!(spoofed - 30_000.0));
+    assert_eq!(sign_in(&mut rig)["d"], sent["d"]);
+    assert_eq!(settings_model::value(key), Some(json!("off")));
+    assert_eq!(sign_in(&mut rig)["d"], sent["d"]);
+    assert_eq!(super::before_limit("equicord:out:IDENTIFY"), super::READY_BEFORE_LIMIT);
+}
+
+#[test]
+fn snowcords_message_logger_turns_on_the_one_that_keeps_messages() {
+    let mut rig = Rig::new();
+    crate::api::state::reset();
+    let (_, code) = BUILTIN.iter().find(|(_, code)| code.starts_with("// @name MessageLogger\n")).unwrap();
+    rig.loaded.push("MessageLogger".to_owned());
+    rig.engine.load(parse(code, false).unwrap());
+    assert!(!settings_model::get("plugins.MessageLogger.enabled"));
+    rig.builtin("SnowcordMessageLogger");
+    rig.engine.handle(Task::Setting("plugins.MessageLogger.enabled".to_owned()));
+    rig.pump();
+    assert!(settings_model::get("plugins.MessageLogger.enabled"));
+    let message = json!({ "id": "900000000000000001", "channel_id": "300000000000000001", "content": "gone soon", "timestamp": "2026-12-30T10:00:00+00:00", "author": { "id": "200000000000000002", "username": "someone" }, "attachments": [], "embeds": [], "mentions": [] }).to_string();
+    rig.before("MESSAGE_CREATE", &message);
+    crate::api::state::ingest("MESSAGE_CREATE", &message);
+    let deleted = r#"{"id":"900000000000000001","channel_id":"300000000000000001"}"#;
+    assert!(matches!(rig.before("MESSAGE_DELETE", deleted), Some(Verdict::Drop)), "the deleted message was not kept");
+    crate::api::state::reset();
+}

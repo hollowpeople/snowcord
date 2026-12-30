@@ -308,37 +308,10 @@ unsafe extern "C-unwind" fn on_info(
             len,
         )))
     };
-    let (Some(modals), id) = (MODALS.get(), WORKSPACE.load(Ordering::Relaxed)) else {
-        return;
-    };
-    if id == 0 {
-        return;
-    }
-    let mut strings = [title, message];
-    let name = "discord_desktop_app_api::workspace::Workspace";
-    let target = match UPDATE_TRAMP.load(Ordering::Acquire) {
-        0 => modals.update,
-        tramp => tramp,
-    };
-    // SAFETY: update_entity leases the workspace and calls our closure with it and the app.
-    unsafe {
-        let update: extern "C-unwind" fn(
-            *mut c_void,
-            *const u64,
-            *const u8,
-            usize,
-            *mut &'static str,
-            *const CallbackVtable,
-        ) = transmute(target);
-        update(
-            app,
-            &id,
-            name.as_ptr(),
-            name.len(),
-            strings.as_mut_ptr(),
-            &OPEN_CALLBACK,
-        );
-    }
+    when_free(app, 0, move |app| {
+        let mut strings = [title, message];
+        update_workspace(app, strings.as_mut_ptr().cast(), &OPEN_CALLBACK);
+    });
 }
 
 unsafe extern "C-unwind" fn on_workspace(
@@ -457,7 +430,8 @@ unsafe extern "C-unwind" fn on_ask(
     app: *mut c_void,
 ) {
     // SAFETY: our GPUI closure captures a &'static Ask.
-    update_workspace(app, unsafe { *action } as *mut c_void, &ASK_OPEN_CALLBACK);
+    let ask = unsafe { *action };
+    when_free(app, 0, move |app| update_workspace(app, ask as *mut c_void, &ASK_OPEN_CALLBACK));
 }
 
 // The confirm modal's body keeps the builder's Cancel and red confirm button.
@@ -696,8 +670,10 @@ pub fn open_plugin_info(title: String, message: String) -> bool {
     let title: &'static str = Box::leak(title.into_boxed_str());
     let message: &'static str = Box::leak(message.into_boxed_str());
     crate::plugin_api::notifications::run_on_app(move |app| {
-        let mut strings = [title, message];
-        update_workspace(app, strings.as_mut_ptr().cast(), &OPEN_CALLBACK);
+        when_free(app, 0, move |app| {
+            let mut strings = [title, message];
+            update_workspace(app, strings.as_mut_ptr().cast(), &OPEN_CALLBACK);
+        });
     })
 }
 
@@ -724,11 +700,13 @@ pub fn open_plugin_confirm(id: u64, owner: String, title: String, message: Strin
         confirm: Box::leak(confirm.into_boxed_str()),
     };
     crate::plugin_api::notifications::run_on_app(move |app| {
-        update_workspace(
-            app,
-            (&req as *const PluginConfirm).cast_mut().cast(),
-            &PLUGIN_CONFIRM_OPEN_CALLBACK,
-        );
+        when_free(app, 0, move |app| {
+            update_workspace(
+                app,
+                (&req as *const PluginConfirm).cast_mut().cast(),
+                &PLUGIN_CONFIRM_OPEN_CALLBACK,
+            );
+        });
     })
 }
 
@@ -1006,11 +984,46 @@ extern "C-unwind" fn detour_update_entity(
     }
 }
 
+/// Whether Phoenix's window state can be changed now. It can't while Phoenix changes it itself, nor after a sign-out
+/// or an account switch took it away, and trying then closes Phoenix.
+fn workspace_free(app: *mut c_void) -> bool {
+    let id = WORKSPACE.load(Ordering::Relaxed);
+    if app.is_null() || id == 0 {
+        return false;
+    }
+    let Some(entity) = entity_read().map(|entity| entity.lookup) else {
+        return true;
+    };
+    // SAFETY: Entity::read passes the same map and id halves. The lookup returns null for a released or leased entity.
+    unsafe {
+        let lookup: extern "C" fn(usize, u32, u32) -> *const u8 = transmute(entity.function);
+        !lookup(app as usize + entity.entities, id as u32, (id >> 32) as u32).is_null()
+    }
+}
+
+// Flushes to wait for a busy window before a pop-up is given up.
+const MOST_WAITS: u32 = 120;
+
+/// Runs `change` now, or once Phoenix is done with its window.
+fn when_free(app: *mut c_void, waited: u32, change: impl FnOnce(*mut c_void) + Send + 'static) {
+    if workspace_free(app) {
+        change(app);
+    } else if waited < MOST_WAITS {
+        crate::plugin_api::notifications::run_on_app(move |app| when_free(app, waited + 1, change));
+    } else {
+        crate::log("modals: the window stayed busy or is gone, a pop-up was left out");
+    }
+}
+
 fn update_workspace(app: *mut c_void, data: *mut c_void, vtable: &'static CallbackVtable) {
     let (Some(modals), id) = (MODALS.get(), WORKSPACE.load(Ordering::Relaxed)) else {
         return;
     };
-    if id == 0 {
+    if !workspace_free(app) {
+        // Without data nothing on the caller's stack is needed later.
+        if data.is_null() && id != 0 {
+            when_free(app, 0, move |app| update_workspace(app, std::ptr::null_mut(), vtable));
+        }
         return;
     }
     let target = match UPDATE_TRAMP.load(Ordering::Acquire) {
@@ -1416,13 +1429,6 @@ unsafe extern "C-unwind" fn render_view(
     window: *mut c_void,
     _app: *mut c_void,
 ) -> *mut u8 {
-    struct RenderCtxGuard;
-    impl Drop for RenderCtxGuard {
-        fn drop(&mut self) {
-            RENDER_APP.store(0, Ordering::Relaxed);
-            RENDER_WINDOW.store(0, Ordering::Relaxed);
-        }
-    }
     let views = VIEWS.get().unwrap();
     if let Some(entity) = entity_read().map(|entity| entity.lookup) {
         // SAFETY: the AnyView starts with its entity id, which Entity::read passes to this
@@ -1441,9 +1447,7 @@ unsafe extern "C-unwind" fn render_view(
         .unwrap_or((Cow::Borrowed(""), |g, _| g.div()));
     let mut modal = ModalBuffer([0; 0x400]);
     let mut built = ModalBuffer([0; 0x400]);
-    RENDER_APP.store(_app as usize, Ordering::Relaxed);
-    RENDER_WINDOW.store(window as usize, Ordering::Relaxed);
-    let _render_guard = RenderCtxGuard;
+    let _render_guard = RenderContext::enter(_app, window);
     let mut body = super::render_with_app(_app, || Gpui.block_presses_behind(content(&Gpui, &name)));
     drop(_render_guard);
     // SAFETY: the Modal builders move their inputs; both buffers fit the Modal.
@@ -3750,13 +3754,28 @@ fn entity_read() -> Option<&'static EntityRead> {
 }
 
 // For a settings page that uses text inputs, like our modal does.
+/// The app and window being drawn. Drawing inside of a drawing gives the outer one its own back.
+struct RenderContext(usize, usize);
+
+impl RenderContext {
+    fn enter(app: *mut c_void, window: *mut c_void) -> Self {
+        Self(
+            RENDER_APP.swap(app as usize, Ordering::Relaxed),
+            RENDER_WINDOW.swap(window as usize, Ordering::Relaxed),
+        )
+    }
+}
+
+impl Drop for RenderContext {
+    fn drop(&mut self) {
+        RENDER_APP.store(self.0, Ordering::Relaxed);
+        RENDER_WINDOW.store(self.1, Ordering::Relaxed);
+    }
+}
+
 pub fn with_window<R>(app: *mut c_void, window: *mut c_void, render: impl FnOnce() -> R) -> R {
-    RENDER_APP.store(app as usize, Ordering::Relaxed);
-    RENDER_WINDOW.store(window as usize, Ordering::Relaxed);
-    let rendered = render();
-    RENDER_APP.store(0, Ordering::Relaxed);
-    RENDER_WINDOW.store(0, Ordering::Relaxed);
-    rendered
+    let _restore = RenderContext::enter(app, window);
+    render()
 }
 
 pub fn render_app() -> *mut c_void {

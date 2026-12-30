@@ -32,6 +32,9 @@ pub(super) struct Shadow {
     pub inset: bool,
 }
 
+/// Width between the two corner pieces of a drawn shadow, repeated over wider boxes.
+pub(super) const MIDDLE: f32 = 64.0;
+
 /// How far a set of shadows reaches past its box, and how wide its two corner pieces are.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Slices {
@@ -133,8 +136,8 @@ fn bytes(color: Rgba) -> image::Rgba<u8> {
 
 fn draw_shadows(height: f32, radius: f32, shadows: &[Shadow]) -> RgbaImage {
     let Slices { reach, corner } = slices(radius, shadows);
-    // The box only needs its two corner pieces and a stretchable middle of two pixels.
-    let (width, tall) = (2.0 * corner + 2.0, height + 2.0 * reach);
+    // The box only needs its two corner pieces and a middle that looks the same all along.
+    let (width, tall) = (2.0 * corner + MIDDLE, height + 2.0 * reach);
     let (low, high) = ([reach, reach], [width - reach, reach + height]);
     let (w, h) = ((width * SCALE) as usize, (tall * SCALE).ceil() as usize);
     let mut out = vec![[0.0; 4]; w * h];

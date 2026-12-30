@@ -1394,6 +1394,17 @@ const self = selfHooks(
     }
 );
 
+const changeReady = self.hooks.READY;
+self.hooks.READY = (data: any) => {
+    // The profile is saved per account, and the account is only known from here on.
+    if (data?.user?.id) {
+        _cachedMyId = data.user.id;
+        syncCurrentUserData();
+        _dataVersion++;
+    }
+    return changeReady(data);
+};
+
 export default definePlugin({
     name: "LarpCord",
     description: "Visually customize your local Discord profile preview with names, avatars, banners, badges and effects.",

@@ -818,7 +818,7 @@ dependencies = [
 
 [[package]]
 name = "equicord-inject"
-version = "1.0.1"
+version = "1.0.4"
 dependencies = [
  "image",
  "serde_json",
@@ -826,7 +826,7 @@ dependencies = [
 
 [[package]]
 name = "equicord-loader"
-version = "1.0.1"
+version = "1.0.4"
 dependencies = [
  "ab_glyph",
  "aws-lc-rs",

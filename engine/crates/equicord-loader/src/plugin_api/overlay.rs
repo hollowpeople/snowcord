@@ -13,6 +13,9 @@ use crate::components::plugin_modal::parse_color;
 pub(crate) use scene::Pointer;
 use scene::Node;
 
+/// From the right end of the title bar's button row to the window's, measured on a signed-in window.
+#[cfg(all(windows, target_arch = "x86_64"))]
+const TITLE_ROW_RIGHT: f32 = 129.0;
 static VIEW: AtomicU64 = AtomicU64::new(0);
 static QUEUED: AtomicBool = AtomicBool::new(false);
 static METRICS: Mutex<Option<(usize, [f32; 4])>> = Mutex::new(None);
@@ -149,6 +152,23 @@ impl Item {
 }
 
 pub(crate) fn update(owner: &str, frame: &str) -> String {
+    let answer = accept(owner, frame);
+    if answer == "false" {
+        static TOLD: Mutex<std::collections::BTreeSet<String>> = Mutex::new(std::collections::BTreeSet::new());
+        if TOLD.lock().unwrap_or_else(|e| e.into_inner()).insert(owner.to_owned()) {
+            crate::log(&format!("overlay: a picture of {owner} was refused"));
+        }
+        #[cfg(test)]
+        tests::REFUSED.lock().unwrap().push(frame.to_owned());
+    }
+    answer
+}
+
+fn accept(owner: &str, frame: &str) -> String {
+    #[cfg(test)]
+    if let (true, Some([width, height])) = (frame.is_empty(), *tests::VIEWPORT.lock().unwrap()) {
+        return json!({ "width": width, "height": height, "x": 0, "y": 0, "colors": {} }).to_string();
+    }
     if frame.is_empty() {
         let metrics = *METRICS.lock().unwrap_or_else(|e| e.into_inner());
         return match metrics {
@@ -203,6 +223,16 @@ pub(crate) fn update(owner: &str, frame: &str) -> String {
     "true".into()
 }
 
+/// Notes once that the main window is up but could not be measured, since nothing a plugin draws over it shows then.
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(crate) fn no_window<T>() -> Option<T> {
+    static TOLD: AtomicBool = AtomicBool::new(false);
+    if Gpui::main_window() != 0 && gpui::is_ready() && !TOLD.swap(true, Ordering::Relaxed) {
+        crate::log("overlay: a title bar was drawn without the main window's size, plugins can't draw over it");
+    }
+    None
+}
+
 pub(crate) fn render(window: usize, view: u64, metrics: [f32; 4]) -> Option<[u64; 4]> {
     let main = Gpui::main_window();
     if window == 0 || view == 0 || main != 0 && window != main {
@@ -217,6 +247,11 @@ pub(crate) fn render(window: usize, view: u64, metrics: [f32; 4]) -> Option<[u64
     if frames.is_empty() {
         return None;
     }
+    static TOLD: AtomicBool = AtomicBool::new(false);
+    if !TOLD.swap(true, Ordering::Relaxed) {
+        let owners: Vec<_> = frames.keys().map(String::as_str).collect();
+        crate::log(&format!("overlay: first drawing for {} on {}x{}", owners.join(", "), metrics[0], metrics[1]));
+    }
     scene::note_colors(gpui::render_app() as usize);
     let g = Gpui;
     let position = |style: gpui::locate::Style, x, y| {
@@ -228,6 +263,15 @@ pub(crate) fn render(window: usize, view: u64, metrics: [f32; 4]) -> Option<[u64
         style.px::<1>(style.layout.size, metrics[0]);
         style.px::<1>(style.layout.size + 8, metrics[1]);
         style.put(style.layout.overflow, [2u8; 2]);
+        // The layer hangs in the title bar's button row, which only reaches from the buttons to the window's own.
+        // Measured from the row's left it starts near the window's right edge, so nothing on it is seen.
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        {
+            style.put(style.layout.position, 1u8);
+            style.px::<1>(style.layout.inset, 0.0);
+            style.px::<1>(style.layout.inset + 8, -TITLE_ROW_RIGHT);
+        }
+        #[cfg(not(all(windows, target_arch = "x86_64")))]
         position(style, 0.0, 0.0);
     });
     #[cfg(not(all(windows, target_arch = "x86_64")))]
@@ -313,8 +357,11 @@ pub(crate) fn has_frame(owner: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    pub(crate) static VIEWPORT: Mutex<Option<[u32; 2]>> = Mutex::new(None);
+    pub(crate) static REFUSED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
     #[test]
     fn locates_overlay_cursor() {

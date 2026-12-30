@@ -39,7 +39,10 @@ struct Element {
 
 #[derive(Default)]
 struct Frame {
+    /// What `draw` was entered with: the HWND on Windows, GPUI's Window elsewhere.
     window: usize,
+    /// GPUI's Window, once an element of it is laid out.
+    native_window: usize,
     painted: bool,
     overlays: Vec<Overlay>,
     elements: Vec<Element>,
@@ -215,6 +218,12 @@ pub(super) fn draw<T>(window: usize, focus_available: bool, cache_refs: bool, dr
 }
 
 impl Frame {
+    /// GPUI's Window. The Windows draw is entered with an HWND, which must never be read as one.
+    fn gpui_window(&self) -> Option<usize> {
+        let window = if cfg!(windows) { self.native_window } else { self.window };
+        (window != 0).then_some(window)
+    }
+
     fn ready(&self) -> bool {
         if self.focus.as_ref().is_some_and(|focus| focus.rendered.is_some()) {
             return true;
@@ -246,11 +255,22 @@ pub(super) fn is_generated(drawable: usize) -> bool {
 }
 
 pub(super) fn css_zoom() -> f32 {
-    let Some(window) = CURRENT.with_borrow(|frame| frame.as_ref().map(|f| f.window)) else {
+    let Some(window) = CURRENT.with_borrow(|frame| frame.as_ref().map(Frame::gpui_window)) else {
         return 1.0;
     };
-    // SAFETY: the frame borrows the Window until draw returns.
-    unsafe { super::surface_scene::css_zoom(window) }.unwrap_or_else(super::locate::zoom)
+    // SAFETY: a layout hook noted this Window during the current draw, which borrows it until it returns.
+    window
+        .and_then(|window| unsafe { super::surface_scene::css_zoom(window) })
+        .unwrap_or_else(super::locate::zoom)
+}
+
+/// Keeps the GPUI Window the current frame lays out, for what only that Window can tell.
+pub(super) fn note_window(window: usize) {
+    CURRENT.with_borrow_mut(|frame| {
+        if let Some(frame) = frame {
+            frame.native_window = window;
+        }
+    });
 }
 
 pub(super) fn drawing() -> bool {
@@ -1187,4 +1207,16 @@ fn publish_geometry(current: &mut Window, elements: Vec<Element>) {
         current.revision = revision;
         current.elements = elements;
     }
+}
+
+#[cfg(test)]
+#[test]
+fn a_window_handle_is_never_read_as_gpuis_window() {
+    let mut frame = Frame {
+        window: 0x40364,
+        ..Frame::default()
+    };
+    assert_eq!(frame.gpui_window(), if cfg!(windows) { None } else { Some(0x40364) });
+    frame.native_window = 8;
+    assert_eq!(frame.gpui_window(), Some(if cfg!(windows) { 8 } else { 0x40364 }));
 }

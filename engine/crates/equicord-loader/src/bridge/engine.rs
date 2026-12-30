@@ -1674,7 +1674,8 @@ impl Engine {
             description: leak(source.manifest["description"].as_str().unwrap_or("")),
             authors: source.authors,
             tags: source.tags,
-            restart_needed: false,
+            // It changes how Discord signs in.
+            restart_needed: source.name == "PlatformSpoofer",
             required: source.required,
             vencord: source.vencord,
             modified: source.modified,
@@ -1956,7 +1957,8 @@ impl Engine {
             }
             let shared = Rc::clone(&self.shared);
             let owner = self.loaded[index].plugin.name;
-            let result = self.call(index, left, |_, bridge| {
+            let limit = if super::from_gateway(event) { left.min(super::plugin_limit(event)) } else { left };
+            let result = self.call(index, limit, |_, bridge| {
                 let started = Instant::now();
                 let existing = (started < deadline && matches!(event, "equicord:send" | "equicord:edit")).then(|| {
                     shared

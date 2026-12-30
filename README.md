@@ -23,11 +23,11 @@ It reuses Sunbird or downloads and verifies a private copy automatically. If set
 
 v0.1.8 adds **NameChanger** for Windows x64. Enable it in **Plugins** to set a local display name and username. Clear both fields to restore Discord’s names.
 
-### Testing v1.0.1
+### Testing v1.0.4
 
-The [v1.0.1 prerelease](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.1) uses Equicord-2 and needs no Sunbird. Its installer includes its own Launcher v0.7.1. Installing it removes the older Snowcord integration and moves the old shortcuts over. Settings do not transfer. [Read the prerelease instructions first](docs/INSTALL.md#v101-prerelease).
+The [v1.0.4 prerelease](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.4) uses Equicord-2 and needs no Sunbird. Its installer includes its own Launcher v0.7.1. Installing it removes the older Snowcord integration and moves the old shortcuts over. Settings do not transfer. [Read the prerelease instructions first](docs/INSTALL.md#v104-prerelease).
 
-v1.0.1 has **NameChanger** too, a redesigned launcher and installer, and plugin pages that look and work the way they should.
+v1.0.4 fixes the crash of v1.0.4 and the plugins that did nothing, such as Dynamic Island, CursorBuddy, LarpCord and Snowcord's MessageLogger.
 
 ## About this branch
 

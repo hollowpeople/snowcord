@@ -1,97 +1,81 @@
 /*
  * Vencord, a Discord client mod
- * Copyright (c) 2023 Vendicated and contributors
+ * Copyright (c) 2024 Vendicated and contributors
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+// PlatformSpoof by k1ng_op (https://github.com/k1ng0p/PlatformSpoof), on Phoenix's own sign-in frame.
+
 import { definePluginSettings } from "@api/Settings";
 import { Notice } from "@components/Notice";
-import { EquicordDevs } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
-import { UserStore } from "@webpack/common";
+import { showToast } from "@webpack/common";
+
+type Platform = "off" | "desktop" | "web" | "mobile" | "meta" | "console";
+
+/** Accounts of one start sign in together. */
+const TOGETHER = 3_000;
+/** Discord cancels a login it refuses within seconds. Signing in again this soon likely means that it did. */
+const REFUSED_WITHIN = 5 * 60_000;
 
 const settings = definePluginSettings({
     platform: {
         type: OptionType.SELECT,
-        description: "What platform to pretend you're on.",
+        description: "Platform to spoof as",
         restartNeeded: true,
         options: [
-            {
-                label: "Desktop",
-                value: "desktop",
-                default: true,
-            },
-            {
-                label: "Web",
-                value: "web",
-            },
-            {
-                label: "Android",
-                value: "android"
-            },
-            {
-                label: "iOS",
-                value: "ios"
-            },
-            {
-                label: "Xbox",
-                value: "xbox",
-            },
-            {
-                label: "Playstation",
-                value: "playstation",
-            },
-            {
-                label: "VR",
-                value: "vr",
-            },
-        ]
-    }
+            { label: "Off",                                value: "off", default: true },
+            { label: "Desktop (Windows)",                  value: "desktop" },
+            { label: "Web / Browser (Chrome)",             value: "web"     },
+            { label: "Mobile (Discord Android)",           value: "mobile"  },
+            { label: "Meta Quest / VR → VR: Online",       value: "meta"    },
+            { label: "Console",                            value: "console" },
+        ],
+        onChange: () => { settings.store.spoofedAt = 0; },
+    },
+    spoofedAt: {
+        type: OptionType.NUMBER,
+        description: "When the last spoofed sign-in was sent",
+        default: 0,
+        hidden: true,
+    },
 });
 
-function getPlatform(bypass: boolean, userId?: string) {
-    const platform = settings.store.platform ?? "desktop";
-
-    if (bypass || userId === UserStore.getCurrentUser().id) {
-        switch (platform) {
-            case "desktop":
-                return { browser: "Discord Client" };
-            case "web":
-                return { browser: "Discord Web" };
-            case "ios":
-                return { browser: "Discord iOS" };
-            case "android":
-                return { browser: "Discord Android" };
-            case "xbox":
-                return { browser: "Discord Embedded" };
-            case "playstation":
-                return { browser: "Discord Embedded" };
-            case "vr":
-                return { os: "android", browser: "Discord VR", device: "Discord VR" };
-            default:
-                return null;
-        }
+function getSpoofProps(): Record<string, string> | null {
+    switch (settings.store.platform as Platform) {
+        case "desktop": return { os: "Windows",     browser: "Discord Client",   device: "" };
+        case "web":     return { os: "Linux",       browser: "Chrome",           device: "" };
+        case "mobile":  return { os: "Android",     browser: "Discord Android",  device: "Discord Android" };
+        case "meta":    return { os: "Android",     browser: "Discord VR",       device: "Meta Quest" };
+        case "console": return { os: "Playstation", browser: "Discord Embedded", device: "PlayStation" };
+        default:        return null;
     }
-
-    return null;
 }
 
 export default definePlugin({
     name: "PlatformSpoofer",
-    description: "Spoof what platform or device you're on",
+    description: "Spoof your Discord client platform status",
     tags: ["Utility"],
-    authors: [EquicordDevs.Drag, EquicordDevs.neoarz],
+    authors: [{ name: "k1ng_op", id: 641266820187160576n }],
     settingsAboutComponent: () => (
         <Notice.Warning>
-            We can't guarantee this plugin won't get you warned or banned. Choosing Xbox/Playstation/VR may make your client an outdated version.
+            Discord checks the platform a login claims to be. It can refuse a spoofed one and log you out, and it may warn or ban your account. If you have to sign in again within five minutes, this goes back to Off and that login is a normal one.
         </Notice.Warning>
     ),
-    settings: settings,
+    settings,
     phoenix: {
-        // Phoenix's sign-in frame, where the original patched the web client's.
         gatewaySendBefore: {
             IDENTIFY(data: any) {
-                data.properties = { ...data.properties, ...getPlatform(true) };
+                const spoof = getSpoofProps();
+                if (!spoof || !data?.properties) return;
+                const since = Date.now() - settings.store.spoofedAt;
+                if (since > TOGETHER && since < REFUSED_WITHIN) {
+                    settings.store.platform = "off";
+                    showToast({ text: "You had to sign in again right after spoofing your platform, so PlatformSpoofer is set to Off.", variant: "critical" });
+                    return;
+                }
+                if (since >= REFUSED_WITHIN) settings.store.spoofedAt = Date.now();
+                Object.assign(data.properties, spoof);
                 return data;
             }
         }
