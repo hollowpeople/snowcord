@@ -1,22 +1,27 @@
 # Snowcord Launcher
 
 
-Keep one copy of **Snowcord Launcher.exe** somewhere permanent, such as a folder on your desktop.
-Since 0.6.0 the launcher and the matching installer use the approved dark split layout, a larger centered ice-blue icon, a serif headline, raised buttons, ambient glow and falling snow. Preferences let you turn off snowfall, glow, interface animations and automatic update checks. Preferences are saved locally; manual update checks remain available. The system headline font is loaded at runtime and is not redistributed.
+For stable v0.1.8, run **Snowcord Installer** once. Open **Snowcord Launcher** from the Start menu for later updates.
+
+Launcher 0.6.1 and the matching installer use a dark split layout, the SC logo, a serif headline, raised buttons, ambient glow and falling snow. Preferences let you turn off snowfall, glow, interface animations and automatic update checks. Preferences are saved locally; manual update checks remain available. The system headline font is loaded at runtime and is not redistributed.
 It is a portable Windows launcher. Starting with 0.5.0, it can replace itself after you choose Update launcher; keep it in a writable folder.
-Discord Phoenix must already be installed.
+Discord Phoenix must already be installed. The matching installer handles Sunbird automatically.
 
 The launcher checks public releases from **hollowpeople/snowcord** on startup, every 30 minutes
-while open, and when you press **Check updates**. No GitHub login is needed.
-It shows the latest stable client release in the update card. Press **Install / Update** to
-download, verify and apply it, or **Repair** to reapply it. Close Discord first, then press
-**Start Discord** when the update finishes. Downloading never restarts Discord automatically.
+while open, and when you press **Check for updates**. No GitHub login is needed.
+It shows the latest stable client release on the Launch tab. Press **Update Snowcord** to
+download, verify and apply it, or **Preferences → Repair** to reapply it. Close Discord first, then press
+**Launch Snowcord** when the update finishes. Downloading never restarts Discord automatically.
 Existing plugin settings stay in their existing locations.
 
 Only published, non-draft, non-prerelease releases are considered. If the repository contains
 only previews, the launcher explicitly says there is no stable release yet. It does not
 silently install a preview or fall back to its bundled older client. During an outage, an
 already-installed client can still be started. Client updates and repairs require GitHub.
+
+## Prerelease launcher
+
+For v1.0.0, download both files from the [prerelease page](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.0). Keep the launcher in a writable folder. Follow the [prerelease instructions](INSTALL.md#v100-prerelease) for updates.
 
 ## Publishing client updates
 
@@ -41,11 +46,11 @@ can retry it. This is not a full transactional rollback mechanism.
 
 ## Launcher updates
 
-First setup: run Snowcord.Installer.exe once, then use Snowcord Launcher for later updates.
+Stable setup includes the launcher.
 See [INSTALL.md](INSTALL.md) for the instructions included in every release package.
 
 Build with `bash scripts/installer.sh launcher`. Publish a separate stable launcher release
-with a tag such as **launcher-v0.5.0**, attaching **Snowcord.Launcher.exe** and
+with a tag such as **launcher-v0.6.1**, attaching **Snowcord.Launcher.exe** and
 **SHA256SUMS.txt**. The client update channel ignores launcher-prefixed releases.
 Launcher 0.5.0 and later offer **Update launcher** for newer launcher versions. They verify
 HTTPS downloads against their size and SHA-256, stage beside the current executable,

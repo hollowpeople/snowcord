@@ -3,38 +3,38 @@
 > This repository is an independent project, unaffiliated with [Paperclover's Snowcord](https://paperclover.net/snowcord/announcement).
 
 > [!WARNING]
-> Snowcord is an unofficial, independent modification built from the open-source Equicord-2 engine and credited plugin projects. It is not a leaked Discord Phoenix client build and does not distribute Discord’s client executable or proprietary source code. Obtain Discord Phoenix separately. Snowcord is not affiliated with, endorsed by, or supported by Discord or the upstream projects. Client modifications may violate Discord’s terms; use is at your own risk. This preview software has compatibility limits and no security or stability guarantee.
+> Snowcord is an unofficial, independent modification for Discord Phoenix on Windows. It is not a leaked Discord Phoenix client build and does not distribute Discord’s client executable or proprietary source code. Obtain Discord Phoenix separately. Snowcord is not affiliated with, endorsed by, or supported by Discord or the upstream projects. Client modifications may violate Discord’s terms; use is at your own risk. This preview software has compatibility limits and no security or stability guarantee.
+
+## How to install and update
+
+**[Download the stable installer for Windows x64](https://github.com/hollowpeople/snowcord/releases/latest/download/Snowcord.Installer.exe)** · [Release notes](https://github.com/hollowpeople/snowcord/releases/tag/v0.1.8) · [Installation guide](docs/INSTALL.md)
+
+### Stable v0.1.8
+
+1. Install Discord Phoenix separately and close it.
+2. Run **Snowcord.Installer.exe** once. Confirm the Phoenix folder and select **Install Snowcord**.
+3. Open **Snowcord Launcher** from the Start menu and select **Launch Snowcord**.
+4. Open **User Settings → Snowcord Settings → Plugins** and enable the plugins you want.
+
+The installer includes Launcher v0.6.1 and [262 plugins](https://github.com/hollowpeople/snowcord/blob/v0.1.8/PLUGINS.md).
+It reuses Sunbird or downloads and verifies a private copy automatically. If setup reports a conflict, choose a clean Phoenix folder or uninstall the conflicting modification first.
+
+**Already using stable Snowcord?** Open the launcher and choose **Check for updates**. Close Phoenix before selecting **Update Snowcord**. For the launcher itself, choose **Preferences → Update launcher**. [Launcher guide](docs/LAUNCHER.md)
+
+v0.1.8 adds **NameChanger** for Windows x64. Enable it in **Plugins** to set a local display name and username. Clear both fields to restore Discord’s names.
+
+### Testing v1.0.0
+
+The [v1.0.0 prerelease](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.0) uses Equicord-2 and has a separate installer and launcher. Installing it removes the older Snowcord integration. Settings do not transfer. [Read the prerelease instructions first](docs/INSTALL.md#v100-prerelease).
+
+## About this branch
+
+The code, plugin list, settings and build instructions on `main` describe the Equicord-2 prerelease. For the stable Sunbird build, see [stable-0.1](https://github.com/hollowpeople/snowcord/tree/stable-0.1).
 
 Snowcord adds plugins, themes and client settings to Discord Phoenix on Windows. It began as
 [Legalcord Phoenix](https://github.com/conciers/legalcord-phoenix) by [conciers](https://github.com/conciers),
 runs on the engine of [Equicord-2](https://github.com/Equicord/Equicord-2), and carries Equicord's, Vencord's and
 [Illegalcord](https://github.com/ImHisako/Illegalcord)'s plugins.
-
-## How to install and update
-
-**Run the installer once. Use the launcher for every update after that.**
-
-> [!NOTE]
-> This page describes Snowcord 1.0.0, which is still a pre-release: get its files from [v1.0.0](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.0).
-> The latest stable release, v0.1.6, still needs Sunbird. The launcher doesn't offer pre-releases.
-
-1. Close Discord Phoenix. You need nothing else besides Discord Phoenix itself.
-2. Download `Snowcord.Installer.exe` and `Snowcord.Launcher.exe` from the [latest stable release](https://github.com/hollowpeople/snowcord/releases/latest).
-3. Open the installer, confirm the Discord Phoenix folder and select **Install Snowcord**. It opens Discord again if it was open.
-4. From then on Snowcord is there however you start Discord. Keep the launcher in a folder you can write to, for updates.
-5. In Discord, go to **User Settings → Snowcord Settings → Plugins**. Plugins start disabled on a fresh install. Enable the ones you want.
-
-The installer puts one file, `version.dll`, into Discord's folder and changes two bytes in Discord's program so that Windows
-loads it. Uninstalling puts both back. The Snowcord that needed Sunbird is removed when you install this one. Its settings
-aren't carried over.
-
-### Keeping Snowcord up to date
-
-- **Client updates** — Open the launcher and select **Check for updates**. When **Update Snowcord** appears, close Discord Phoenix, apply the update and launch Snowcord again. The launcher skips prereleases.
-- **Launcher updates** — Open **Preferences** and select **Update launcher** when available. The launcher verifies the download and reopens itself. If you still use 0.4.0, download the latest launcher once to enable self-updates.
-- **Appearance** — In **Preferences**, you can switch off the opening animation, falling stars and snowflakes, or ambient glow. The installer and launcher share these settings.
-
-See the [installation guide](docs/INSTALL.md) and [launcher guide](docs/LAUNCHER.md) for repair, removal and older button labels.
 
 ## Plugins
 
@@ -58,8 +58,8 @@ Some plugins add tabs of their own, such as StartupTimings, IconViewer and Theme
 
 ## Help and support
 
-If the Snowcord tabs are missing, Discord updated itself: open the installer and press **Repair**.
-If Sunbird is installed too, start Discord without it, since a Discord that Sunbird started has only Sunbird's plugins. If you still need help, email
+On stable, open Phoenix with **Launch Snowcord**. On the prerelease, try **Repair** if the tabs disappear after a Discord update.
+On the prerelease, if Sunbird is installed too, start Discord without it, since a Discord that Sunbird started has only Sunbird's plugins. If you still need help, email
 [snowcord.inquiry@gmail.com](mailto:snowcord.inquiry@gmail.com).
 
 For command-line use, the installer accepts `install`, `repair`, `uninstall`, `start` and `status`.
