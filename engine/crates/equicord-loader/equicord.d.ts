@@ -476,6 +476,8 @@ declare namespace Equicord {
          * "equicord:message-edit" is sent with { channelId: string, messageId: string } when you start editing a message.
          * "equicord:edit-paste" is sent with { channelId: string, messageId: string, files?: { name: string, bytesBase64: string }[], error?: string }
          * when files are pasted while editing a message and AddAttachments is on.
+         * "equicord:quick-switcher" is sent with {} instead of opening Discord's quick switcher while FrequentQuickSwitcher
+         * listens to it.
          * "equicord:channel-select" is sent with { channelId: string, guildId: string | null } when Phoenix opens a channel.
          * "equicord:messages-loaded" is sent with { channelId: string } when a page of a channel's history lands. */
         gateway?: Record<string, Listener>;
@@ -1148,6 +1150,8 @@ declare namespace Equicord {
         /** Your own self mute and self deafen settings, null before Phoenix has a voice client. `equicord.gateway.on`
          * gets `equicord:self-voice-state` with the same object when either changes. */
         openGoLive?(channelId: string): boolean;
+        /** Opens Discord's own quick switcher, or closes it when it is open. */
+        openQuickSwitcher?(): boolean;
         selfVoiceState?(): { mute: boolean; deaf: boolean } | null;
         /** Toggles self mute or self deafen the way Phoenix's keybinds do. False when it can't. */
         toggleSelfMute?(): boolean;

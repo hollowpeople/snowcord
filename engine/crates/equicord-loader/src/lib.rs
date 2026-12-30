@@ -374,6 +374,11 @@ fn on_attach() {
             status.push(patches::instant_screenshare::install(host));
             checkpoint("instant_screenshare");
         }
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        {
+            status.push(patches::quick_switcher::install(host));
+            checkpoint("quick_switcher");
+        }
         #[cfg(any(target_os = "macos", target_arch = "aarch64"))]
         {
             status.push(patches::middle_click_tweaks::install_keyboard(host));

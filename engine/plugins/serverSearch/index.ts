@@ -2,7 +2,7 @@ import { addServerListElement } from "@api/ServerList";
 import { ChannelStore, GuildStore, PermissionStore, UserStore } from "@api/Stores";
 import { EquicordDevs, PermissionsBits } from "@utils/constants";
 import { openModal } from "@utils/modal";
-import { openChannel, showToast } from "@utils/native";
+import { openChannel, openQuickSwitcher, showToast } from "@utils/native";
 import definePlugin from "@utils/types";
 
 let removeButton: (() => void) | undefined;
@@ -107,7 +107,7 @@ definePlugin({
     start() {
         removeButton = addServerListElement("server-search", {
             position: "above", icon: "icons/MagnifyingGlass.svg", label: "Search", tooltip: "Search",
-            onClick: openSearch,
+            onClick: () => { if (!openQuickSwitcher?.()) openSearch(); },
         });
     },
     stop() {

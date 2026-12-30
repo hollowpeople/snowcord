@@ -10238,6 +10238,63 @@ fn friend_tags_searches_friends_and_dms_in_the_frequent_switcher() {
 }
 
 #[test]
+fn frequent_quick_switcher_takes_the_place_of_discords_own() {
+    let mut rig = Rig::new();
+    let plugin = "FrequentQuickSwitcher";
+    let (_, code) = BUILTIN
+        .iter()
+        .find(|(_, code)| code.starts_with("// @name FrequentQuickSwitcher\n"))
+        .unwrap();
+    settings_model::set("plugins.FrequentQuickSwitcher.enabled", true);
+    rig.load(
+        plugin,
+        &[
+            "((equicord) => {\n",
+            code,
+            r#"
+        })({...equicord,
+            stores: {...equicord.stores,
+                channel: id => ({id, name: "chat " + id, type: 0, guild_id: "9"}),
+                guild: () => ({name: "Guild"}),
+                frecency: () => ({guildAndChannelFrecency:{guildAndChannels:{1:{totalUses:9}, 2:{totalUses:5}}}})
+            },
+            native: {...equicord.native, openQuickSwitcher: () => true, openChannel: id => equicord.storage.set("opened", id)},
+            ui: {...equicord.ui, modals:{...equicord.ui.modals, open(opts) {
+                const save = body => equicord.storage.set("rows", body.children[1].children.map(row => row.variant));
+                equicord.storage.set("open", true);
+                save(opts.body);
+                return {native: true, update: ({body}) => save(body), close() {
+                    equicord.storage.set("open", false);
+                    opts.onClose();
+                }};
+            }}}
+        });"#,
+        ]
+        .concat(),
+    );
+    rig.pump();
+    let k = r#"{"key":"k","code":"KeyK","ctrl":true,"textInputFocused":true}"#;
+    assert!(!matches!(rig.before("equicord:keydown", k), Some(Verdict::Drop)));
+    dispatch_event("equicord:quick-switcher", json!({}));
+    rig.pump();
+    assert_eq!(rig.storage(plugin)["rows"], json!(["primary", "secondary"]));
+    assert!(matches!(rig.before("equicord:keydown", r#"{"key":"down"}"#), Some(Verdict::Drop)));
+    rig.pump();
+    assert_eq!(rig.storage(plugin)["rows"], json!(["secondary", "primary"]));
+    assert!(matches!(rig.before("equicord:keydown", r#"{"key":"enter"}"#), Some(Verdict::Drop)));
+    rig.pump();
+    assert_eq!(rig.storage(plugin)["opened"], "2");
+    assert_eq!(rig.storage(plugin)["open"], false);
+    dispatch_event("equicord:quick-switcher", json!({}));
+    rig.pump();
+    assert_eq!(rig.storage(plugin)["open"], true);
+    dispatch_event("equicord:quick-switcher", json!({}));
+    rig.pump();
+    assert_eq!(rig.storage(plugin)["open"], false);
+    settings_model::remove("plugins.FrequentQuickSwitcher.enabled");
+}
+
+#[test]
 fn frequent_quick_switcher_ranks_synced_visits_and_keeps_the_active_filter() {
     let mut rig = Rig::new();
     let plugin = "FrequentQuickSwitcher";
