@@ -868,11 +868,16 @@ pub fn start() {
         .name("equicord-js".to_owned())
         .stack_size(2 << 20)
         .spawn(move || {
+            let started = std::time::Instant::now();
             let mut engine = match engine::Engine::new() {
                 Ok(engine) => engine,
                 Err(err) => return log(&format!("plugins: the JS engine could not start: {err}")),
             };
+            let engine_ms = started.elapsed().as_secs_f64() * 1000.0;
+            let source_started = std::time::Instant::now();
             let list = sources();
+            let source_ms = source_started.elapsed().as_secs_f64() * 1000.0;
+            let load_started = std::time::Instant::now();
             let has_userplugins = list.iter().any(|s| s.userplugin && !s.patches.is_empty());
             let host = has_userplugins.then(Image::host).flatten();
             #[cfg(feature = "quickjs")]
@@ -907,6 +912,8 @@ pub fn start() {
                 plugins::all().len(),
                 engine.active_count()
             ));
+            let load_ms = load_started.elapsed().as_secs_f64() * 1000.0;
+            log(&format!("plugin startup timings: engine {engine_ms:.1} ms, manifests {source_ms:.1} ms, loading {load_ms:.1} ms"));
             LOADED.store(true, Ordering::Release);
             if cfg!(feature = "dev") {
                 watch();

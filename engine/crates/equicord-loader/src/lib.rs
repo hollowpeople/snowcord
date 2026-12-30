@@ -119,10 +119,18 @@ fn save_active_answers(host: &Image) -> Option<String> {
 
 fn on_attach() {
     let attach_started = Instant::now();
+    let mut attach_steps = Vec::new();
+    let mut last = attach_started;
+    let mut checkpoint = |name| {
+        let now = Instant::now();
+        attach_steps.push((name, now.duration_since(last)));
+        last = now;
+    };
     crash_guard::start();
     let host = Image::host();
     let answers = host.as_ref().map(restore_answers);
     plugins::register_native();
+    checkpoint("image and cache");
     let mut status = vec![
         host.as_ref()
             .map_or_else(|| "gate: host image not found".to_owned(), patches::gate::open),
@@ -131,7 +139,9 @@ fn on_attach() {
         Ok((_, restored)) => restored.clone(),
         Err(off) => off.clone(),
     }));
+    checkpoint("gate");
     status.extend(host.as_ref().map(bridge::patch_builtins).unwrap_or_default());
+    checkpoint("declared plugin patches");
     #[cfg(any(windows, all(target_os = "macos", target_arch = "aarch64")))]
     if plugins::devtools::PLUGIN.enabled() {
         status.push(host.as_ref().map_or_else(
@@ -231,64 +241,219 @@ fn on_attach() {
         || "theme_engine: host image not found".to_owned(),
         components::theme_engine::install,
     ));
+    checkpoint("core feature hooks");
     if let Some(host) = &host {
+        let role_click = patches::locate::RoleClickLookup::default();
         #[cfg(windows)]
-        status.push(patches::text_gamma::install(host));
-        status.push(patches::disable_call_idle::install(host));
-        status.push(patches::unlimited_accounts::install(host));
-        status.push(patches::bypass_pin_prompt::install(host));
-        status.push(patches::limitless_screenshare::install(host));
-        status.push(patches::streaming_codec_disabler::install(host));
-        status.push(patches::no_rpc::install(host));
-        status.push(patches::volume_booster::install(host));
-        status.push(patches::block_krisp::install(host));
-        status.push(patches::unlocked_avatar_zoom::install(host));
-        status.push(patches::no_mosaic::install(host));
-        status.extend(patches::never_pause_previews::install(host));
-        status.push(patches::better_upload_button::install(host));
+        {
+            status.push(patches::text_gamma::install(host));
+            checkpoint("text_gamma");
+        }
+        {
+            status.push(patches::disable_call_idle::install(host));
+            checkpoint("disable_call_idle");
+        }
+        {
+            status.push(patches::unlimited_accounts::install(host));
+            checkpoint("unlimited_accounts");
+        }
+        {
+            status.push(patches::bypass_pin_prompt::install(host));
+            checkpoint("bypass_pin_prompt");
+        }
+        {
+            status.push(patches::limitless_screenshare::install(host));
+            checkpoint("limitless_screenshare");
+        }
+        {
+            status.push(patches::streaming_codec_disabler::install(host));
+            checkpoint("streaming_codec_disabler");
+        }
+        {
+            status.push(patches::no_rpc::install(host));
+            checkpoint("no_rpc");
+        }
+        {
+            status.push(patches::volume_booster::install(host));
+            checkpoint("volume_booster");
+        }
+        {
+            status.push(patches::block_krisp::install(host));
+            checkpoint("block_krisp");
+        }
+        {
+            status.push(patches::unlocked_avatar_zoom::install(host));
+            checkpoint("unlocked_avatar_zoom");
+        }
+        {
+            status.push(patches::no_mosaic::install(host));
+            checkpoint("no_mosaic");
+        }
+        {
+            status.extend(patches::never_pause_previews::install(host));
+            checkpoint("never_pause_previews");
+        }
+        {
+            status.push(patches::better_upload_button::install(host));
+            checkpoint("better_upload_button");
+        }
         #[cfg(all(windows, target_arch = "x86_64"))]
-        status.push(patches::loading_quotes::install(host));
-        status.push(patches::no_typing_animation::install(host));
-        status.push(patches::gif_paste::install(host));
-        status.push(patches::better_folders::install(host));
-        status.push(patches::middle_click_tweaks::install(host));
+        {
+            status.push(patches::loading_quotes::install(host));
+            checkpoint("loading_quotes");
+        }
+        {
+            status.push(patches::no_typing_animation::install(host));
+            checkpoint("no_typing_animation");
+        }
+        {
+            status.push(patches::gif_paste::install(host));
+            checkpoint("gif_paste");
+        }
+        {
+            status.push(patches::better_folders::install(host));
+            checkpoint("better_folders");
+        }
+        {
+            status.push(patches::middle_click_tweaks::install(host));
+            checkpoint("middle_click_tweaks");
+        }
         #[cfg(any(target_os = "macos", target_arch = "aarch64"))]
-        status.push(patches::middle_click_tweaks::install_keyboard(host));
-        status.push(patches::blur_nsfw::install(host));
-        status.push(patches::better_gif_picker::install(host));
+        {
+            status.push(patches::middle_click_tweaks::install_keyboard(host));
+            checkpoint("middle_click_tweaks");
+        }
+        {
+            status.push(patches::blur_nsfw::install(host));
+            checkpoint("blur_nsfw");
+        }
+        {
+            status.push(patches::better_gif_picker::install(host));
+            checkpoint("better_gif_picker");
+        }
         #[cfg(all(windows, target_arch = "x86_64"))]
-        status.push(components::gif_picker::install(host));
-        status.push(patches::cleaner_channel_groups::install(host));
+        {
+            status.push(components::gif_picker::install(host));
+            checkpoint("gif_picker");
+        }
+        {
+            status.push(patches::cleaner_channel_groups::install(host));
+            checkpoint("cleaner_channel_groups");
+        }
         #[cfg(all(windows, target_arch = "x86_64"))]
-        status.push(patches::declutter::install(host));
-        status.push(patches::plain_folder_icon::install(host));
-        status.push(patches::color_sighted::install(host));
-        status.push(patches::better_activities::install(host));
-        status.push(patches::no_role_headers::install(host));
-        status.push(patches::force_owner_crown::install(host));
-        status.push(patches::clickable_roles::install(host));
+        {
+            status.push(patches::declutter::install(host));
+            checkpoint("declutter");
+        }
+        {
+            status.push(patches::plain_folder_icon::install(host));
+            checkpoint("plain_folder_icon");
+        }
+        {
+            status.push(patches::color_sighted::install(host));
+            checkpoint("color_sighted");
+        }
+        {
+            status.push(patches::better_activities::install(host));
+            checkpoint("better_activities");
+        }
+        {
+            status.push(patches::no_role_headers::install(host));
+            checkpoint("no_role_headers");
+        }
+        {
+            status.push(patches::force_owner_crown::install(host));
+            checkpoint("force_owner_crown");
+        }
+        {
+            status.push(patches::clickable_roles::install(host, &role_click));
+            checkpoint("clickable_roles");
+        }
         #[cfg(all(windows, target_arch = "x86_64"))]
-        status.push(patches::name_changer::install(host));
-        status.push(crate::plugin_api::member_list_decorators::rows::install(host));
-        status.push(patches::alt_krisp_switch::install(host));
-        status.push(patches::advanced_permissions::install(host));
-        status.push(patches::always_expand_profiles::install(host));
-        status.push(patches::always_expand_roles::install(host));
-        status.extend(patches::always_trust::install(host));
-        status.push(patches::mic_loopback_tester::install(host));
-        status.push(crate::plugin_api::self_voice::install(host));
-        status.push(crate::plugin_api::speaking::install(host));
-        status.push(crate::plugin_api::messages_loaded::install(host));
-        status.push(patches::font_loader::install(host));
-        status.extend(patches::native_audio::install(host));
-        status.push(patches::message_alerts::install(host));
-        status.push(patches::open_channel::install(host));
-        status.push(crate::plugin_api::streamer_mode::install(host));
-        status.push(crate::plugin_api::relative_time::install(host));
-        status.push(crate::plugin_api::composer::install(host));
-        status.push(crate::plugin_api::self_video::install(host));
-        status.push(patches::anonymise_file_names::install(host));
-        status.push(patches::auto_zipper::install(host));
+        {
+            status.push(patches::name_changer::install(host));
+            checkpoint("name_changer");
+        }
+        {
+            status.push(crate::plugin_api::member_list_decorators::rows::install(host));
+            checkpoint("rows");
+        }
+        {
+            status.push(patches::alt_krisp_switch::install(host));
+            checkpoint("alt_krisp_switch");
+        }
+        {
+            status.push(patches::advanced_permissions::install(host, &role_click));
+            checkpoint("advanced_permissions");
+        }
+        {
+            status.push(patches::always_expand_profiles::install(host));
+            checkpoint("always_expand_profiles");
+        }
+        {
+            status.push(patches::always_expand_roles::install(host));
+            checkpoint("always_expand_roles");
+        }
+        {
+            status.extend(patches::always_trust::install(host));
+            checkpoint("always_trust");
+        }
+        {
+            status.push(patches::mic_loopback_tester::install(host));
+            checkpoint("mic_loopback_tester");
+        }
+        {
+            status.push(crate::plugin_api::self_voice::install(host));
+            checkpoint("self_voice");
+        }
+        {
+            status.push(crate::plugin_api::speaking::install(host));
+            checkpoint("speaking");
+        }
+        {
+            status.push(crate::plugin_api::messages_loaded::install(host));
+            checkpoint("messages_loaded");
+        }
+        {
+            status.push(patches::font_loader::install(host));
+            checkpoint("font_loader");
+        }
+        {
+            status.extend(patches::native_audio::install(host));
+            checkpoint("native_audio");
+        }
+        {
+            status.push(patches::message_alerts::install(host));
+            checkpoint("message_alerts");
+        }
+        {
+            status.push(patches::open_channel::install(host));
+            checkpoint("open_channel");
+        }
+        {
+            status.push(crate::plugin_api::streamer_mode::install(host));
+            checkpoint("streamer_mode");
+        }
+        {
+            status.push(crate::plugin_api::relative_time::install(host));
+            checkpoint("relative_time");
+        }
+        {
+            status.push(crate::plugin_api::composer::install(host));
+            checkpoint("composer");
+        }
+        {
+            status.push(crate::plugin_api::self_video::install(host));
+            checkpoint("self_video");
+        }
+        {
+            status.push(patches::anonymise_file_names::install(host));
+            checkpoint("anonymise_file_names");
+        }
+        {
+            status.push(patches::auto_zipper::install(host));
+            checkpoint("auto_zipper");
+        }
     } else {
         status.push("native_plugins: host image not found".to_owned());
     }
@@ -305,8 +470,10 @@ fn on_attach() {
         status.push(crate::plugin_api::server_list::install_rail_fit(image));
     }
     // Install the sidebar before Phoenix can open settings.
+    checkpoint("native plugin hooks");
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     let settings = host.as_ref().map(components::settings::install);
+    checkpoint("settings sidebar");
     #[cfg(all(windows, target_arch = "x86_64"))]
     if let Some(image) = host.as_ref() {
         status.push(components::gpui::surface_hooks::install_draw(image));
@@ -325,6 +492,7 @@ fn on_attach() {
             Err(error) => format!("surface classes: native inline style resolver unavailable, {error}"),
         });
     }
+    checkpoint("surface hooks");
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     if let (Some(host), Some(Ok(_))) = (&host, &settings) {
         status.push(components::artwork::install(host));
@@ -339,6 +507,7 @@ fn on_attach() {
     if let (Some(host), true) = (&host, plugins::build_expiry::PLUGIN.enabled()) {
         status.push(plugins::build_expiry::disable(host));
     }
+    checkpoint("artwork and final hooks");
     let mut timings = StartupTimings::new(attach_started.elapsed());
     std::thread::spawn(move || {
         if let Err(panic) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
@@ -354,6 +523,12 @@ fn on_attach() {
                 std::env::consts::OS,
                 std::env::consts::ARCH
             ));
+            let stages = attach_steps
+                .iter()
+                .map(|(name, took)| format!("{name} {:.1} ms", took.as_secs_f64() * 1000.0))
+                .collect::<Vec<_>>()
+                .join(", ");
+            log(&format!("attach timings: {stages}"));
             for line in status {
                 log(&line);
             }

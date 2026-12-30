@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::locate::{box_pool_click_field, box_pool_make_mut, functions_referencing};
+use super::locate::{RoleClickLookup, adapter_candidates, functions_referencing};
 use crate::api::gateway::GatewayOp;
 use crate::api::settings_model;
 use crate::components::gpui::{self, Div, Gpui, MODAL_SIZE_SM, Places, open_custom_view_modal, redraw_view};
@@ -113,11 +113,10 @@ fn unique(found: BTreeSet<usize>, what: &str) -> Result<usize, String> {
     }
 }
 
-fn locate_click(image: &Image) -> Result<Click, String> {
-    let (make_mut, callers) = box_pool_make_mut(image).ok_or("ClickableRoles: no box_pool.rs make_mut")?;
-    let field = box_pool_click_field(image, make_mut, &callers)
-        .map_err(|counted| format!("ClickableRoles: click field unclear {counted:x?}"))?;
-    Ok(Click { make_mut, field })
+fn locate_click(image: &Image, click_lookup: &RoleClickLookup) -> Result<Click, String> {
+    let found = click_lookup.get(image).ok_or("ClickableRoles: no box_pool.rs make_mut")?;
+    let field = *found.field.as_ref().map_err(|counted| format!("ClickableRoles: click field unclear {counted:x?}"))?;
+    Ok(Click { make_mut: found.make_mut, field })
 }
 
 // The closures of one vtable that take a member list message in a row, past the adapter.
@@ -143,31 +142,15 @@ fn locate_listeners(image: &Image) -> Result<[usize; 2], String> {
 
 fn locate_adapter(image: &Image, message: &[u8]) -> Result<usize, String> {
     let downcast = unique(functions_referencing(image, message), "message downcast")?;
-    let callers: BTreeSet<usize> = image
-        .callers(downcast)
-        .into_iter()
-        .filter_map(|site| image.function_start(site))
-        .collect();
-    unique(
-        callers
-            .iter()
-            .copied()
-            .filter(|&caller| {
-                let mut reached = vec![caller];
-                for _ in 0..3 {
-                    reached = reached
-                        .into_iter()
-                        .flat_map(|at| image.callees(at, Callees::DIRECT_AND_SLOT_CALLS))
-                        .collect();
-                }
-                callers.iter().any(|other| *other != caller && reached.contains(other))
-            })
-            .collect(),
-        "message adapter",
-    )
+    unique(adapter_candidates(image, downcast, Callees::DIRECT_AND_SLOT_CALLS), "message adapter")
 }
 
+#[cfg(test)]
 pub fn locate(image: &Image) -> Result<Targets, String> {
+    locate_with_click(image, &RoleClickLookup::default())
+}
+
+fn locate_with_click(image: &Image, click_lookup: &RoleClickLookup) -> Result<Targets, String> {
     Ok(Targets {
         pill: unique(functions_referencing(image, b"\rprofile-role-\xc0"), "role pill")?,
         row: unique(functions_referencing(image, b"member-group-host"), "member list row")?,
@@ -176,7 +159,7 @@ pub fn locate(image: &Image) -> Result<Targets, String> {
             locate_adapter(image, MESSAGE_TYPES[1])?,
         ],
         listeners: locate_listeners(image)?,
-        click: locate_click(image)?,
+        click: locate_click(image, click_lookup)?,
     })
 }
 
@@ -554,8 +537,8 @@ fn hookable(image: &Image, targets: &Targets) -> Result<(), String> {
         .map_err(|refusal| refusal.describe("ClickableRoles"))
 }
 
-pub fn install(image: &Image) -> String {
-    let targets = match locate(image) {
+pub fn install(image: &Image, click_lookup: &RoleClickLookup) -> String {
+    let targets = match locate_with_click(image, click_lookup) {
         Ok(targets) => targets,
         Err(err) => return err,
     };
@@ -702,7 +685,7 @@ mod tests {
             let mut pins = Pins::open(&image, "clickable_roles");
             let pill = unique(functions_referencing(&image, b"\rprofile-role-\xc0"), "role pill");
             let row = unique(functions_referencing(&image, b"member-group-host"), "member list row");
-            let click = locate_click(&image).ok();
+            let click = locate_click(&image, &RoleClickLookup::default()).ok();
             pins.pin("pill", Some(at(pill.unwrap())));
             pins.pin("row", Some(at(row.unwrap())));
             pins.pin(
