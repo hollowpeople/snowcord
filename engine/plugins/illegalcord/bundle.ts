@@ -9,7 +9,7 @@
 import type { BuildOptions, Plugin } from "esbuild";
 import { existsSync } from "fs";
 import { readFile } from "fs/promises";
-import { basename, dirname, join } from "path";
+import { basename, dirname, join, relative } from "path";
 
 const here = import.meta.dirname;
 const runtime = join(here, "_runtime");
@@ -20,6 +20,9 @@ const NAMED: Record<string, string> = {
     "@utils/modal": "common", "@utils/lazyReact": "utils/lazyReact", "lodash/debounce": "debounce", "idb": "idb", "@plugins/messageLogger": "messageLogger", "@components/settings/tabs/plugins/components": "optionComponents",
     "@equicordplugins/musicControls/settings": "musicControls", "@equicordplugins/musicControls/spotify/SpotifyStore": "musicControls",
 };
+
+// The bundle keeps the names of these files, so they mustn't say where on this computer it was made.
+const inside = (args: { importer: string; }, path: string) => relative(here, join(dirname(args.importer), path)).replaceAll("\\", "/");
 
 function file(path: string) {
     return [path, `${path}.ts`, `${path}.tsx`, join(path, "index.ts"), join(path, "index.tsx")].find(path => /\.\w+$/.test(path) && existsSync(path));
@@ -43,13 +46,13 @@ const resolve: Plugin = {
         build.onResolve({ filter: /^@illegalcordplugins\/(ghostClient\/settings|legalWarnings)$/ }, () => ({ path: join(runtime, "illegalcord.tsx") }));
         build.onResolve({ filter: /^@illegalcordplugins\// }, args => ({ path: file(join(here, args.path.slice("@illegalcordplugins/".length)))! }));
         build.onResolve({ filter: /^~plugins$/ }, () => ({ path: join(runtime, "plugins.ts") }));
-        build.onResolve({ filter: /^file:\/\// }, args => ({ path: join(dirname(args.importer), args.path.slice(7).replace(/\?.*$/, "")), namespace: args.path.endsWith("base64") ? "base64" : "text" }));
-        build.onResolve({ filter: /\.css(\?managed)?$/ }, args => ({ path: join(dirname(args.importer), args.path.replace(/\?managed$/, "")), namespace: args.path.endsWith("?managed") ? "managed" : "css" }));
+        build.onResolve({ filter: /^file:\/\// }, args => ({ path: inside(args, args.path.slice(7).replace(/\?.*$/, "")), namespace: args.path.endsWith("base64") ? "base64" : "text" }));
+        build.onResolve({ filter: /\.css(\?managed)?$/ }, args => ({ path: inside(args, args.path.replace(/\?managed$/, "")), namespace: args.path.endsWith("?managed") ? "managed" : "css" }));
         for (const [namespace, on] of [["css", true], ["managed", false]] as const) build.onLoad({ filter: /.*/, namespace }, async args => ({
-            contents: `import { registerCss } from ${JSON.stringify(join(runtime, "css.ts"))};const id = ${JSON.stringify(basename(dirname(args.path)) + "/" + basename(args.path))};registerCss(id, ${JSON.stringify(await readFile(args.path, "utf8"))}, ${on}, ${/[\\/]_(runtime|kamidereCompat)[\\/]/.test(args.path)});export default id;`, resolveDir: runtime,
+            contents: `import { registerCss } from ${JSON.stringify(join(runtime, "css.ts"))};const id = ${JSON.stringify(basename(dirname(args.path)) + "/" + basename(args.path))};registerCss(id, ${JSON.stringify(await readFile(join(here, args.path), "utf8"))}, ${on}, ${/(^|\/)_(runtime|kamidereCompat)\//.test(args.path)});export default id;`, resolveDir: runtime,
         }));
-        build.onLoad({ filter: /.*/, namespace: "base64" }, async args => ({ contents: `export default ${JSON.stringify((await readFile(args.path)).toString("base64"))}` }));
-        build.onLoad({ filter: /.*/, namespace: "text" }, async args => ({ contents: `export default ${JSON.stringify(await readFile(args.path, "utf8"))}` }));
+        build.onLoad({ filter: /.*/, namespace: "base64" }, async args => ({ contents: `export default ${JSON.stringify((await readFile(join(here, args.path))).toString("base64"))}` }));
+        build.onLoad({ filter: /.*/, namespace: "text" }, async args => ({ contents: `export default ${JSON.stringify(await readFile(join(here, args.path), "utf8"))}` }));
     },
 };
 

@@ -113,6 +113,7 @@ struct Item {
     color: [f32; 4],
     round: bool,
     text: Option<String>,
+    icon: Option<&'static str>,
     sprite: Option<(String, [f32; 4])>,
 }
 
@@ -121,6 +122,14 @@ impl Item {
         let number = |v: &Value, min: f32, max: f32| {
             let n = v.as_f64()? as f32;
             (min..=max).contains(&n).then_some(n)
+        };
+        let icon = if value.get("icon").is_some() {
+            if value.get("sprite").is_some() || value.get("text").is_some() {
+                return None;
+            }
+            Some(Gpui.valid_icon(value)?)
+        } else {
+            None
         };
         let sprite = if let Some(sheet) = value.get("sprite") {
             let url = sheet["url"].as_str()?;
@@ -146,6 +155,7 @@ impl Item {
             color: parse_color(value["color"].as_str(), [0.0, 0.0, 1.0, 1.0]),
             round: value["round"].as_bool().unwrap_or(false),
             text: value["text"].as_str().map(|s| s.chars().take(32).collect()),
+            icon,
             sprite,
         })
     }
@@ -197,6 +207,13 @@ fn accept(owner: &str, frame: &str) -> String {
     else {
         return "false".into();
     };
+    #[cfg(any(
+        all(any(windows, target_os = "linux"), target_arch = "x86_64"),
+        all(target_os = "macos", target_arch = "aarch64")
+    ))]
+    if owner == "CursorBuddy" && items.is_empty() {
+        gpui::surface_offset::set_cursor_buddy_offset(0, 0);
+    }
     {
         let mut frames = FRAMES.lock().unwrap_or_else(|e| e.into_inner());
         if items.is_empty() {
@@ -292,6 +309,8 @@ pub(crate) fn render(window: usize, view: u64, metrics: [f32; 4]) -> Option<[u64
                 position(style, -col * size, -row * size);
             });
             g.child(g.div(), image)
+        } else if let Some(icon) = item.icon {
+            g.hover_icon(icon, size, item.color, item.color)
         } else if let Some(text) = &item.text {
             g.text(text, size, 400.0, item.color)
         } else {
@@ -351,7 +370,7 @@ pub(crate) fn pointer(window: usize, kind: Pointer, position: [f32; 2]) {
     crate::bridge::dispatch_event("equicord:overlay-pointer", data);
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "quickjs"))]
 pub(crate) fn has_frame(owner: &str) -> bool {
     FRAMES.lock().unwrap().contains_key(owner)
 }
@@ -392,6 +411,24 @@ pub(crate) mod tests {
         );
         assert!(matches!(&FRAMES.lock().unwrap()[owner][0], Drawn::Item(item) if item.x == -2.0));
         update(owner, "[]");
+    }
+
+    #[test]
+    fn overlay_snowflakes_accept_only_bundled_frames() {
+        for shape in 0..3 {
+            for frame in 0..12 {
+                let path = format!("equicord/snowfall/{shape}-{frame}.svg");
+                let item = json!({"x":0,"y":0,"size":18,"icon":path});
+                assert_eq!(Item::parse(&item).unwrap().icon, Some(path.as_str()));
+            }
+        }
+        for icon in [
+            "equicord/snowfall/1-12.svg",
+            "https://example.org/icon.svg",
+            "../local.svg",
+        ] {
+            assert!(Item::parse(&json!({"x":0,"y":0,"size":18,"icon":icon})).is_none());
+        }
     }
 
     #[test]

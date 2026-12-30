@@ -17,7 +17,7 @@ use crate::utils::arm64;
 use crate::utils::arm64::{Addressing, Ins};
 use crate::utils::flow::{self, Holder, Value};
 use crate::utils::fnv::{FNV1A_64_OFFSET, fnv1a_64};
-use crate::utils::image::{Image, Slots, Survivors, choose};
+use crate::utils::image::{Callees, Image, Slots, Survivors, choose};
 use crate::utils::ops::{self, Op, Operand};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -189,7 +189,7 @@ enum InputKind {
     Area,
     Password { masked: bool },
 }
-// TextArea::new and its Div child. The TextArea takes the same FieldState as TextInput.
+// TextArea::new and its into_any. The TextArea takes the same FieldState as TextInput.
 static AREAS: OnceLock<[usize; 2]> = OnceLock::new();
 static PLACEHOLDER: OnceLock<usize> = OnceLock::new();
 // The strong FieldState handle is never dropped, so the entity keeps its text and focus.
@@ -1210,11 +1210,17 @@ pub fn set_view_modal_meta(name: impl Into<Cow<'static, str>>, size: Option<u8>)
 }
 
 pub fn close_view_modal() -> bool {
+    close_view_modal_if(|| true)
+}
+
+pub(crate) fn close_view_modal_if(current: impl FnOnce() -> bool + Send + 'static) -> bool {
     if VIEWS.get().is_none() || WORKSPACE.load(Ordering::Relaxed) == 0 {
         return false;
     }
     crate::plugin_api::notifications::run_on_app(move |app| {
-        update_workspace(app, std::ptr::null_mut(), &CLOSE_VIEW_CALLBACK);
+        if current() {
+            update_workspace(app, std::ptr::null_mut(), &CLOSE_VIEW_CALLBACK);
+        }
     })
 }
 
@@ -2244,6 +2250,10 @@ fn text_input_size(image: &Image, input_child: usize) -> Result<usize, String> {
     let into_any = *direct_calls(image, input_child, 0x40, false)?
         .first()
         .ok_or("TextInput into AnyElement missing")?;
+    element_size(image, into_any)
+}
+
+fn element_size(image: &Image, into_any: usize) -> Result<usize, String> {
     let size =
         flow::argument_registers(arguments::abi(image).map_err(|refusal| refusal.describe("TextInput size"))?)[2];
     ops::code(image, into_any, into_any + 0x30)
@@ -2270,17 +2280,16 @@ fn prepare_text_area(image: &Image, inputs: &Inputs) -> Result<[usize; 2], Strin
         .flat_map(|name| image.lea_refs(name))
         .filter_map(|site| image.function_start(site))
         .collect();
-    let area_child = direct_calls(image, site, end - site, false)?
+    // The form's own child call wants a 0x90 byte container with its children at 0, not a Div.
+    let area_into_any = direct_calls(image, site, end - site, false)?
         .into_iter()
-        .find(|&call| {
-            direct_calls(image, call, 0x40, true)
-                .is_ok_and(|calls| calls.first().is_some_and(|first| into_any.contains(first)))
-        })
-        .ok_or("TextArea Div child missing")?;
-    if text_input_size(image, area_child)? > size_of::<InputBuffer>() {
+        .filter_map(|call| direct_calls(image, call, 0x40, true).ok()?.first().copied())
+        .find(|first| into_any.contains(first))
+        .ok_or("TextArea into AnyElement missing")?;
+    if element_size(image, area_into_any)? > size_of::<InputBuffer>() {
         return Err("TextArea layout changed".to_owned());
     }
-    Ok([area_new, area_child])
+    Ok([area_new, area_into_any])
 }
 
 // Phoenix passes this string to the setter as a field's placeholder.
@@ -2469,13 +2478,55 @@ fn prepare_views(image: &Image, api: usize, into_any: usize) -> Result<Views, St
         found.extend(pending);
         found
     };
+    // Fast early-breaking version of `calls().find_map(passed[2] as copy size)` with no callee lookup or Vec alloc.
     let copy_size = |function: usize| {
-        calls(function, function + 0x200)
-            .into_iter()
-            .find_map(|(_, _, passed)| match passed[2] {
-                Value::Constant(size) if size > 0 && size < 0x10000 => Some(size as usize),
-                _ => None,
-            })
+        let (mut pending, mut next) = (None, function);
+        let found = flow::walk_outlined(
+            image,
+            flow::Returns::InRegister,
+            function,
+            function + 0x200,
+            |insn, state| {
+                let outer = insn.at == next;
+                if let Some(size) = pending.take()
+                    && outer
+                {
+                    return ControlFlow::Break(size);
+                }
+                if outer {
+                    next = insn.next();
+                }
+                match insn.op {
+                    Op::Call(_) if outer => {
+                        if let Value::Constant(size) = state.argument(2)
+                            && size > 0
+                            && size < 0x10000
+                        {
+                            pending = Some(size as usize);
+                        }
+                    }
+                    Op::Call(ops::Target::Direct(_)) => {
+                        if let Value::Constant(size) = state.argument(2)
+                            && size > 0
+                            && size < 0x10000
+                        {
+                            return ControlFlow::Break(size as usize);
+                        }
+                    }
+                    Op::Copy { count, size, .. } => {
+                        if let Value::Constant(count) = state.value(count) {
+                            let bytes = count.saturating_mul(u64::from(size));
+                            if bytes > 0 && bytes < 0x10000 {
+                                return ControlFlow::Break(bytes as usize);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+                ControlFlow::Continue(())
+            },
+        );
+        found.or(pending)
     };
 
     // Modal into AnyElement first copies the Modal into the element, then names its type.
@@ -2522,20 +2573,30 @@ fn prepare_views(image: &Image, api: usize, into_any: usize) -> Result<Views, St
         .into_iter()
         .filter(|&at| image.read(at + b"mana-modal".len(), 1) != Some(b"-"))
         .collect();
-    let mut news: Vec<usize> = any_callees
+    let is_modal_new = |callee: usize| {
+        let body = ops::code(image, callee, callee + 0x300);
+        let Some(ret) = body.iter().position(|insn| matches!(insn.op, Op::Return)) else {
+            return false;
+        };
+        !body[..ret].iter().any(|insn| matches!(insn.op, Op::Call(_)))
+            && flow::references(image, callee, body[ret].at)
+                .iter()
+                .any(|(_, to)| ids.contains(to))
+    };
+    // Narrow to callees that directly reference `"mana-modal"` first; fall back to scanning all callees if none match.
+    let mut news: Vec<usize> = ids
         .iter()
-        .copied()
-        .filter(|&callee| {
-            let body = ops::code(image, callee, callee + 0x300);
-            let Some(ret) = body.iter().position(|insn| matches!(insn.op, Op::Return)) else {
-                return false;
-            };
-            !body[..ret].iter().any(|insn| matches!(insn.op, Op::Call(_)))
-                && flow::references(image, callee, body[ret].at)
-                    .iter()
-                    .any(|(_, to)| ids.contains(to))
-        })
+        .flat_map(|&id| image.lea_refs(id))
+        .filter_map(|site| image.function_start(site))
+        .filter(|func| any_callees.binary_search(func).is_ok() && is_modal_new(*func))
         .collect();
+    if news.is_empty() {
+        news = any_callees
+            .iter()
+            .copied()
+            .filter(|&callee| is_modal_new(callee))
+            .collect();
+    }
     news.sort_unstable();
     news.dedup();
     let [modal_new] = news[..] else {
@@ -2629,16 +2690,126 @@ fn prepare_views(image: &Image, api: usize, into_any: usize) -> Result<Views, St
             ControlFlow::Continue(())
         })
     };
+    // Fast zero-alloc check for an arm64 outlined run ending in a direct tail jump.
+    let outlined_tail = |mut at: usize| -> Option<usize> {
+        let mut followed = false;
+        for _ in 0..2 {
+            let bytes = image.read(at, 4 * 16)?;
+            let mut next = None;
+            for (i, chunk) in bytes.as_chunks::<4>().0.iter().enumerate() {
+                let w = u32::from_le_bytes(*chunk);
+                let pc = at + i * 4;
+                if w & 0xFC00_0000 == 0x1400_0000 {
+                    let imm = (((w as i32) << 6) >> 6) as isize * 4;
+                    next = Some(pc.wrapping_add(imm as usize));
+                    break;
+                }
+                if w & 0xFC00_0000 == 0x9400_0000
+                    || w & 0xFF00_0010 == 0x5400_0000
+                    || w & 0x7E00_0000 == 0x3400_0000
+                    || w & 0x7E00_0000 == 0x3600_0000
+                    || w & 0xFE00_0000 == 0xD600_0000
+                    || w & 0xFFE0_001F == 0xD420_0000
+                    || w & 0xFFFF_0000 == 0x0000_0000
+                {
+                    return followed.then_some(at);
+                }
+            }
+            if let Some(dest) = next {
+                at = dest;
+                followed = true;
+            } else {
+                break;
+            }
+        }
+        followed.then_some(at)
+    };
     let mut fields = Vec::new();
     let mut closes = Vec::new();
-    for &setter in &callees {
+    let check_setter = |setter: usize| -> Option<(usize, Option<usize>)> {
         if copy_size(setter) != Some(modal_size) {
-            continue;
+            return None;
         }
-        if let Some((field, vtable)) = on_close_pair(setter) {
+        let (field, vtable) = on_close_pair(setter)?;
+        let slot = close_fn(vtable)
+            .and_then(|close| returned_slot(close, close + 0x200, 1))
+            .map(|(_, slot)| slot);
+        Some((field, slot))
+    };
+    // Pre-filter setters by the close vtable address (directly or inside a short outlined helper)
+    // before running full `copy_size` / `on_close_pair`.
+    let arm64_direct_calls = Callees {
+        arm64: crate::utils::image::Arm64Rule {
+            jumps: crate::utils::image::Arm64Jumps::Skipped,
+            ..Callees::DIRECT.arm64
+        },
+        ..Callees::DIRECT
+    };
+    let outlined_has_adrp = |at: usize| -> bool {
+        let len = (at.saturating_add(4 * 16))
+            .min(image.base.saturating_add(image.size))
+            .saturating_sub(at);
+        let Some(bytes) = image.read(at, len) else {
+            return false;
+        };
+        let mut saw_adr = false;
+        for chunk in bytes.as_chunks::<4>().0 {
+            let w = u32::from_le_bytes(*chunk);
+            if w & 0x1F00_0000 == 0x1000_0000 {
+                saw_adr = true;
+            } else if w & 0xFC00_0000 == 0x1400_0000
+                || w & 0xFFFF_FC1F == 0xD65F_0000
+                || w == 0xD65F_0BFF
+                || w == 0xD65F_0FFF
+            {
+                return saw_adr;
+            } else if w & 0xFC00_0000 == 0x9400_0000
+                || w & 0xFF00_0010 == 0x5400_0000
+                || w & 0x7E00_0000 == 0x3400_0000
+                || w & 0x7E00_0000 == 0x3600_0000
+                || w & 0xFE00_0000 == 0xD600_0000
+                || w & 0xFFE0_001F == 0xD420_0000
+                || w & 0xFFFF_0000 == 0x0000_0000
+            {
+                return false;
+            }
+        }
+        false
+    };
+    let has_close_vtable = |setter: usize| -> bool {
+        if flow::addresses(image, setter, setter + 0x200)
+            .into_iter()
+            .any(|(_, vt)| close_fn(vt).is_some())
+        {
+            return true;
+        }
+        if !image.arm64 {
+            return false;
+        }
+        // Only inspect short outlined BL targets that actually contain an adr/adrp instruction.
+        image
+            .branches(setter, setter + 0x200, arm64_direct_calls)
+            .into_iter()
+            .any(|(_, target)| {
+                outlined_has_adrp(target)
+                    && flow::addresses(image, target, (target + 4 * 16).min(image.base + image.size))
+                        .into_iter()
+                        .any(|(_, vt)| close_fn(vt).is_some())
+            })
+    };
+    for &setter in &callees {
+        if has_close_vtable(setter)
+            && let Some((field, slot)) = check_setter(setter)
+        {
             fields.push(field);
-            if let Some((_, slot)) = close_fn(vtable).and_then(|close| returned_slot(close, close + 0x200, 1)) {
-                closes.push(slot);
+            closes.extend(slot);
+        }
+    }
+    if fields.is_empty() {
+        for &setter in &callees {
+            if let Some((field, slot)) = check_setter(setter) {
+                fields.push(field);
+                closes.extend(slot);
             }
         }
     }
@@ -2651,22 +2822,39 @@ fn prepare_views(image: &Image, api: usize, into_any: usize) -> Result<Views, St
         api_callers.dedup();
         // The close helper upgrades the Workspace lease, checks it and the app API table, then calls the slot with
         // only the lease and cx.
-        for &helper in &api_callers {
+        let check_helper = |helper: usize, prefilter: bool| -> Option<usize> {
             let end = helper + 0x140;
+            if prefilter {
+                // Pre-filter before full flow::walk_outlined: helper must call another api_caller before calling api.
+                let mut saw_caller = false;
+                let mut candidate = false;
+                for (_, target) in image.branches(helper, end, Callees::DIRECT_AND_SLOT_CALLS) {
+                    let tail = if image.arm64 { outlined_tail(target) } else { None };
+                    let is_api = target == api || tail == Some(api);
+                    if is_api && saw_caller {
+                        candidate = true;
+                        break;
+                    }
+                    if api_callers.binary_search(&target).is_ok()
+                        || tail.is_some_and(|t| api_callers.binary_search(&t).is_ok())
+                    {
+                        saw_caller = true;
+                    }
+                }
+                if !candidate {
+                    return None;
+                }
+            }
             let made = calls(helper, end);
-            let Some(getter) = made.iter().position(|&(_, callee, _)| callee == Some(api)) else {
-                continue;
-            };
+            let getter = made.iter().position(|&(_, callee, _)| callee == Some(api))?;
             if !made[..getter]
                 .iter()
-                .any(|&(_, callee, _)| callee.is_some_and(|inner| api_callers.contains(&inner)))
+                .any(|&(_, callee, _)| callee.is_some_and(|inner| api_callers.binary_search(&inner).is_ok()))
             {
-                continue;
+                return None;
             }
             let after = made[getter].0;
-            let Some((load, slot)) = returned_slot(after, end, 0x100) else {
-                continue;
-            };
+            let (load, slot) = returned_slot(after, end, 0x100)?;
             let (mut tests, mut checked, mut found) = (0, after, None);
             flow::walk(image, helper, end, |insn, state| {
                 if insn.at <= after {
@@ -2691,9 +2879,7 @@ fn prepare_views(image: &Image, api: usize, into_any: usize) -> Result<Views, St
                 }
                 ControlFlow::Continue(())
             });
-            let Some((call, through, cx)) = found else {
-                continue;
-            };
+            let (call, through, cx) = found?;
             let writes = ops::code(image, checked, call)
                 .iter()
                 .skip(1)
@@ -2704,8 +2890,19 @@ fn prepare_views(image: &Image, api: usize, into_any: usize) -> Result<Views, St
                 offset: slot as i64,
                 size: 8,
             });
-            if tests == 3 && slot_called && cx == Value::Argument(1) && writes & (args[2].bit() | args[3].bit()) == 0 {
+            (tests == 3 && slot_called && cx == Value::Argument(1) && writes & (args[2].bit() | args[3].bit()) == 0)
+                .then_some(slot)
+        };
+        for &helper in &api_callers {
+            if let Some(slot) = check_helper(helper, true) {
                 closes.push(slot);
+            }
+        }
+        if closes.is_empty() {
+            for &helper in &api_callers {
+                if let Some(slot) = check_helper(helper, false) {
+                    closes.push(slot);
+                }
             }
         }
     }
@@ -2718,6 +2915,50 @@ fn prepare_views(image: &Image, api: usize, into_any: usize) -> Result<Views, St
     closes.dedup();
     let [close] = closes[..] else {
         return Err(format!("close slot not unique ({} matches)", closes.len()));
+    };
+
+    let targets_into_any = |target: usize| -> bool {
+        target == into_any
+            || ops::code(image, target, target + 0x10)
+                .first()
+                .is_some_and(|insn| match insn.op {
+                    Op::Jump(ops::Target::Direct(to)) => to == into_any,
+                    Op::Jump(ops::Target::Slot(slot)) => image.slot(slot, Slots::InCode) == Some(into_any),
+                    _ => false,
+                })
+    };
+    let may_call_into_any_first = |callee: usize| -> bool {
+        let calls_in_window = image.branches(
+            callee,
+            callee + 0x140,
+            Callees {
+                reach: crate::utils::image::Reach::FirstReturn,
+                arm64: crate::utils::image::Arm64Rule {
+                    jumps: crate::utils::image::Arm64Jumps::Skipped,
+                    ..Callees::CALLS.arm64
+                },
+                ..Callees::CALLS
+            },
+        );
+        // Check each call before return (on arm64 an earlier BL may be an outlined prologue snippet).
+        calls_in_window.into_iter().any(|(site, target)| {
+            if targets_into_any(target) {
+                return true;
+            }
+            if image.arm64 {
+                if let Some(real) = unwrap_arm64_call(image, site, target)
+                    && targets_into_any(real)
+                {
+                    return true;
+                }
+                if let Some(tail) = outlined_tail(target)
+                    && targets_into_any(tail)
+                {
+                    return true;
+                }
+            }
+            false
+        })
     };
 
     // Modal::child converts the child into an AnyElement and pushes it onto the children: through a call that
@@ -2775,8 +3016,16 @@ fn prepare_views(image: &Image, api: usize, into_any: usize) -> Result<Views, St
     let mut children: Vec<(usize, usize)> = callees
         .iter()
         .copied()
+        .filter(|&callee| may_call_into_any_first(callee))
         .filter_map(|callee| is_modal_child(callee).map(|off| (callee, off)))
         .collect();
+    if children.is_empty() {
+        children = callees
+            .iter()
+            .copied()
+            .filter_map(|callee| is_modal_child(callee).map(|off| (callee, off)))
+            .collect();
+    }
     children.sort_unstable();
     children.dedup();
     let min_off = children
@@ -2988,6 +3237,61 @@ fn code(image: &Image, start: usize, len: usize) -> Result<Vec<Instruction>, Str
 }
 
 fn modals(image: &Image, settings_section: usize) -> Result<Modals, String> {
+    image.cached_locate(
+        "gpui::modals",
+        |m: &Modals, w| {
+            w.proof_code(settings_section);
+            w.code(m.settings);
+            match &m.entity {
+                Ok(e) => {
+                    w.usize(1);
+                    w.code(e.read);
+                    w.usize(e.workspace);
+                    w.code(e.lookup.function);
+                    w.usize(e.lookup.entities);
+                }
+                Err(err) => {
+                    w.usize(0);
+                    w.str(err);
+                }
+            }
+            w.code(m.update);
+            w.code(m.api);
+            w.code(m.confirm);
+            w.code(m.builder);
+            w.code(m.wrapper);
+            w.code(m.body);
+        },
+        |r| {
+            let settings = r.code()?;
+            let entity = match r.usize()? {
+                1 => Ok(EntityRead {
+                    read: r.code()?,
+                    workspace: r.usize()?,
+                    lookup: EntityLookup {
+                        function: r.code()?,
+                        entities: r.usize()?,
+                    },
+                }),
+                0 => Err(r.str()?),
+                _ => return None,
+            };
+            Some(Modals {
+                settings,
+                entity,
+                update: r.code()?,
+                api: r.code()?,
+                confirm: r.code()?,
+                builder: r.code()?,
+                wrapper: r.code()?,
+                body: r.code()?,
+            })
+        },
+        || modals_uncached(image, settings_section),
+    )
+}
+
+fn modals_uncached(image: &Image, settings_section: usize) -> Result<Modals, String> {
     let abi = arguments::abi(image).map_err(|refusal| refusal.describe("settings section"))?;
     let output = flow::output_register(abi);
     let resolved = |insn: &ops::Insn| {
@@ -3668,7 +3972,7 @@ fn prepare_text_inputs(image: &Image, lookup: EntityLookup) -> Result<(), String
         .map_err(|_| "text inputs already prepared".to_owned())
 }
 
-#[cfg(all(windows, target_arch = "x86_64"))]
+#[cfg(all(any(windows, target_os = "linux"), target_arch = "x86_64"))]
 pub(super) fn prepare_picker_inputs(image: &Image) -> Result<(), String> {
     if INPUTS.get().is_some() {
         return Ok(());
@@ -3877,6 +4181,16 @@ impl Gpui {
     // Phoenix's own avatar for a user it has cached, at a Mana size index (1 = 20px).
     // Only inside our modal's render, which provides the app.
     pub fn native_avatar(&self, user: u64, name: &str, size: u8) -> Option<Div> {
+        if let Some(url) = crate::plugin_api::user_avatars::source(user, None)
+            && let Some(asset) = crate::plugin_api::user_avatars::asset(&url)
+        {
+            let px = [16.0, 20.0, 24.0, 32.0, 40.0][usize::from(size.min(4))];
+            return Some(self.rounded_image_with_radius(asset, px, px * 0.5));
+        }
+        self.original_avatar(user, name, size)
+    }
+
+    pub(crate) fn original_avatar(&self, user: u64, name: &str, size: u8) -> Option<Div> {
         let built = self.build_native_avatar(user, name, size);
         let outcome = built.as_ref().map_or_else(|&outcome| outcome, |_| AvatarOutcome::Built);
         let bit = 1u8 << outcome as u8;
@@ -3884,6 +4198,25 @@ impl Gpui {
             crate::log(&format!("settings: native avatar for {user} {}", outcome.describe()));
         }
         built.ok()
+    }
+
+    pub fn current_user(app: *mut c_void) -> Option<u64> {
+        let id = WORKSPACE.load(Ordering::Relaxed);
+        if app.is_null() || id == 0 {
+            return None;
+        }
+        let (avatars, &scope) = (AVATARS.get()?, SCOPE.get()?);
+        // SAFETY: the account lookup build_native_avatar makes, a session entry holds its client at 0x20.
+        unsafe {
+            let mut key = [0u64; 2];
+            eq_call_pair(&[app as u64, id], scope, &mut key);
+            let session: extern "C" fn(u64, u64, usize) -> usize = transmute(avatars.session);
+            let entry = session(key[0], key[1], app as usize);
+            if entry == 0 {
+                return None;
+            }
+            crate::api::users::current(((entry + 0x20) as *const usize).read())
+        }
     }
 
     fn build_native_avatar(&self, user: u64, name: &str, size: u8) -> Result<Div, AvatarOutcome> {
@@ -4064,7 +4397,7 @@ impl Gpui {
             InputKind::Password { masked } => Some((PASSWORD_INPUT.get()?, masked)),
             InputKind::Text | InputKind::Area => None,
         };
-        let [element_new, element_child] = match kind {
+        let [element_new, element_add] = match kind {
             InputKind::Area => *AREAS.get()?,
             InputKind::Text | InputKind::Password { .. } => [inputs.input_new, inputs.input_child],
         };
@@ -4151,8 +4484,15 @@ impl Gpui {
             {
                 let new: extern "C" fn(*mut u8, *const [u8; 0x20]) = transmute(element_new);
                 new(input.0.as_mut_ptr(), &fields[id].handle);
-                let child: extern "C" fn(*mut u8, *mut u8, *mut u8) = transmute(element_child);
-                child(out.0.as_mut_ptr(), parent.0.as_mut_ptr(), input.0.as_mut_ptr());
+                if let InputKind::Area = kind {
+                    let mut element = [0u64; 4];
+                    let into_any: extern "C" fn(*mut u64, *mut u8) = transmute(element_add);
+                    into_any(element.as_mut_ptr(), input.0.as_mut_ptr());
+                    out = self.push_any(parent, element);
+                } else {
+                    let child: extern "C" fn(*mut u8, *mut u8, *mut u8) = transmute(element_add);
+                    child(out.0.as_mut_ptr(), parent.0.as_mut_ptr(), input.0.as_mut_ptr());
+                }
             }
             #[cfg(target_arch = "aarch64")]
             {
@@ -4161,20 +4501,30 @@ impl Gpui {
                     input.0.as_mut_ptr(),
                     [&fields[id].handle as *const [u8; 0x20] as usize, 0, 0, 0, 0, 0, 0, 0],
                 );
-                arm64::call_sret(
-                    element_child,
-                    out.0.as_mut_ptr(),
-                    [
-                        parent.0.as_mut_ptr() as usize,
-                        input.0.as_mut_ptr() as usize,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                    ],
-                );
+                if let InputKind::Area = kind {
+                    let mut element = [0u64; 4];
+                    arm64::call_sret(
+                        element_add,
+                        element.as_mut_ptr().cast(),
+                        [input.0.as_mut_ptr() as usize, 0, 0, 0, 0, 0, 0, 0],
+                    );
+                    out = self.push_any(parent, element);
+                } else {
+                    arm64::call_sret(
+                        element_add,
+                        out.0.as_mut_ptr(),
+                        [
+                            parent.0.as_mut_ptr() as usize,
+                            input.0.as_mut_ptr() as usize,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                        ],
+                    );
+                }
             }
         }
         drop(fields);
@@ -4187,7 +4537,21 @@ impl Gpui {
     pub fn user_mention(&self, id: &'static str, name: &str, user: u64) -> Option<Div> {
         PROFILE.get()?;
         let (action, callback) = profile_action(user);
-        Some(self.any_button(self.div(), id, &format!("@{name}"), 1, action, callback))
+        let enabled = crate::api::settings_model::get("plugins.MentionAvatars.enabled");
+        let mut parent = self.div();
+        if enabled && let Some(avatar) = self.native_avatar(user, name, 0) {
+            parent = self.style(self.flex(parent), |style| {
+                style.put(style.layout.align_items, 4u8);
+                style.px::<2>(style.layout.gap, 3.0);
+            });
+            parent = self.child(parent, avatar);
+        }
+        let prefix = if enabled && !crate::api::settings_model::get_or("plugins.MentionAvatars.showAtSymbol", true) {
+            ""
+        } else {
+            "@"
+        };
+        Some(self.any_button(parent, id, &format!("{prefix}{name}"), 1, action, callback))
     }
 
     // Shows the user's name as a tooltip and opens their profile on click.
@@ -5105,12 +5469,12 @@ mod tests {
             let m = modals(&image, super::super::locate::section_renderer(&image).unwrap()).unwrap();
             let inputs =
                 prepare_inputs(&image, m.entity.unwrap().lookup).unwrap_or_else(|refusal| refused("inputs", refusal));
-            let [area_new, area_child] =
+            let [area_new, area_into_any] =
                 prepare_text_area(&image, &inputs).unwrap_or_else(|refusal| refused("text area", refusal));
             let mut pins = Pins::open(&image, "modal.text_area");
             pins.address("new", area_new);
-            pins.address("child", area_child);
-            pins.pin("size", Size(text_input_size(&image, area_child).unwrap()));
+            pins.address("into_any", area_into_any);
+            pins.pin("size", Size(element_size(&image, area_into_any).unwrap()));
         }
     }
 

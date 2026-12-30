@@ -1,4 +1,3 @@
-import { playAudio } from "@api/AudioPlayer";
 import { definePluginSettings } from "@api/Settings";
 import { ChannelStore, UserStore } from "@api/Stores";
 import { Devs } from "@utils/constants";
@@ -42,29 +41,29 @@ const settings = definePluginSettings({
 
 let selfId: string | null = null;
 const dmTypes = new Map<string, number>(); // 1 = DM, 3 = Group DM
-const unreadDms = new Set<string>();
+const unreadDms = new Map<string, string>();
+const pendingSounds = new Map<string, boolean>();
 
-function parseIgnored(): Set<string> {
-    const out = new Set<string>();
-    for (const part of String(settings.store.ignoreUsers ?? "").split(",")) {
-        const id = part.trim();
-        if (id) out.add(id);
-    }
-    return out;
+function trackUnread(channel: string, message: string) {
+    const latest = unreadDms.get(channel);
+    if (!latest || message.length > latest.length || (message.length === latest.length && message > latest))
+        unreadDms.set(channel, message);
 }
 
-function playNotificationIfForced(): void {
-    if (!settings.store.alwaysPlaySound) return;
-    playAudio("message1");
+function readThrough(channel: string, message?: string) {
+    const latest = unreadDms.get(channel);
+    if (!latest || !message || message.length > latest.length || (message.length === latest.length && message >= latest))
+        unreadDms.delete(channel);
 }
 
-function hydrateFromStores(): void {
-    const me = UserStore.getCurrentUser();
-    if (typeof me?.id === "string") selfId = me.id;
-    for (const ch of ChannelStore.getChannels()) {
+function recordDms(channels: { id?: string; type?: number }[]): void {
+    for (const ch of channels) {
         if (typeof ch?.id === "string" && (ch.type === 1 || ch.type === 3)) {
             dmTypes.set(ch.id, ch.type);
         }
+    }
+    for (const { channel_id, message_id } of equicord.stores.unreadChannels()) {
+        if (dmTypes.has(channel_id)) trackUnread(channel_id, message_id);
     }
 }
 
@@ -78,27 +77,27 @@ definePlugin({
     settings,
 
     start() {
-        hydrateFromStores();
+        selfId = UserStore.getCurrentUser()?.id ?? null;
+        recordDms(ChannelStore.getChannels());
     },
 
     stop() {
         selfId = null;
         dmTypes.clear();
         unreadDms.clear();
+        pendingSounds.clear();
     },
 
     gateway: {
         READY(data: { user?: { id?: string }; private_channels?: { id?: string; type?: number }[] }) {
-            if (typeof data?.user?.id === "string") selfId = data.user.id;
+            selfId = data?.user?.id ?? null;
             dmTypes.clear();
             unreadDms.clear();
-            if (Array.isArray(data?.private_channels)) {
-                for (const ch of data.private_channels) {
-                    if (typeof ch?.id === "string" && (ch.type === 1 || ch.type === 3)) {
-                        dmTypes.set(ch.id, ch.type);
-                    }
-                }
-            }
+            pendingSounds.clear();
+            if (Array.isArray(data?.private_channels)) recordDms(data.private_channels);
+        },
+        READY_SUPPLEMENTAL(data: { lazy_private_channels?: { id?: string; type?: number }[] }) {
+            if (Array.isArray(data?.lazy_private_channels)) recordDms(data.lazy_private_channels);
         },
         CHANNEL_CREATE(ch: { id?: string; type?: number }) {
             if (typeof ch?.id === "string" && (ch.type === 1 || ch.type === 3)) {
@@ -116,56 +115,54 @@ definePlugin({
                 unreadDms.delete(ch.id);
             }
         },
-        MESSAGE_ACK(data: { channel_id?: string }) {
-            if (typeof data?.channel_id === "string") unreadDms.delete(data.channel_id);
+        MESSAGE_ACK(data: { channel_id: string; message_id?: string; ack_type?: number; read_state_type?: number }) {
+            if (!(data.ack_type ?? data.read_state_type)) readThrough(data.channel_id, data.message_id);
         },
     },
 
     gatewayBefore: {
         MESSAGE_CREATE(msg: Record<string, any>) {
-            if (!msg?.channel_id || !msg?.author?.id) return;
-            const currentUserId = selfId ?? (typeof UserStore.getCurrentUser()?.id === "string" ? String(UserStore.getCurrentUser()!.id) : null);
-            if (currentUserId && msg.author.id === currentUserId) {
-                unreadDms.delete(msg.channel_id);
-                return;
-            }
-            const chType = dmTypes.get(msg.channel_id) ?? ChannelStore.getChannel(msg.channel_id)?.type;
-            if (chType !== 1 && chType !== 3) return;
-            if (chType === 1 && settings.store.channelToAffect === "group_dm") return;
-            if (chType === 3 && settings.store.channelToAffect === "user_dm") return;
-            if (parseIgnored().has(msg.author.id)) {
-                playNotificationIfForced();
-                return;
-            }
-            if (
-                settings.store.allowMentions &&
-                currentUserId &&
-                Array.isArray(msg.mentions) &&
-                msg.mentions.some((u: any) => u?.id === currentUserId)
-            ) {
-                playNotificationIfForced();
-                return;
-            }
-            if (settings.store.allowEveryone && msg.mention_everyone) {
-                playNotificationIfForced();
+            if (!msg?.channel_id || !msg.id || !msg.author?.id) return;
+            const currentUserId = selfId ?? UserStore.getCurrentUser()?.id;
+            if (msg.author.id === currentUserId) {
+                readThrough(msg.channel_id, msg.id);
                 return;
             }
 
-            if (unreadDms.has(msg.channel_id)) {
-                // Suppress repeat audio pings on subsequent unread DM messages.
-                msg.flags = (Number(msg.flags) || 0) | SILENT_FLAG;
-                return msg;
-            }
-            unreadDms.add(msg.channel_id);
-            playNotificationIfForced();
+            const type = dmTypes.get(msg.channel_id) ?? ChannelStore.getChannel(msg.channel_id)?.type;
+            const { channelToAffect, allowMentions, allowEveryone, ignoreUsers, alwaysPlaySound } = settings.store;
+            const repeat = unreadDms.has(msg.channel_id);
+            if (type === 1 || type === 3) trackUnread(msg.channel_id, msg.id);
+            if (msg.flags & SILENT_FLAG) return;
+
+            const affected = (type === 1 && channelToAffect !== "group_dm")
+                || (type === 3 && channelToAffect !== "user_dm");
+            const suppress = affected && repeat
+                && !ignoreUsers.split(", ").includes(msg.author.id)
+                && !(allowMentions && msg.mentions?.some((user: any) => user.id === currentUserId))
+                && !(allowEveryone && msg.mention_everyone);
+            if (!suppress && !alwaysPlaySound) return;
+
+            pendingSounds.set(`${msg.channel_id}:${msg.id}`, !suppress);
+            if (pendingSounds.size > 1024) pendingSounds.delete(pendingSounds.keys().next().value!);
+        },
+        "equicord:notification-sound"({ channelId, messageId }: { channelId: string; messageId: string }) {
+            const key = `${channelId}:${messageId}`;
+            const play = pendingSounds.get(key);
+            if (play === undefined) return;
+            pendingSounds.delete(key);
+            return { play };
         },
     },
 
     onBeforeRestRequest(req) {
-        // Reset unread throttle when Phoenix sends an ack for a DM channel.
-        if (req.method === "POST") {
-            const m = req.url.match(/\/channels\/([^/?#]+)\/messages\/[^/?#]+\/ack(?:\?|$)/);
-            if (m) unreadDms.delete(m[1]);
+        if (req.method !== "POST") return;
+        const ack = req.url.match(/\/channels\/([^/?#]+)\/messages\/([^/?#]+)\/ack(?:\?|$)/);
+        if (ack) readThrough(ack[1], ack[2]);
+        else if (/\/read-states\/ack-bulk(?:\?|$)/.test(req.url) && Array.isArray(req.body?.read_states)) {
+            for (const entry of req.body.read_states) {
+                if (entry?.message_id && !entry.read_state_type) readThrough(entry.channel_id, entry.message_id);
+            }
         }
     },
 });

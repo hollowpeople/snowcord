@@ -36,6 +36,7 @@ pub const MENU_OWNER: &str = "ChatInputButtonAPI";
 static APPEND: AtomicUsize = AtomicUsize::new(0);
 static COMPOSER_TRAMP: AtomicUsize = AtomicUsize::new(0);
 static COMPOSER_CHANNEL: AtomicU64 = AtomicU64::new(0);
+pub(crate) static COMPOSER_CX: AtomicUsize = AtomicUsize::new(0);
 pub static MAIN_CHANNEL: AtomicU64 = AtomicU64::new(0);
 
 fn on_chat_button_click(arg: &'static str) {
@@ -94,13 +95,32 @@ fn add_buttons(g: &Gpui, mut strip: Div, entries: &[ExtensionEntry]) -> Div {
     for entry in entries {
         if entry.meta.get("node").is_some_and(serde_json::Value::is_object) {
             let (owner, id) = (entry.owner.as_str(), entry.id.as_str());
-            let rendered = crate::components::settings::tabs::plugins::render_extension_node(
+            let mut rendered = crate::components::settings::tabs::plugins::render_extension_node(
                 g,
                 "chat_button",
                 owner,
                 id,
                 &entry.meta["node"],
             );
+            let node = &entry.meta["node"];
+            if let Some(tooltip) = entry.meta["tooltip"].as_str().filter(|text| !text.trim().is_empty())
+                && node["type"] == "row"
+                && node["action"].is_null()
+                && node["children"].as_array().is_some_and(|children| {
+                    children
+                        .iter()
+                        .all(|item| matches!(item["type"].as_str(), Some("text" | "icon")))
+                })
+                && let Ok(arg) = gpui::interned(&format!("chat_button\x1f{owner}\x1f{id}"))
+            {
+                let cover = g.cover_button(
+                    arg,
+                    &tooltip.chars().take(160).collect::<String>(),
+                    0,
+                    on_chat_button_click,
+                );
+                rendered = g.child(rendered, cover);
+            }
             strip = g.child(strip, rendered);
             continue;
         }
@@ -116,7 +136,7 @@ fn add_buttons(g: &Gpui, mut strip: Div, entries: &[ExtensionEntry]) -> Div {
                 .as_str()
                 .filter(|text| !text.trim().is_empty())
                 .map_or_else(|| display_label(entry), |text| text.chars().take(160).collect());
-            let (color, hover, bg) = Gpui::slot_icon_colors(&entry.meta);
+            let (color, hover, bg) = Gpui::bar_icon_colors(&entry.meta, false);
             if disabled {
                 let glyph = g.hover_icon(icon_path, 20.0, color, color);
                 let area = g.style(g.flex(g.div()), |style| {
@@ -282,7 +302,11 @@ fn composer_entries() -> Vec<ExtensionEntry> {
     let main = main_channel == 0 || COMPOSER_CHANNEL.load(Ordering::Relaxed) == main_channel;
     extensions::visible_for_slot("chat_button")
         .into_iter()
-        .filter(|entry| main || entry.meta["chat"].as_str() != Some("main"))
+        .filter(|entry| match entry.meta["chat"].as_str() {
+            Some("main") => main,
+            Some("edit") => false,
+            _ => true,
+        })
         .collect()
 }
 
@@ -1147,10 +1171,13 @@ core::arch::global_asm!(
     "eq_composer_entry:",
     "    adrp x16, {channel}",
     "    str x1, [x16, :lo12:{channel}]",
+    "    adrp x16, {cx}",
+    "    str x4, [x16, :lo12:{cx}]",
     "    adrp x16, {tramp}",
     "    ldr x16, [x16, :lo12:{tramp}]",
     "    br x16",
     channel = sym COMPOSER_CHANNEL,
+    cx = sym COMPOSER_CX,
     tramp = sym COMPOSER_TRAMP,
 );
 
@@ -1161,12 +1188,65 @@ core::arch::global_asm!(
     "_eq_composer_entry:",
     "    adrp x16, {channel}@PAGE",
     "    str x1, [x16, {channel}@PAGEOFF]",
+    "    adrp x16, {cx}@PAGE",
+    "    str x4, [x16, {cx}@PAGEOFF]",
     "    adrp x16, {tramp}@PAGE",
     "    ldr x16, [x16, {tramp}@PAGEOFF]",
     "    br x16",
     channel = sym COMPOSER_CHANNEL,
+    cx = sym COMPOSER_CX,
     tramp = sym COMPOSER_TRAMP,
 );
+
+#[cfg(target_arch = "aarch64")]
+#[unsafe(naked)]
+unsafe extern "C-unwind" fn compose_entry() {
+    core::arch::naked_asm!(
+        ".cfi_startproc",
+        "stp x29, x30, [sp, #-16]!",
+        ".cfi_def_cfa_offset 16",
+        ".cfi_offset x29, -16",
+        ".cfi_offset x30, -8",
+        "mov x29, sp",
+        ".cfi_def_cfa_register x29",
+        "sub sp, sp, #16",
+        "str x8, [sp]",
+        "bl {}",
+        "add sp, sp, #16",
+        "ldp x29, x30, [sp], #16",
+        ".cfi_def_cfa sp, 0",
+        ".cfi_restore x29",
+        ".cfi_restore x30",
+        "ret",
+        ".cfi_endproc",
+        sym compose,
+    );
+}
+
+#[cfg(target_arch = "aarch64")]
+extern "C-unwind" fn compose(
+    pane: usize,
+    channel: u64,
+    a: usize,
+    b: usize,
+    cx: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+    out: *mut u8,
+) -> arm64::Pair {
+    let previous = native::ELEMENTS.replace((0, 0));
+    COMPOSER_CHANNEL.store(channel, Ordering::Relaxed);
+    let previous_cx = COMPOSER_CX.swap(cx, Ordering::Relaxed);
+    let args = [pane, channel as usize, a, b, cx, d, e, f];
+    // SAFETY: arm64_fields verifies register-only arguments and the output pointer in x8.
+    let built = unsafe { arm64::call_sret(COMPOSER_TRAMP.load(Ordering::Acquire), out, args) };
+    COMPOSER_CX.store(previous_cx, Ordering::Relaxed);
+    native::ELEMENTS.set(previous);
+    // SAFETY: the renderer uses this pane and context to look up the typing editor.
+    let _ = std::panic::catch_unwind(|| unsafe { super::composer::remember(pane, channel, cx) });
+    built
+}
 
 #[cfg(target_arch = "x86_64")]
 type Compose = extern "C-unwind" fn(usize, usize, u64, usize, usize, usize) -> usize;
@@ -1177,7 +1257,12 @@ extern "C-unwind" fn compose(out: usize, pane: usize, channel: u64, a: usize, b:
     COMPOSER_CHANNEL.store(channel, Ordering::Relaxed);
     // SAFETY: set before the entry is patched.
     let original: Compose = unsafe { std::mem::transmute(COMPOSER_TRAMP.load(Ordering::Acquire)) };
+    let previous_cx = COMPOSER_CX.swap(c, Ordering::Relaxed);
+    #[cfg(all(target_arch = "x86_64", any(windows, target_os = "linux")))]
+    // SAFETY: the same pane and Context as remember, borrowed only during this render.
+    let _counter = unsafe { crate::patches::character_counter::begin(pane, c) };
     let built = original(out, pane, channel, a, b, c);
+    COMPOSER_CX.store(previous_cx, Ordering::Relaxed);
     native::ELEMENTS.set(previous);
     // SAFETY: Phoenix built the composer from this pane and its Context, the last argument, on the main thread.
     let _ = std::panic::catch_unwind(|| unsafe { super::composer::remember(pane, channel, c) });
@@ -1245,9 +1330,10 @@ unsafe extern "C-unwind" fn append(parent: *mut Div, list: *const [usize; 3]) ->
     let g = Gpui;
     let Some(buttons) = buttons else {
         reset_actions();
-        let row = unsafe { original(parent, list) };
-        let hidden = g.style(row, |style| style.put(style.layout.display, 3u8));
-        return add_buttons(&g, g.child(g.flex(g.div()), hidden), &wrappers);
+        let mut hidden = g.style(g.div(), |style| style.put(style.layout.display, 3u8));
+        // SAFETY: the native append moves out of `hidden`, so the initialized parent is still ours to move.
+        let row = unsafe { g.child(parent.read(), original(&mut hidden, list)) };
+        return add_buttons(&g, row, &wrappers);
     };
     let collapse = cfg!(windows)
         && buttons
@@ -1275,7 +1361,13 @@ pub fn install(image: &Image) -> String {
         Err(err) => return format!("chat_bar: {err}"),
     };
     #[cfg(target_arch = "aarch64")]
-    let compose = eq_composer_entry as *const () as usize;
+    let (compose, fields) = match super::composer::arm64_fields(image, row.caller, row.render) {
+        Ok(fields) => (compose_entry as *const () as usize, Some(fields)),
+        Err(error) => {
+            crate::log(&format!("composer: {error}"));
+            (eq_composer_entry as *const () as usize, None)
+        }
+    };
     #[cfg(target_arch = "x86_64")]
     let compose = compose as *const () as usize;
     let append = append as *const () as usize;
@@ -1289,7 +1381,7 @@ pub fn install(image: &Image) -> String {
         append
     };
     // SAFETY: `row.caller` is the composer render's only caller. On x86-64 it reads the six arguments the
-    // detour forwards, on arm64 `_eq_composer_entry` keeps every register.
+    // detour forwards. Both arm64 entries forward x0 through x8.
     let hook = match unsafe { Hook::install(row.caller, compose, &COMPOSER_TRAMP) } {
         Ok(h) => h,
         Err(err) => return format!("chat_bar: hook install failed at {:#x}: {err}", row.caller),
@@ -1306,6 +1398,17 @@ pub fn install(image: &Image) -> String {
         return format!("chat_bar: {err}");
     }
     std::mem::forget(hook);
+    #[cfg(target_arch = "aarch64")]
+    if let Some(fields) = fields {
+        let _ = super::composer::FIELDS.set(fields);
+    }
+    #[cfg(all(target_arch = "x86_64", any(windows, target_os = "linux")))]
+    if let Err(err) = crate::patches::character_counter::install(image, row.render) {
+        crate::log(&format!("CharacterCounter: {err}"));
+    }
+    if let Err(err) = crate::patches::better_upload_button::install_menu(image, row.render) {
+        crate::log(&format!("BetterUploadButton: {err}"));
+    }
     if row.children.is_none()
         && let Err(err) = native::install(image, &row)
     {
@@ -1402,11 +1505,23 @@ mod tests {
                 continue;
             };
             let row = super::action_row(&image).expect("composer action row");
+            if image.arm64 {
+                crate::plugin_api::composer::arm64_fields(&image, row.caller, row.render).expect("live drafts");
+                assert!(crate::plugin_api::composer::arm64_fields(&image, row.caller, row.append).is_err());
+            }
             let mut pins = Pins::open(&image, "chat_bar");
             pins.address("entry", row.render);
             pins.address("caller", row.caller);
+            let (attach, _) = crate::patches::better_upload_button::attach_row(&image, row.render).unwrap();
+            pins.address("attach_row", attach);
             pins.address("action_row", row.site);
             pins.address("append", row.append);
+            #[cfg(all(target_arch = "x86_64", any(windows, target_os = "linux")))]
+            if !image.arm64 && matches!(variable, "EQUICORD_TEST_PE" | "EQUICORD_TEST_ELF") {
+                let counter = crate::patches::character_counter::locate(&image, row.render).unwrap();
+                pins.address("counter", counter.render.0);
+                pins.address("counter_measure", counter.measure.0);
+            }
             if let Some(layout) = row.children {
                 pins.pin("children_offset", crate::utils::pins::Offset(layout.field));
                 pins.address("send_vtable", layout.send);

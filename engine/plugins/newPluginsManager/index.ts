@@ -1,9 +1,10 @@
 import * as DataStore from "@api/DataStore";
-import { Settings } from "@api/Settings";
+import { plugins } from "@api/PluginManager";
+import { Settings, SettingsStore } from "@api/Settings";
 import { UserStore } from "@api/Stores";
 import { Devs } from "@utils/constants";
 import { openModal } from "@utils/modal";
-import { listPluginSettings } from "@utils/native";
+import { listPluginSettings, openExternal, relaunch } from "@utils/native";
 import definePlugin from "@utils/types";
 
 const KNOWN_KEY = "NewPluginsManager_knownSettings";
@@ -16,11 +17,24 @@ type PluginChange = { name: string; isNew: boolean };
 let hasSeen = false;
 let fallbackTimer: number | undefined;
 let running = false;
-let activeModal: Equicord.CustomModalHandle | undefined;
+let closeChanges: (() => void) | undefined;
 
 function showChanges(changes: PluginChange[], known: PluginSettings): void {
     const title = `New Plugins and Settings (${changes.length})`;
-    let hide = false;
+    let editing = false;
+    let saving = false;
+    const original = new Map<string, boolean>();
+    const pending = new Set<string>();
+    const cards: Equicord.UiNode[] = [];
+    const required: Equicord.UiNode[] = [];
+    for (const { name, isNew } of changes) {
+        const plugin = plugins[name];
+        const group = plugin?.required ? required : cards;
+        if (relaunch && plugin?.requiresRestart && !plugin.required)
+            original.set(`plugins.${name}.enabled`, Settings.plugins[name]?.enabled ?? plugin.enabledByDefault);
+        group.push({ type: "plugin_card", name, isNew });
+    }
+    cards.push(...required);
 
     const body = (): Equicord.UiNode => ({
         type: "stack",
@@ -28,17 +42,27 @@ function showChanges(changes: PluginChange[], known: PluginSettings): void {
         gap: 16,
         children: [
             {
-                type: "text",
-                text: "Review the plugins and settings added since your last visit.",
-                color: "muted",
-                size: 13,
+                type: "stack",
+                gap: 8,
+                children: [
+                    { type: "text", text: "New plugins have been added since your last visit. Enable any you'd like or continue to dismiss.", color: "muted", size: 13 },
+                    {
+                        type: "row",
+                        gap: 4,
+                        wrap: true,
+                        children: [
+                            { type: "text", text: "Equicord is Open Source Software. If you enjoy using it, consider supporting us", size: 13 },
+                            { type: "row", action: "sponsor", children: [{ type: "text", text: "here", color: "link", size: 13 }] },
+                        ],
+                    },
+                ],
             },
             {
                 type: "scroll",
                 id: "new-plugins",
                 maxHeight: 408,
                 gap: 8,
-                children: changes.map(({ name, isNew }) => ({ type: "plugin_card", name, isNew })),
+                children: cards,
             },
             {
                 type: "row",
@@ -46,31 +70,53 @@ function showChanges(changes: PluginChange[], known: PluginSettings): void {
                 justify: "between",
                 flexShrink: 0,
                 children: [
-                    { type: "checkbox", label: "Don't show this again", value: hide, action: "hide" },
-                    { type: "button", id: "continue", label: "Continue", variant: "primary", action: "continue" },
+                    { type: "button", id: "hide", label: "Don't show this again", variant: "secondary", action: "hide" },
+                    { type: "button", id: "continue", label: pending.size ? "Restart" : "Continue", variant: "primary", action: pending.size ? "restart" : "continue" },
                 ],
             },
         ],
     });
+
+    function onToggle(value: boolean, path: string) {
+        const restart = pending.size > 0;
+        if (original.get(path) === value) pending.delete(path);
+        else pending.add(path);
+        if (!editing && restart !== (pending.size > 0)) modal.update({ body: body() });
+    }
+
+    function cleanup() {
+        for (const path of original.keys()) SettingsStore.removeChangeListener(path, onToggle);
+        if (closeChanges === close) closeChanges = undefined;
+    }
 
     const modal = openModal({
         title,
         size: "md",
         body: body(),
         async onAction(action) {
-            if (action === "hide") {
-                hide = !hide;
-                modal.update({ body: body() });
-            } else if (action === "continue") {
-                await DataStore.set(KNOWN_KEY, known);
-                modal.close();
-                activeModal = undefined;
-                if (hide) Settings.plugins.NewPluginsManager.enabled = false;
+            if (saving || closeChanges !== close) return;
+            if (action === "sponsor") {
+                openExternal?.("https://github.com/sponsors/thororen1234");
+            } else if (action === "hide") {
+                Settings.plugins.NewPluginsManager.enabled = false;
+            } else if (action === "continue" || action === "restart") {
+                if ((action === "restart") !== (pending.size > 0)) return;
+                saving = true;
+                try {
+                    await DataStore.set(KNOWN_KEY, known);
+                } finally {
+                    saving = false;
+                }
+                if (closeChanges !== close) return;
+                close();
+                if (action === "restart" && pending.size) relaunch?.();
             } else if (action === "back") {
+                editing = false;
                 modal.update({ title, size: "md", body: body() });
             } else if (action.startsWith("settings:")) {
                 const name = action.slice("settings:".length);
                 if (!changes.some(change => change.name === name)) return;
+                editing = true;
                 modal.update({
                     title: name,
                     size: "lg",
@@ -85,13 +131,17 @@ function showChanges(changes: PluginChange[], known: PluginSettings): void {
                 });
             }
         },
-        onClose() {
-            activeModal = undefined;
-        },
+        onClose: cleanup,
     });
 
+    function close() {
+        cleanup();
+        modal.close();
+    }
+
     if (modal.native) {
-        activeModal = modal;
+        closeChanges = close;
+        for (const path of original.keys()) SettingsStore.addChangeListener(path, onToggle);
         hasSeen = true;
     }
 }
@@ -99,19 +149,21 @@ function showChanges(changes: PluginChange[], known: PluginSettings): void {
 async function checkForNewPlugins(): Promise<void> {
     if (!running || hasSeen) return;
     const saved = await DataStore.get<PluginSettings>(KNOWN_KEY);
-    const previousNames = saved ? undefined : (await DataStore.get<string[]>(KNOWN_PLUGINS_KEY))
+    const imported = saved ? undefined : await DataStore.get<[string, string[]][]>("NewPluginsManager_KnownSettings");
+    const previousNames = saved || imported ? undefined : (await DataStore.get<string[]>(KNOWN_PLUGINS_KEY))
         ?? (await DataStore.get<string[]>(LEGACY_KEY));
     if (!running || hasSeen) return;
 
     const current = Object.entries(listPluginSettings?.() ?? {});
     if (!current.length) return;
     const changes: PluginChange[] = [];
-    const known = new Map(Object.entries(saved ?? {}));
+    const known = new Map(Array.isArray(imported) ? imported : Object.entries(saved ?? {}));
     for (const name of previousNames ?? []) known.set(name, []);
 
-    for (const [name, settings] of current) {
+    for (const [name, keys] of current) {
+        const settings = keys.filter(key => key !== "enabled");
         const previous = known.get(name);
-        if (saved && (!previous || settings.some(setting => !previous.includes(setting)))) {
+        if ((saved || imported) && (!previous || settings.some(setting => !previous.includes(setting)))) {
             changes.push({ name, isNew: previous === undefined });
         }
         known.set(name, [...new Set([...(previous ?? []), ...settings])]);
@@ -150,8 +202,7 @@ definePlugin({
             clearTimeout(fallbackTimer);
             fallbackTimer = undefined;
         }
-        activeModal?.close();
-        activeModal = undefined;
+        closeChanges?.();
     },
 
     gateway: {

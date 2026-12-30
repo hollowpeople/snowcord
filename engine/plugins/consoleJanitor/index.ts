@@ -29,15 +29,13 @@ function loadAllowLevels(): AllowLevels {
 const settings = definePluginSettings({
     disableLoggers: {
         type: OptionType.BOOLEAN,
-        description: "Disables Discords loggers",
+        description: "Filter plugin console messages",
         default: false,
-        restartNeeded: true,
     },
     disableSpotifyLogger: {
         type: OptionType.BOOLEAN,
-        description: "Disable the Spotify logger, which leaks account information and access token",
+        description: "Hide console messages tagged Spotify",
         default: true,
-        restartNeeded: true,
     },
     whitelistedLoggers: {
         type: OptionType.STRING,
@@ -56,13 +54,16 @@ const settings = definePluginSettings({
                 gap: 6,
                 children: [
                     { type: "heading", title: "Filter List", description: "Always allow loggers of these types" },
-                    ...LEVEL_KEYS.map(lvl => ({
-                        type: "switch" as const,
-                        id: `cj-lvl-${lvl}`,
-                        label: lvl[0].toUpperCase() + lvl.slice(1),
-                        value: Boolean(levels[lvl]),
-                        action: `toggle:${lvl}`,
-                    })),
+                    {
+                        type: "row",
+                        wrap: true,
+                        children: LEVEL_KEYS.map(lvl => ({
+                            type: "checkbox" as const,
+                            label: lvl[0].toUpperCase() + lvl.slice(1),
+                            value: Boolean(levels[lvl]),
+                            action: `toggle:${lvl}`,
+                        })),
+                    },
                 ],
             };
         },

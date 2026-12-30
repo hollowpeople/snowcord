@@ -119,6 +119,35 @@ pub(super) struct Layout {
 #[cfg(any(test, target_os = "linux", target_os = "macos"))]
 impl Layout {
     pub(super) fn resolve(image: &Image) -> Result<Self, &'static str> {
+        image
+            .cached_locate(
+                "gpui::surface_native_hits",
+                |l: &Layout, w| {
+                    w.usize(l.records.storage);
+                    w.usize(l.records.stride);
+                    w.code(l.records.lookup);
+                    w.usize(l.records.rendered);
+                    w.code(l.records.reuse_prepaint);
+                    w.usize(l.tag);
+                },
+                |r| {
+                    Some(Layout {
+                        records: Records {
+                            storage: r.usize()?,
+                            stride: r.usize()?,
+                            lookup: r.code()?,
+                            rendered: r.usize()?,
+                            reuse_prepaint: r.code()?,
+                        },
+                        tag: r.usize()?,
+                    })
+                },
+                || Self::resolve_uncached(image).map_err(str::to_owned),
+            )
+            .map_err(|_| "GPUI Div hitbox discriminator unavailable")
+    }
+
+    fn resolve_uncached(image: &Image) -> Result<Self, &'static str> {
         let records = Records::resolve(image)?;
         let tags: BTreeSet<_> = cached_div_functions(image)
             .into_iter()
@@ -208,13 +237,28 @@ fn x64_windows_vector(image: &Image, code: &[Instruction]) -> Option<(usize, usi
                     && id.memory_index() != Register::None
                     && id.memory_displacement64() == 0
                     && id.memory_size().size() == size_of::<usize>()
-                    && tail[copy + 1..].iter().take(4).any(|rect| {
-                        rect.mnemonic() == Mnemonic::Movups
-                            && rect.op1_kind() == OpKind::Memory
-                            && rect.memory_base() == address
-                            && rect.memory_index() == id.memory_index()
-                            && rect.memory_displacement64() == size_of::<usize>() as u64
-                    })
+                    && {
+                        let fields = &tail[copy + 1..];
+                        let reads = |ins: &Instruction, offset, width| {
+                            ins.op1_kind() == OpKind::Memory
+                                && ins.memory_base() == address
+                                && ins.memory_index() == id.memory_index()
+                                && ins.memory_displacement64() == offset
+                                && ins.memory_size().size() == width
+                        };
+                        // A Hitbox has bounds and a clip rectangle followed
+                        // by a byte of behavior. Other vectors also copy an
+                        // ID and one rectangle in the same reuse function.
+                        [8, 24].into_iter().all(|offset| {
+                            fields
+                                .iter()
+                                .take(6)
+                                .any(|ins| ins.mnemonic() == Mnemonic::Movups && reads(ins, offset, 16))
+                        }) && fields
+                            .iter()
+                            .take(6)
+                            .any(|ins| ins.mnemonic() == Mnemonic::Movzx && reads(ins, 40, 1))
+                    }
             }))
         .then_some((storage, stride))
     });

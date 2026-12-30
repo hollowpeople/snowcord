@@ -1,9 +1,10 @@
 import { pickJson, saveJson } from "@api/Files";
-import { RestAPI } from "@api/RestAPI";
+import { refreshMessageAccessories } from "@api/MessageAccessories";
 import { definePluginSettings } from "@api/Settings";
-import { MessageStore, UserStore } from "@api/Stores";
+import { UserStore } from "@api/Stores";
 import { Devs, EquicordDevs } from "@utils/constants";
 import { log } from "@utils/Logger";
+import { createMessageDisplay } from "@utils/messageDisplay";
 import { showToast } from "@utils/native";
 import definePlugin, { OptionType } from "@utils/types";
 
@@ -108,12 +109,12 @@ function validateRegex(find: string): string | null {
     }
 }
 
-// Transient UI state for the TextReplace settings component.
-let active = false;
+const display = createMessageDisplay();
 let selfId: string | null = null;
 let testInput = "";
 const searchQueries: Record<RuleKind, string> = { stringRules: "", regexRules: "" };
 const expandedIds = new Set<string>();
+let dragged: { kind: RuleKind; index: number; target?: number; after?: boolean } | undefined;
 
 function readRules(kind: RuleKind): Rule[] {
     return normalizeRules(settings.store[kind]);
@@ -225,7 +226,10 @@ function renderRuleSection(
                 gap: 8,
                 justify: "between",
                 children: [
-                    { type: "text", text: label, size: 14, weight: 600, color: "text" },
+                    {
+                        type: "stack", dragAction: query ? undefined : `drag:${kind}:${index}`,
+                        children: [{ type: "text", text: label, size: 14, weight: 600, color: "text" }],
+                    },
                     { type: "row", gap: 6, children: headerActions },
                 ],
             },
@@ -294,7 +298,13 @@ function renderRuleSection(
             });
         }
 
-        children.push({ type: "card", gap: 8, padding: 10, bordered: true, children: cardChildren });
+        const target = dragged?.kind === kind && dragged.target === index;
+        if (target && !dragged?.after) children.push({ type: "divider" });
+        children.push({
+            type: "card", gap: 8, padding: 10, bordered: true, children: cardChildren,
+            dragAction: query ? undefined : `drop:${kind}:${index}`,
+        });
+        if (target && dragged?.after) children.push({ type: "divider" });
     }
 
     const lastIsEmpty = rules.length > 0 && isEmptyRule(rules[rules.length - 1]);
@@ -447,6 +457,7 @@ function handleAction(action: string, value?: string) {
         return;
     }
     if (action.startsWith("search:")) {
+        dragged = undefined;
         const kind = action.slice("search:".length) as RuleKind;
         if (kind === "stringRules" || kind === "regexRules") {
             searchQueries[kind] = value ?? "";
@@ -474,6 +485,35 @@ function handleAction(action: string, value?: string) {
         const [removed] = rules.splice(index, 1);
         if (removed) expandedIds.delete(removed.id);
         writeRules(kind, rules.length > 0 ? rules : [makeEmptyRule()]);
+        return;
+    }
+    if (action.startsWith("drag:") || action.startsWith("drop:")) {
+        const [event, kind, raw] = action.split(":");
+        if (kind !== "stringRules" && kind !== "regexRules" || searchQueries[kind]) return;
+        const index = Number(raw);
+        const [phase, position] = (value ?? "").split(",");
+        if (event === "drag") {
+            if (phase === "down") dragged = { kind, index };
+            return;
+        }
+        if (!dragged) return;
+        const after = position === "after";
+        if (phase === "drag" && dragged.kind === kind) {
+            dragged.target = index;
+            dragged.after = after;
+        } else if (phase === "up") {
+            const source = dragged;
+            dragged = undefined;
+            if (source.kind !== kind) return;
+            const rules = readRules(kind);
+            if (!rules[source.index] || !rules[index]) return;
+            let target = after ? index + 1 : index;
+            if (target > source.index) target--;
+            if (target === source.index) return;
+            const [moved] = rules.splice(source.index, 1);
+            rules.splice(target, 0, moved);
+            writeRules(kind, rules);
+        }
         return;
     }
     if (action.startsWith("move:")) {
@@ -528,26 +568,16 @@ const settings = definePluginSettings({
     stringRules: {
         type: OptionType.CUSTOM,
         default: [makeEmptyRule()] as Rule[],
+        onChange: refreshMessageAccessories,
         description: "Rules for replacing text using string matching.",
     },
     regexRules: {
         type: OptionType.CUSTOM,
         default: [makeEmptyRule()] as Rule[],
+        onChange: refreshMessageAccessories,
         description: "Rules for replacing text using regular expressions.",
     },
 });
-
-function modifyIncoming(message: { id?: string; channel_id?: string; content?: string; author?: { id?: string; }; [key: string]: unknown; }) {
-    const currentUserId = selfId ?? UserStore.getCurrentUser()?.id;
-    const authorId = message.author?.id ?? (
-        message.channel_id && message.id
-            ? MessageStore.getMessage(String(message.channel_id), String(message.id))?.author?.id
-            : undefined
-    );
-    if (!message.content || !currentUserId || !authorId || authorId === currentUserId) return;
-    const next = applyRules(message.content, "othersMessages");
-    if (next !== message.content) return { ...message, content: next };
-}
 
 definePlugin({
     name: "TextReplace",
@@ -558,24 +588,14 @@ definePlugin({
     tags: ["Chat", "Customisation", "Utility"],
     settings,
 
-    async start() {
-        active = true;
-        // Ensure persisted rules have stable ids and normalized fields.
+    start() {
         writeRules("stringRules", readRules("stringRules"));
         writeRules("regexRules", readRules("regexRules"));
-        if (selfId || !RestAPI) return;
-        try {
-            const res = await RestAPI.get<{ id?: string; }>("/users/@me");
-            if (!active) return;
-            if (res.body?.id) selfId = res.body.id;
-        } catch (err) {
-            if (!active) return;
-            log.warn(`could not fetch current user: ${err instanceof Error ? err.message : String(err)}`);
-        }
     },
 
     stop() {
-        active = false;
+        dragged = undefined;
+        display.restoreAll();
         selfId = null;
         testInput = "";
         searchQueries.stringRules = "";
@@ -584,18 +604,22 @@ definePlugin({
     },
 
     gateway: {
+        ...display.gateway,
         READY(data: { user?: { id?: string; }; }) {
-            if (data.user?.id) selfId = data.user.id;
+            display.gateway.READY();
+            selfId = data.user?.id ?? null;
         },
     },
 
-    gatewayBefore: {
-        MESSAGE_CREATE: modifyIncoming,
-        MESSAGE_UPDATE: modifyIncoming,
+    renderMessageAccessory({ message, channelId, messageId }) {
+        const me = selfId ?? UserStore.getCurrentUser()?.id;
+        const original = message.content;
+        if (!me || !original || !message.author?.id || message.author.id === me) return null;
+        display.set(channelId, messageId, original, applyRules(original, "othersMessages"));
+        return null;
     },
 
     onBeforeMessageSend(channelId, msg) {
-        if (msg.content.trim().startsWith("/")) return;
         if (TEXT_REPLACE_RULES_EXEMPT_CHANNEL_IDS.includes(channelId)) return;
         msg.content = applyRules(msg.content, "myMessages");
     },

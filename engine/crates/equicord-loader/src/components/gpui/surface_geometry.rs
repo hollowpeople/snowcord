@@ -13,27 +13,28 @@ pub(super) struct Sites {
 }
 
 pub(super) fn locate(image: &Image, drawable: &AncestrySites, div_field: usize) -> Result<Sites, String> {
-    Ok(Sites {
-        draw: draw(image)?,
-        prepaint: prepaint(image, drawable, div_field)?,
-        div_field,
-    })
-}
-
-fn draw(image: &Image) -> Result<usize, String> {
-    let entries = image
-        .find("window root".as_bytes())
-        .into_iter()
-        .flat_map(|label| image.lea_refs(label))
-        .filter_map(|reference| image.function_start(reference))
-        .collect::<std::collections::BTreeSet<_>>();
-    let [entry] = entries
-        .into_iter()
-        .collect::<Vec<_>>()
-        .try_into()
-        .map_err(|_| "GPUI window root draw is unavailable or ambiguous")?;
-    crate::utils::arguments::forwards(image, entry, 2).map_err(|error| error.describe("GPUI Window::draw"))?;
-    Ok(entry)
+    image.cached_locate(
+        "gpui::surface_geometry",
+        |s: &Sites, w| {
+            w.code(s.draw);
+            w.code(s.prepaint);
+            w.usize(s.div_field);
+        },
+        |r| {
+            Some(Sites {
+                draw: r.code()?,
+                prepaint: r.code()?,
+                div_field: r.usize()?,
+            })
+        },
+        || {
+            Ok(Sites {
+                draw: super::surface_resolver::draw_roots(image)?,
+                prepaint: prepaint(image, drawable, div_field)?,
+                div_field,
+            })
+        },
+    )
 }
 
 fn prepaint(image: &Image, drawable: &AncestrySites, div_field: usize) -> Result<usize, String> {

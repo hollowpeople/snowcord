@@ -39,7 +39,7 @@ pub fn record_active_channel(channel_id: u64) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "quickjs"))]
 pub fn clear_active_channel() {
     LAST_CHANNEL_ID.store(0, Ordering::Relaxed);
     LAST_GUILD_ID.store(0, Ordering::Relaxed);
@@ -104,16 +104,19 @@ pub fn live_context() -> LiveUiContext {
     }
 }
 
+#[cfg(windows)]
+pub(crate) fn key_held(key: i32) -> bool {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn GetKeyState(key: i32) -> i16;
+    }
+    // SAFETY: GetKeyState only reads the calling thread's keyboard state.
+    unsafe { GetKeyState(key) < 0 }
+}
+
 pub fn add_click_modifiers(payload: &mut Value) {
     #[cfg(windows)]
-    let held = |key| {
-        #[link(name = "user32")]
-        unsafe extern "system" {
-            fn GetKeyState(key: i32) -> i16;
-        }
-        // SAFETY: GetKeyState only reads the calling thread's keyboard state.
-        unsafe { GetKeyState(key) < 0 }
-    };
+    let held = key_held;
     #[cfg(not(windows))]
     let held = |_: i32| false;
     payload["shiftKey"] = json!(held(0x10));
@@ -137,6 +140,7 @@ pub const VALID_SLOTS: &[&str] = &[
     "profile_section",
     "expression_picker",
     "gif_picker",
+    "window_menu",
 ];
 
 #[derive(Clone, Debug)]
@@ -168,7 +172,8 @@ fn slot_bit(slot: &str) -> u32 {
         "profile_section" => 1 << 10,
         "expression_picker" => 1 << 11,
         "gif_picker" => 1 << 12,
-        "user_panel" => 1 << 13,
+        "user_panel" => 1 << 14,
+        "window_menu" => 1 << 13,
         _ => 0,
     }
 }
@@ -195,6 +200,7 @@ pub fn register(owner: &str, slot: &str, target: &str, id: &str, meta: Value) ->
         return Err("extension id is required".to_owned());
     }
     let hidden = is_hidden(slot, owner, id);
+    let redraw = matches!(slot, "header_bar" | "server_list" | "user_panel") || slot == "chat_button" && meta["chat"] == "edit";
     let mut reg = REGISTRY.write().unwrap_or_else(|e| e.into_inner());
     if slot == "message_accessory" {
         let scoped = reg
@@ -243,7 +249,10 @@ pub fn register(owner: &str, slot: &str, target: &str, id: &str, meta: Value) ->
     if slot == "message_accessory" || row_factory {
         redraw_accessories(accessory_factory || row_factory);
     }
-    if matches!(slot, "header_bar" | "user_panel") {
+    if redraw {
+        if slot == "header_bar" {
+            super::header_bar::redraw_toolbar();
+        }
         crate::components::gpui::redraw_workspace();
     }
     Ok(())
@@ -282,7 +291,7 @@ pub fn unregister(owner: &str, slot: &str, target: &str, id: &str) -> bool {
     let mut factory_removed = false;
     reg.retain(|entry| {
         let remove = entry.owner == owner && entry.slot == slot && entry.target == target && entry.id == id;
-        factory_removed |= remove && slot == "message_accessory" && super::message_accessories::is_factory(entry);
+        factory_removed |= remove && super::message_accessories::is_factory(entry);
         !remove
     });
     let changed = reg.len() != before;
@@ -293,7 +302,10 @@ pub fn unregister(owner: &str, slot: &str, target: &str, id: &str) -> bool {
     if changed && slot == "chat_button" {
         crate::plugin_api::chat_buttons::sync_menu();
     }
-    if changed && slot == "message_accessory" {
+    if changed && slot == "server_list" {
+        crate::components::gpui::redraw_workspace();
+    }
+    if changed && (slot == "message_accessory" || factory_removed) {
         redraw_accessories(factory_removed);
     }
     if changed && slot == "user_panel" {
@@ -306,7 +318,9 @@ pub fn unregister(owner: &str, slot: &str, target: &str, id: &str) -> bool {
 /// Enables dynamic inline text, labels, badge counters, and `UiNode` updates without
 /// unregistering or losing click handlers.
 pub fn update(owner: &str, slot: &str, target: &str, id: &str, patch: Value) -> bool {
-    let redraw = patch.get("menu").is_some() || (slot == "chat_button" && patch.get("chatBarButtonWrapper").is_some());
+    let redraw = slot == "server_list"
+        || patch.get("menu").is_some()
+        || slot == "chat_button" && (patch.get("chatBarButtonWrapper").is_some() || patch.get("messageIds").is_some());
     let mut reg = REGISTRY.write().unwrap_or_else(|e| e.into_inner());
     let Some(entry) = reg
         .iter_mut()
@@ -322,7 +336,7 @@ pub fn update(owner: &str, slot: &str, target: &str, id: &str, patch: Value) -> 
         entry.meta = patch;
     }
     drop(reg);
-    #[cfg(all(windows, target_arch = "x86_64"))]
+    #[cfg(all(any(windows, target_os = "linux"), target_arch = "x86_64"))]
     if slot == "gif_picker" {
         crate::components::gif_picker::redraw();
     }
@@ -332,7 +346,9 @@ pub fn update(owner: &str, slot: &str, target: &str, id: &str, patch: Value) -> 
     if slot == "message_accessory" {
         redraw_accessories(false);
     }
-    if redraw || slot == "user_panel" {
+    if slot == "window_menu" {
+        super::notifications::card::redraw();
+    } else if redraw {
         crate::components::gpui::redraw_workspace();
     }
     true
@@ -349,17 +365,15 @@ pub fn clear_owner(owner: &str) {
             return true;
         }
         panel_removed |= entry.slot == "user_panel";
-        if entry.slot == "message_accessory" {
-            accessories_removed = true;
-            factory_removed |= super::message_accessories::is_factory(entry);
-        }
+        accessories_removed |= entry.slot == "message_accessory";
+        factory_removed |= super::message_accessories::is_factory(entry);
         false
     });
     if reg.len() != before {
         recompute_active_slots(&reg);
         drop(reg);
         crate::plugin_api::chat_buttons::sync_menu();
-        if accessories_removed {
+        if accessories_removed || factory_removed {
             redraw_accessories(factory_removed);
         }
         if panel_removed {
@@ -467,6 +481,22 @@ pub fn visible_by_priority(slot: &str) -> Vec<ExtensionEntry> {
         priority(a).total_cmp(&priority(b))
     });
     entries
+}
+
+/// Read a small value without cloning every picker item during layout.
+/// The callback runs under the registry read lock and must not re-enter it.
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(crate) fn with_visible_meta<T>(
+    slot: &str,
+    owner: &str,
+    id: &str,
+    read: impl FnOnce(&Value) -> Option<T>,
+) -> Option<T> {
+    let reg = REGISTRY.read().unwrap_or_else(|e| e.into_inner());
+    let entry = reg
+        .iter()
+        .find(|e| !e.hidden && e.slot == slot && e.owner == owner && e.id == id)?;
+    read(&entry.meta)
 }
 
 /// The visible entries of each of `slots` that pass `keep`, in registry order, from one registry read.

@@ -1,4 +1,3 @@
-import { showNotification } from "@api/Notifications";
 import { ChannelStore, GuildStore, MessageStore, RelationshipStore, UserStore } from "@api/Stores";
 import { Devs } from "@utils/constants";
 import definePlugin from "@utils/types";
@@ -74,10 +73,15 @@ function makeTitle(channel: Record<string, any> | undefined, message: Record<str
     const username = getDisplayName(guildId, message.author, message.member);
 
     let title = username;
-    if (message.type === MESSAGE_TYPE_REPLY && message.referenced_message?.author) {
-        const refAuthor = message.referenced_message.author;
-        const replyUsername = getDisplayName(guildId, refAuthor, message.referenced_message.member);
-        title = `${username} replying to ${replyUsername}`;
+    if (message.type === MESSAGE_TYPE_REPLY) {
+        const ref = message.message_reference;
+        const target = message.referenced_message === undefined && ref?.message_id
+            ? MessageStore.getMessage(ref.channel_id ?? message.channel_id, ref.message_id)
+            : message.referenced_message;
+        if (target?.author) {
+            const replyUsername = getDisplayName(guildId, target.author, target.member);
+            title = `${username} replying to ${replyUsername}`;
+        }
     }
 
     if (channel?.type !== CHANNEL_DM && (channel || guildId)) {
@@ -106,43 +110,18 @@ function makeTitle(channel: Record<string, any> | undefined, message: Record<str
     return title;
 }
 
-function formatBody(message: Record<string, any>): string {
-    if (typeof message.content === "string" && message.content.trim()) {
-        return message.content;
-    }
-    if (Array.isArray(message.attachments) && message.attachments.length > 0) {
-        const count = message.attachments.length;
-        return `[${count} attachment${count === 1 ? "" : "s"}]`;
-    }
-    if (Array.isArray(message.sticker_items) && message.sticker_items.length > 0) {
-        return `[Sticker: ${message.sticker_items[0]?.name ?? "sticker"}]`;
-    }
-    if (Array.isArray(message.embeds) && message.embeds.length > 0) {
-        return message.embeds[0]?.title ? `[Embed: ${message.embeds[0].title}]` : "[Embed]";
-    }
-    return "";
-}
-
 definePlugin({
     name: "NotificationTitle",
     description: "Makes desktop notifications more informative",
     tags: ["Appearance", "Notifications"],
     authors: [Devs.Kyuuhachi],
 
-    gateway: {
-        "equicord:notification"({ channelId, messageId }: Equicord.MessageNotification) {
+    gatewayBefore: {
+        "equicord:notification-title"({ channelId, messageId }: { channelId: string; messageId: string }) {
             const message = MessageStore.getMessage(channelId, messageId);
-            if (!message?.author) return;
             const channel = ChannelStore.getChannel(channelId);
-
-            const title = makeTitle(channel, message);
-            const body = formatBody(message);
-            const author = message.author;
-            const icon = typeof author?.id === "string" && typeof author?.avatar === "string" && author.avatar
-                ? `https://cdn.discordapp.com/avatars/${author.id}/${author.avatar}.png?size=64`
-                : undefined;
-
-            showNotification({ title, body, icon, noPersist: true });
+            if (!message?.author || !channel) return;
+            return { title: makeTitle(channel, message) };
         },
     },
 });

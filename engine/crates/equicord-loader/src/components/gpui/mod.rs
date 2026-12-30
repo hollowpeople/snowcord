@@ -12,6 +12,8 @@ mod modal;
 mod mouse_layout;
 pub mod platform;
 mod scroll_offset;
+#[cfg(all(windows, target_arch = "x86_64"))]
+mod selectable;
 #[cfg(any(
     all(any(windows, target_os = "linux"), target_arch = "x86_64"),
     all(target_os = "macos", target_arch = "aarch64")
@@ -87,7 +89,7 @@ mod surface_native_mouse;
     all(any(windows, target_os = "linux"), target_arch = "x86_64"),
     all(target_os = "macos", target_arch = "aarch64")
 ))]
-mod surface_offset;
+pub(crate) mod surface_offset;
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod surface_picture;
 #[cfg(any(
@@ -168,12 +170,12 @@ pub use locate::{
 use locate::{decode_arm64, direct_calls, unwrap_arm64_call};
 #[cfg(any(windows, target_os = "macos"))]
 pub use modal::ViewRefusal;
-pub(crate) use modal::workspace_id;
 pub use modal::{
     Ask, MODAL_SIZE_LG, MODAL_SIZE_MD, MODAL_SIZE_SM, MODAL_SIZE_XL, close_view_modal, forget_text_inputs,
     open_custom_view_modal, open_plugin_confirm, open_plugin_info, prepare_modals, redraw_view, remember_workspace,
     render_app, set_view_modal_meta,
 };
+pub(crate) use modal::{close_view_modal_if, workspace_id};
 #[cfg(test)]
 pub use modal::{has_text_input, remember_text_input};
 pub(crate) use scroll_offset::ScrollOffset;
@@ -181,6 +183,13 @@ pub(crate) use scroll_offset::ScrollOffset;
 pub(crate) use widgets::MENU_SURFACE;
 pub(crate) use widgets::MenuMark;
 pub use widgets::{Choice, LAST_PRESS, slider_value};
+
+pub(crate) fn click_count() -> u32 {
+    LAST_PRESS
+        .lock()
+        .unwrap_or_else(|err| err.into_inner())
+        .map_or(1, |press| press.1)
+}
 
 #[repr(C, align(8))]
 pub struct Div([u8; 0x88]);
@@ -357,6 +366,7 @@ struct Controls {
 }
 
 static CONTROLS: OnceLock<Controls> = OnceLock::new();
+static FALLBACK_LAYOUT: OnceLock<locate::Layout> = OnceLock::new();
 // StyleRefinement::default and the Interactivity hover_style, hitbox behaviour and
 // scroll_offset offsets. See docs/re/hover.md and docs/re/select.md.
 static HOVER: OnceLock<(usize, usize, usize, Option<usize>, usize)> = OnceLock::new();
@@ -375,6 +385,7 @@ static CLIPBOARD: OnceLock<(usize, usize, [usize; 2], [usize; 2])> = OnceLock::n
 static BUTTON_FIELDS: OnceLock<(usize, usize)> = OnceLock::new();
 static SWITCH_DISABLED: OnceLock<usize> = OnceLock::new();
 pub(crate) static ICONS: OnceLock<Vec<(String, u16)>> = OnceLock::new();
+const HOVER_TINT: [f32; 4] = [0.0, 0.0, 1.0, 0.10];
 static ICON_SET: OnceLock<std::collections::HashSet<String>> = OnceLock::new();
 static CLICK_APP: AtomicUsize = AtomicUsize::new(0);
 thread_local! {
@@ -391,6 +402,13 @@ pub fn is_ready() -> bool {
 
 pub(super) fn controls_ready() -> bool {
     BASICS.get().is_some() && CONTROLS.get().is_some()
+}
+
+fn style_layout() -> Option<&'static locate::Layout> {
+    CONTROLS
+        .get()
+        .map(|controls| &controls.builders.layout)
+        .or_else(|| FALLBACK_LAYOUT.get())
 }
 
 /// Returns the live GPUI `&mut App` pointer while inside a `button_for` / `slot_icon_button`
@@ -683,6 +701,59 @@ fn prepare_hover(image: &Image, text_block: usize, div_new: usize) -> Result<Hov
                 }
                 ControlFlow::Continue(())
             });
+            if !image.arm64
+                && let [
+                    (_, _, 1, 2),
+                    (_, group_hover, 1, 0xff),
+                    (_, scroll, 8, 0),
+                    (_, hover, 8, 0),
+                    ..,
+                ] = events[..]
+            {
+                let args = flow::argument_registers(abi);
+                let prefix: Vec<_> = Decoder::new(64, image.read(function, 64)?, DecoderOptions::NONE)
+                    .into_iter()
+                    .skip_while(|ins| ins.mnemonic() != Mnemonic::Movd)
+                    .take(6)
+                    .collect();
+                let [behaviour, style, group, extract, result, check] = prefix.as_slice() else {
+                    return None;
+                };
+                let packed = behaviour.op0_register();
+                if [behaviour, style, group].iter().all(|ins| {
+                    ins.op1_kind() == OpKind::Memory
+                        && ins.memory_index() == Register::None
+                        && ins.op0_register() == packed
+                }) && ops::x86_reg(behaviour.memory_base()) == Some(args[0])
+                    && style.mnemonic() == Mnemonic::Pinsrb
+                    && ops::x86_reg(style.memory_base()) == Some(args[1])
+                    && style.immediate8() == 2
+                    && group.mnemonic() == Mnemonic::Pinsrb
+                    && ops::x86_reg(group.memory_base()) == Some(args[0])
+                    && group.immediate8() == 3
+                    && extract.mnemonic() == Mnemonic::Movd
+                    && extract.op1_register() == packed
+                    && result.mnemonic() == Mnemonic::Mov
+                    && result.op0_register() == Register::AL
+                    && result.op1_kind() == OpKind::Immediate8
+                    && result.immediate8() == 1
+                    && extract.op0_register() != Register::EAX
+                    && check.mnemonic() == Mnemonic::Cmp
+                    && check.op0_register() == extract.op0_register()
+                    && check.op1_kind() == OpKind::Immediate32
+                    && check.immediate32() == u32::from_le_bytes([0, 0xff, 0xff, 0xff])
+                {
+                    let behaviour = behaviour.memory_displacement64() as usize;
+                    let group = group.memory_displacement64() as usize;
+                    if [behaviour, group, scroll, hover, group_hover]
+                        .iter()
+                        .all(|&offset| offset < size_of::<Svg>())
+                    {
+                        return Some((hover, behaviour, Some(scroll), Some((group, group_hover)), function));
+                    }
+                }
+                return None;
+            }
             // It first checks hitbox_behavior != Normal.
             let behaviour = match events.first() {
                 Some(&(at, behaviour, 1, 0)) if at <= 4 => behaviour,
@@ -1463,7 +1534,7 @@ fn prepare_switch_disabled(image: &Image, switch_new: usize, switch_size: usize)
         .ok_or_else(|| "switch disabled field missing".to_owned())
 }
 
-#[cfg(all(windows, target_arch = "x86_64"))]
+#[cfg(all(any(windows, target_os = "linux"), target_arch = "x86_64"))]
 pub(crate) fn prepare_for_gif_picker(image: &Image) -> Result<(), String> {
     install(image)?;
     if !controls_ready() {
@@ -1479,6 +1550,10 @@ pub fn prepare(image: &Image) -> Result<(), String> {
         && let Some(controls) = CONTROLS.get()
     {
         artwork::ready(controls.builders.allocate);
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        if let Some(child) = selectable::locate(image) {
+            let _ = selectable::CHILD.set(child);
+        }
         #[cfg(any(
             all(windows, target_arch = "aarch64"),
             all(target_os = "macos", target_arch = "x86_64")
@@ -1490,6 +1565,10 @@ pub fn prepare(image: &Image) -> Result<(), String> {
         if let Ok(sites) = surface_native_input::Sites::resolve(image) {
             let _ = surface_native_input::INPUT.set(sites);
         }
+    } else if FALLBACK_LAYOUT.get().is_none()
+        && let Ok(layout) = locate::Layout::resolve(image)
+    {
+        let _ = FALLBACK_LAYOUT.set(layout);
     }
     let _ = PREPARED.set(result.is_ok());
     result
@@ -1811,6 +1890,12 @@ pub(super) fn observe_composer_expression(window: *mut c_void) {
     );
 }
 
+#[cfg(all(target_arch = "x86_64", any(windows, target_os = "linux")))]
+pub(crate) use surface_refs::composer_focused;
+
+#[cfg(all(target_arch = "x86_64", any(windows, target_os = "linux")))]
+pub(crate) use surface_transition::animate_text_color;
+
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub(crate) fn composer_controls_pinned() -> bool {
     surface_refs::composer_controls_pinned()
@@ -1938,29 +2023,22 @@ impl Gpui {
         button: crate::plugin_api::header_bar::registry::HeaderBarButton,
         title_bar: bool,
     ) -> Div {
-        let box_size = if title_bar { 20.0 } else { 24.0 };
+        let box_size = 24.0;
         let icon_size = button.icon_size.unwrap_or(16.0).clamp(1.0, box_size);
-        let color = if button.selected {
-            [0.0, 0.0, 0.83, 1.0]
-        } else {
-            [0.646, 0.04, 0.604, 1.0]
-        };
-        let hover = [0.0, 0.0, 0.83, 1.0];
+        let (color, hover, _) = Self::bar_icon_colors(&serde_json::Value::Null, title_bar);
+        let color = if button.selected { hover } else { color };
         let mut cell = if button.disabled {
             self.hover_icon(button.icon, icon_size, color, color)
         } else {
-            self.slot_icon_button(
+            let cover = self.cover_button(
                 id,
                 button.tooltip.unwrap_or(button.label),
-                button.icon,
-                box_size,
-                icon_size,
-                0.0,
-                color,
-                hover,
-                None,
+                Self::cover_size(box_size),
                 crate::plugin_api::header_bar::registry::click,
-            )
+            );
+            let glyph = self.hover_icon(button.icon, icon_size, color, hover);
+            let hover_bg = self.theme_color("interactive-background-hover").unwrap_or(HOVER_TINT);
+            self.glyph_area(cover, glyph, box_size, 6.0, None, hover_bg)
         };
         if !button.disabled && button.on_right_click.is_some() {
             cell = self.attach_right_click(cell, id, |id, app| {
@@ -1973,7 +2051,7 @@ impl Gpui {
         if let Some(render) = button.popout {
             let mut layer = self.style(unzoomed(|| render(self)), |style| {
                 style.put(style.layout.position, 1u8);
-                style.px::<1>(style.layout.inset, 23.0);
+                style.px::<1>(style.layout.inset, box_size + 3.0);
                 style.px::<1>(style.layout.inset + 8, 0.0);
             });
             if let (Some(close), Some(&(down, ..))) = (button.on_dismiss, DISMISS.get()) {
@@ -1999,11 +2077,11 @@ impl Gpui {
     /// # Safety
     /// On the main thread, with the live App that an app task or a click handler gets, or 0.
     pub unsafe fn app_clipboard_text(app: usize) -> Option<String> {
-        let &(read, text, item_drops, text_drops) = CLIPBOARD.get()?;
+        let &(read, _, item_drops, _) = CLIPBOARD.get()?;
         if app == 0 {
             return None;
         }
-        let (mut item, mut string) = ([0usize; 3], [0usize; 3]);
+        let mut item = [0usize; 3];
         // SAFETY: the calls Phoenix's text input pastes with. Both write an Option whose
         // None is a first word of usize::MAX. Phoenix's own drops free the item and text,
         // since only Phoenix's allocator can.
@@ -2018,10 +2096,23 @@ impl Gpui {
             if item[0] == usize::MAX {
                 return None;
             }
+            let pasted = Self::clipboard_item_text(&item);
+            for drop in item_drops {
+                transmute::<usize, extern "C" fn(*mut [usize; 3])>(drop)(&mut item);
+            }
+            pasted
+        }
+    }
+
+    pub(crate) unsafe fn clipboard_item_text(item: &[usize; 3]) -> Option<String> {
+        let &(_, text, _, text_drops) = CLIPBOARD.get()?;
+        let mut string = [0usize; 3];
+        // SAFETY: the caller lends a live ClipboardItem. Phoenix owns and drops the returned text.
+        unsafe {
             #[cfg(not(target_arch = "aarch64"))]
             {
                 let text: extern "C" fn(*mut [usize; 3], *const [usize; 3]) = transmute(text);
-                text(&mut string, &item);
+                text(&mut string, item);
             }
             #[cfg(target_arch = "aarch64")]
             arm64::call_sret(
@@ -2029,18 +2120,14 @@ impl Gpui {
                 string.as_mut_ptr().cast(),
                 [item.as_ptr() as usize, 0, 0, 0, 0, 0, 0, 0],
             );
-            let pasted = (string[0] != usize::MAX).then(|| {
+            (string[0] != usize::MAX).then(|| {
                 let pasted =
                     String::from_utf8_lossy(std::slice::from_raw_parts(string[1] as *const u8, string[2])).into_owned();
                 for drop in text_drops {
                     transmute::<usize, extern "C" fn(*mut [usize; 3])>(drop)(&mut string);
                 }
                 pasted
-            });
-            for drop in item_drops {
-                transmute::<usize, extern "C" fn(*mut [usize; 3])>(drop)(&mut item);
-            }
-            pasted
+            })
         }
     }
 
@@ -2302,12 +2389,15 @@ impl Gpui {
     }
 
     pub fn style(&self, mut div: Div, apply: impl FnOnce(Style)) -> Div {
+        let (Some(basics), Some(layout)) = (BASICS.get(), style_layout()) else {
+            return div;
+        };
         // SAFETY: the ActionRow style accessor returns this Div's live refinement.
         unsafe {
-            let style_mut: extern "C" fn(*mut u8) -> *mut u8 = transmute(BASICS.get().unwrap().style_mut);
+            let style_mut: extern "C" fn(*mut u8) -> *mut u8 = transmute(basics.style_mut);
             apply(Style {
                 ptr: style_mut(div.0.as_mut_ptr()),
-                layout: &CONTROLS.get().unwrap().builders.layout,
+                layout,
             });
         }
         div
@@ -2554,6 +2644,10 @@ impl Gpui {
         self.raster(asset, [size; 2], radius, true, Some(id))
     }
 
+    pub(crate) fn animated_cover(&self, asset: &str, width: f32, height: f32, radius: f32, id: u64) -> Div {
+        self.raster(asset, [width, height], radius, true, Some(id))
+    }
+
     pub fn cover_image(&self, asset: &str, width: f32, height: f32) -> Div {
         self.raster(asset, [width, height], 0.0, true, None)
     }
@@ -2664,7 +2758,7 @@ impl Gpui {
                     [asset.as_ptr() as usize, asset.len(), last, 0, 0, 0, 0, 0],
                 );
             }
-            #[cfg(all(windows, target_arch = "x86_64"))]
+            #[cfg(all(any(windows, target_os = "linux"), target_arch = "x86_64"))]
             if let (Some(id), Some(&(_, offset, ..))) = (_animation_id, DISMISS.get()) {
                 // Img and Div start with GPUI's Interactivity. A native Img needs an
                 // ElementId to keep its frame index and schedule further frames.
@@ -2715,6 +2809,15 @@ impl Gpui {
         out
     }
 
+    pub(super) fn render_viewport() -> Option<[f32; 2]> {
+        let window = modal::RENDER_WINDOW.load(Ordering::Relaxed) as *mut c_void;
+        if window.is_null() {
+            return None;
+        }
+        // SAFETY: the modal render guard keeps this Window borrowed until the content returns.
+        unsafe { Self::layout_viewport(window) }
+    }
+
     /// # Safety
     /// A non-null window must be borrowed from the current native render callback.
     pub(super) unsafe fn layout_viewport(window: *mut c_void) -> Option<[f32; 2]> {
@@ -2736,6 +2839,11 @@ impl Gpui {
             let _ = window;
             None
         }
+    }
+
+    pub(crate) fn theme_color(&self, token: &str) -> Option<[f32; 4]> {
+        // SAFETY: render_with_app scopes IMAGE_APP to the current render callback.
+        unsafe { super::theme_engine::active_token(IMAGE_APP.get() as *const c_void, token) }
     }
 
     pub fn hover_icon(&self, asset: &'static str, size: f32, color: [f32; 4], hover: [f32; 4]) -> Div {
@@ -2765,16 +2873,39 @@ impl Gpui {
     }
 
     pub fn style_at(ptr: *mut u8) -> Option<Style> {
-        CONTROLS.get().map(|controls| Style {
-            ptr,
-            layout: &controls.builders.layout,
-        })
+        style_layout().map(|layout| Style { ptr, layout })
     }
 
     pub fn valid_icon(&self, meta: &serde_json::Value) -> Option<&'static str> {
         let path = meta["icon"].as_str().filter(|path| self.has_icon(path))?;
         let known = ICON_SET.get().and_then(|set| set.get(path));
         known.map(String::as_str).or_else(|| interned_asset(path).ok())
+    }
+
+    pub(crate) fn bar_icon_colors(meta: &serde_json::Value, title_bar: bool) -> ([f32; 4], [f32; 4], Option<[f32; 4]>) {
+        let colors = Self::slot_icon_colors(meta);
+        if meta["active"] == true || meta["color"].as_str().is_some_and(|name| name != "default") {
+            return colors;
+        }
+        let app = IMAGE_APP.get() as *const c_void;
+        let token = if title_bar {
+            "text-muted"
+        } else {
+            "interactive-icon-default"
+        };
+        let (base, hover) = if title_bar {
+            ([0.646, 0.04, 0.604, 1.0], [0.0, 0.0, 0.83, 1.0])
+        } else {
+            (colors.0, colors.1)
+        };
+        // SAFETY: render_with_app scopes IMAGE_APP to the current render callback.
+        unsafe {
+            (
+                super::theme_engine::active_token(app, token).unwrap_or(base),
+                super::theme_engine::active_token(app, "interactive-icon-hover").unwrap_or(hover),
+                None,
+            )
+        }
     }
 
     /// Resolve Discord-native HSLA `(base, hover, optional_bg)` colors from plugin slot metadata
@@ -2906,7 +3037,7 @@ impl Gpui {
         click: fn(&'static str),
     ) -> Div {
         let button = self.cover_button(arg, tooltip, Self::cover_size(box_size), click);
-        self.glyph_area(button, glyph, box_size, radius, bg)
+        self.glyph_area(button, glyph, box_size, radius, bg, HOVER_TINT)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -2922,7 +3053,7 @@ impl Gpui {
         click: fn(&str),
     ) -> Div {
         let button = self.cover_button_owned(id, arg, tooltip, Self::cover_size(box_size), click);
-        self.glyph_area(button, glyph, box_size, radius, bg)
+        self.glyph_area(button, glyph, box_size, radius, bg, HOVER_TINT)
     }
 
     fn cover_size(box_size: f32) -> u8 {
@@ -2935,7 +3066,15 @@ impl Gpui {
         }
     }
 
-    fn glyph_area(&self, button: Div, glyph: Div, box_size: f32, radius: f32, bg: Option<[f32; 4]>) -> Div {
+    fn glyph_area(
+        &self,
+        button: Div,
+        glyph: Div,
+        box_size: f32,
+        radius: f32,
+        bg: Option<[f32; 4]>,
+        hover_bg: [f32; 4],
+    ) -> Div {
         let area = self.style(self.flex(self.div()), |style| {
             style.px::<2>(style.layout.size, box_size);
             style.flex_shrink(0.0);
@@ -2948,7 +3087,7 @@ impl Gpui {
                 style.background(bg);
             }
         });
-        let area = self.hover_background(area, [0.0, 0.0, 1.0, 0.10]);
+        let area = self.hover_background(area, hover_bg);
         self.child(self.child(area, button), glyph)
     }
 
@@ -3402,6 +3541,18 @@ mod tests {
     }
 
     #[test]
+    fn bar_icons_keep_explicit_and_active_colors() {
+        for meta in [
+            serde_json::json!({"color": "danger"}),
+            serde_json::json!({"active": true}),
+        ] {
+            for title_bar in [true, false] {
+                assert_eq!(Gpui::bar_icon_colors(&meta, title_bar), Gpui::slot_icon_colors(&meta));
+            }
+        }
+    }
+
+    #[test]
     fn a_slot_icon_takes_a_hex_color() {
         let (color, _, bg) = Gpui::slot_icon_colors(&serde_json::json!({ "color": "#ff0000" }));
         assert_eq!((color, bg), ([0.0, 1.0, 0.5, 1.0], None));
@@ -3452,6 +3603,9 @@ mod tests {
             let (default, style, behaviour, scroll, size, group, _) =
                 prepare_hover(&image, basics.text_block, basics.div_new).unwrap();
             let (group, group_hover) = group.unwrap();
+            let mut fields = [style, behaviour, scroll.unwrap(), group, group_hover];
+            fields.sort_unstable();
+            assert!(fields.windows(2).all(|pair| pair[0] < pair[1]));
             let mut pins = Pins::open(&image, "gpui.hover");
             pins.address("default_style", default);
             pins.pin("style_offset", Offset(style));
@@ -3586,6 +3740,14 @@ mod tests {
             pins.pin("button_scale_offset", Offset(controls.button_scale));
             pins.pin("button_wide_offset", controls.button_wide.map(Offset));
         }
+    }
+
+    #[test]
+    fn style_skips_callback_without_controls() {
+        let mut called = false;
+        let div = Gpui::new(0).style(Div([0x5a; 0x88]), |_| called = true);
+        assert!(!called);
+        assert_eq!(div.0, [0x5a; 0x88]);
     }
 
     #[test]

@@ -8,6 +8,9 @@ export CC_x86_64_pc_windows_gnu="$BUILD/zigcc/zigcc.exe" CXX_x86_64_pc_windows_g
 # The same for the paths that C code keeps of its own files.
 CARGO_FOLDER="$(cygpath -w "${CARGO_HOME:-$HOME/.cargo}")"
 export CFLAGS_x86_64_pc_windows_gnu="-ffile-prefix-map=$CARGO_FOLDER=cargo -ffile-prefix-map=$(cygpath -m "$CARGO_FOLDER")=cargo"
+# aws-lc-sys builds through the short names that Windows gives folders, such as CARGO~1.
+SHORT="$(cygpath -d "$CARGO_FOLDER")"
+CFLAGS_x86_64_pc_windows_gnu+=" -ffile-prefix-map=$SHORT=cargo -ffile-prefix-map=${SHORT//\\//}=cargo"
 export CXXFLAGS_x86_64_pc_windows_gnu="$CFLAGS_x86_64_pc_windows_gnu"
 # Less optimizing than Equicord-2's own release, which takes far more time and memory.
 export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_OPT_LEVEL=2
