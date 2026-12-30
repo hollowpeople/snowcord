@@ -286,56 +286,83 @@ pub fn code(image: &Image, start: usize, end: usize) -> Vec<Insn> {
     }
 }
 
+/// Streams decoded instructions in `[start, end)` without allocating a `Vec<Insn>`,
+/// stopping immediately when `visit` returns `ControlFlow::Break`.
+pub fn for_each<T>(
+    image: &Image,
+    start: usize,
+    end: usize,
+    mut visit: impl FnMut(Insn) -> std::ops::ControlFlow<T>,
+) -> Option<T> {
+    let bytes = end.checked_sub(start).and_then(|len| image.read(start, len))?;
+    if image.arm64 {
+        for (i, word) in bytes.as_chunks::<4>().0.iter().enumerate() {
+            let at = start + 4 * i;
+            let insn = decode_arm64_word(u32::from_le_bytes(*word), at);
+            if let std::ops::ControlFlow::Break(done) = visit(insn) {
+                return Some(done);
+            }
+        }
+    } else {
+        let mut info = InstructionInfoFactory::new();
+        for ins in Decoder::with_ip(64, bytes, start as u64, DecoderOptions::NONE) {
+            if let std::ops::ControlFlow::Break(done) = visit(decode_x86_ins(&ins, &mut info)) {
+                return Some(done);
+            }
+        }
+    }
+    None
+}
+
+fn decode_x86_ins(ins: &Instruction, info: &mut InstructionInfoFactory) -> Insn {
+    let op = x86_op(ins);
+    let mut reads = 0;
+    let mut writes = 0;
+    for used in info.info(ins).used_registers() {
+        let Some(reg) = x86_reg(used.register()) else {
+            continue;
+        };
+        let bit = reg.bit();
+        match used.access() {
+            OpAccess::Read | OpAccess::CondRead => reads |= bit,
+            OpAccess::Write | OpAccess::CondWrite => writes |= bit,
+            OpAccess::ReadWrite | OpAccess::ReadCondWrite => {
+                reads |= bit;
+                writes |= bit;
+            }
+            _ => {}
+        }
+    }
+    match op {
+        Op::Call(_) | Op::Jump(_) | Op::Branch(_) | Op::Return | Op::Trap => writes = 0,
+        Op::Immediate { .. } => reads = 0,
+        _ => {}
+    }
+    let (flags, condition) = x86_flags(ins);
+    let mem = match op {
+        Op::Load { mem, .. } | Op::Store { mem, .. } => Some(mem),
+        _ => (0..ins.op_count())
+            .any(|operand| ins.op_kind(operand) == OpKind::Memory)
+            .then(|| x86_mem(ins))
+            .flatten(),
+    };
+    Insn {
+        at: ins.ip() as usize,
+        len: ins.len(),
+        op,
+        writes,
+        reads,
+        mem,
+        flags,
+        condition: condition.filter(|_| matches!(op, Op::Branch(_) | Op::Select { .. })),
+    }
+}
+
 pub fn x86_code(bytes: &[u8], start: usize) -> Vec<Insn> {
     let mut info = InstructionInfoFactory::new();
     Decoder::with_ip(64, bytes, start as u64, DecoderOptions::NONE)
         .into_iter()
-        .map(|ins| {
-            let op = x86_op(&ins);
-            let used = info.info(&ins).used_registers();
-            let mask = |accesses: &[OpAccess]| {
-                used.iter()
-                    .filter(|used| accesses.contains(&used.access()))
-                    .filter_map(|used| x86_reg(used.register()))
-                    .fold(0, |mask, reg| mask | reg.bit())
-            };
-            let (flags, condition) = x86_flags(&ins);
-            let writes = match op {
-                Op::Call(_) | Op::Jump(_) | Op::Branch(_) | Op::Return | Op::Trap => 0,
-                _ => mask(&[
-                    OpAccess::Write,
-                    OpAccess::CondWrite,
-                    OpAccess::ReadWrite,
-                    OpAccess::ReadCondWrite,
-                ]),
-            };
-            let reads = match op {
-                Op::Immediate { .. } => 0,
-                _ => mask(&[
-                    OpAccess::Read,
-                    OpAccess::CondRead,
-                    OpAccess::ReadWrite,
-                    OpAccess::ReadCondWrite,
-                ]),
-            };
-            let mem = match op {
-                Op::Load { mem, .. } | Op::Store { mem, .. } => Some(mem),
-                _ => (0..ins.op_count())
-                    .any(|operand| ins.op_kind(operand) == OpKind::Memory)
-                    .then(|| x86_mem(&ins))
-                    .flatten(),
-            };
-            Insn {
-                at: ins.ip() as usize,
-                len: ins.len(),
-                op,
-                writes,
-                reads,
-                mem,
-                flags,
-                condition: condition.filter(|_| matches!(op, Op::Branch(_) | Op::Select { .. })),
-            }
-        })
+        .map(|ins| decode_x86_ins(&ins, &mut info))
         .collect()
 }
 
@@ -742,37 +769,37 @@ fn x86_width(register: Register) -> u64 {
     }
 }
 
+pub(crate) fn decode_arm64_word(word: u32, at: usize) -> Insn {
+    let ins = arm64::decode(word, at);
+    let op = arm64_op(word, ins);
+    let (flags, condition) = arm64_flags(word, ins);
+    Insn {
+        at,
+        len: 4,
+        op,
+        writes: arm64_writes(word, op),
+        reads: arm64_reads(word, ins),
+        mem: match op {
+            Op::Load { mem, .. } | Op::Store { mem, .. } => Some(mem),
+            Op::Other if word & ARM64_EXCLUSIVE_MASK == ARM64_EXCLUSIVE => Some(Mem {
+                base: Some(Reg((word >> 5 & 31) as u8)),
+                offset: 0,
+                mode: Addressing::Offset,
+            }),
+            _ => None,
+        },
+        flags,
+        condition: condition.filter(|_| matches!(op, Op::Branch(_) | Op::Select { .. })),
+    }
+}
+
 pub fn arm64_code(bytes: &[u8], start: usize) -> Vec<Insn> {
     bytes
         .as_chunks::<4>()
         .0
         .iter()
         .enumerate()
-        .map(|(i, word)| {
-            let at = start + 4 * i;
-            let word = u32::from_le_bytes(*word);
-            let ins = arm64::decode(word, at);
-            let op = arm64_op(word, ins);
-            let (flags, condition) = arm64_flags(word, ins);
-            Insn {
-                at,
-                len: 4,
-                op,
-                writes: arm64_writes(word, op),
-                reads: arm64_reads(word, ins),
-                mem: match op {
-                    Op::Load { mem, .. } | Op::Store { mem, .. } => Some(mem),
-                    Op::Other if word & ARM64_EXCLUSIVE_MASK == ARM64_EXCLUSIVE => Some(Mem {
-                        base: Some(Reg((word >> 5 & 31) as u8)),
-                        offset: 0,
-                        mode: Addressing::Offset,
-                    }),
-                    _ => None,
-                },
-                flags,
-                condition: condition.filter(|_| matches!(op, Op::Branch(_) | Op::Select { .. })),
-            }
-        })
+        .map(|(i, word)| decode_arm64_word(u32::from_le_bytes(*word), start + 4 * i))
         .collect()
 }
 
@@ -819,6 +846,11 @@ const ARM64_CONDITIONAL_FLAGS: u32 = 0x3a40_0000;
 const ARM64_FLOAT_COMPARE_MASK: u32 = 0xff20_fc07;
 const ARM64_FLOAT_COMPARE: u32 = 0x1e20_2000;
 const ARM64_FLOAT_COMPARE_ZERO: u32 = 1 << 3;
+const ARM64_FLOAT_MATH: [(u32, u32); 3] = [
+    (0xff20_7c00, 0x1e20_4000),
+    (0xff20_0800, 0x1e20_0800),
+    (0xff00_0000, 0x1f00_0000),
+];
 const ARM64_FLOAT_IMMEDIATE_MASK: u32 = 0xff20_1fe0;
 const ARM64_FLOAT_IMMEDIATE: u32 = 0x1e20_1000;
 const ARM64_FLOAT_MOVE_MASK: u32 = 0x7f3e_fc00;
@@ -1323,6 +1355,9 @@ fn arm64_writes(word: u32, op: Op) -> u64 {
         Op::Copy { dst, src, count, .. } => dst.bit() | src.bit() | count.bit(),
         Op::Other if word & ARM64_HINT_MASK == ARM64_HINT || word == arm64::NOP => 0,
         Op::Other if word & ARM64_FLOAT_COMPARE_MASK == ARM64_FLOAT_COMPARE => 0,
+        Op::Other if ARM64_FLOAT_MATH.iter().any(|&(mask, bits)| word & mask == bits) => {
+            vector((word & 31) as u8).bit()
+        }
         Op::Other => {
             let fields = [word & 31, word >> 5 & 31, word >> 10 & 31, word >> 16 & 31];
             let general = fields
@@ -1523,6 +1558,16 @@ mod tests {
         assert_eq!(code[0].writes, Reg(0).bit());
         assert_eq!(code[1].op, Op::Other);
         assert_eq!(code[1].writes, Reg(1).bit());
+    }
+
+    #[test]
+    fn arm64_float_math_leaves_the_general_registers_alone() {
+        // ASM: frintp s1, s1, fmul s0, s0, s2, fcsel s1, s4, s1, mi, fmadd s0, s1, s2, s3, fcvtzs w0, s1
+        let words = [0x1e24_c021_u32, 0x1e22_0800, 0x1e21_4c81, 0x1f02_0c20, 0x1e38_0020];
+        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        let writes: Vec<u64> = arm64_code(&bytes, AT).iter().map(|insn| insn.writes).collect();
+        assert_eq!(writes[..4], [1, 0, 1, 0].map(|reg| vector(reg).bit()));
+        assert_ne!(writes[4] & Reg(0).bit(), 0);
     }
 
     #[test]

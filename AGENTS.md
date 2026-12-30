@@ -10,7 +10,6 @@ Discord Phoenix, Discord's native Rust client, with plugins. Phoenix has no web 
 Discord.exe loads version.dll = engine/crates/equicord-loader  (Equicord-2's engine, with changes)
                                  runs engine/plugins/<name>/index.ts      Equicord-2's plugins, as they are
                                       engine/plugins/illegalcord/<name>   Illegalcord's own source, on _runtime
-                                      engine/plugins/equicord/<name>      Equicord's own source, on the same _runtime
 dist/Snowcord Installer.exe (injector/) puts it in place and restarts Discord
 ```
 

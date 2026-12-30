@@ -1,11 +1,10 @@
 import { addContextMenuItem } from "@api/ContextMenu";
-import { RestAPI } from "@api/RestAPI";
 import { definePluginSettings } from "@api/Settings";
 import { ChannelStore, GuildStore, PermissionStore, UserStore } from "@api/Stores";
 import { copyToClipboard } from "@utils/clipboard";
 import { Devs, PermissionsBits } from "@utils/constants";
 import { openModal } from "@utils/modal";
-import { openExternal } from "@utils/native";
+import { formatRoleColor, getRoleMemberIds, viewRoleIcon } from "@utils/roleContext";
 import definePlugin, { OptionType } from "@utils/types";
 
 const settings = definePluginSettings({
@@ -36,12 +35,6 @@ function roleTarget({ roleId, guildId, channelId }: Equicord.ContextMenuContext)
     if (guildId && guild && role) return { guild, guildId, role };
 }
 
-function formatRoleColor(role: Record<string, any>): string | null {
-    const num = Number(role?.color || role?.colors?.primary_color || 0);
-    if (!Number.isFinite(num) || num <= 0) return null;
-    return `#${(num & 0xffffff).toString(16).padStart(6, "0")}`;
-}
-
 definePlugin({
     name: "BetterRoleContext",
     description: "Adds options to copy role color / edit role / view role icon when right clicking roles in the user profile or in the member list",
@@ -56,20 +49,19 @@ definePlugin({
                 icon: "icons/Pencil.svg",
                 id: "vc-edit-role",
                 label: "Edit Role",
+                nativeAction: "editRole",
+                before: "Copy Role ID",
                 render(context) {
                     const target = roleTarget(context);
                     if (!target || !PermissionStore.can(PermissionsBits.MANAGE_ROLES, target.guild)) return null;
-                    return {
-                        onClick() {
-                            openExternal?.(`discord://-/guilds/${target.guildId}/roles/${target.role.id}`);
-                        },
-                    };
+                    return {};
                 },
             }),
             addContextMenuItem("dev-context", {
                 icon: "icons/PaintPalette.svg",
                 id: "vc-copy-role-color",
                 label: "Copy Role Color",
+                before: "Copy Role ID",
                 render(context) {
                     const target = roleTarget(context);
                     if (!target) return null;
@@ -92,13 +84,7 @@ definePlugin({
                     if (!target?.role.icon) return null;
                     return {
                         onClick() {
-                            const { role } = target;
-                            const url = `https://cdn.discordapp.com/role-icons/${role.id}/${role.icon}.${settings.store.roleIconFileFormat}`;
-                            openModal({
-                                body: { type: "image", src: url, width: 128, height: 128 },
-                                footer: [{ label: "Open in Browser", variant: "secondary", action: "open" }],
-                                onAction: action => action === "open" && openExternal?.(url),
-                            });
+                            viewRoleIcon(target.role, true);
                         },
                     };
                 },
@@ -113,37 +99,54 @@ definePlugin({
                     return {
                         async onClick() {
                             const members: Record<string, any>[] = Array.isArray(target.guild.members) ? target.guild.members : [];
-                            const cachedById = new Map<string, string>();
+                            const names = new Map<string, string>();
+                            let ids = new Set<string>();
                             for (const m of members) {
                                 const uid = String(m?.user?.id ?? m?.user_id ?? "");
                                 if (!uid) continue;
-                                const label = m.nick || m.user?.global_name || m.user?.username || uid;
+                                const label = m.nick || m.user?.global_name || m.user?.username;
+                                if (label) names.set(uid, label);
                                 if (String(target.role.id) === target.guildId || (Array.isArray(m.roles) && m.roles.map(String).includes(String(target.role.id)))) {
-                                    cachedById.set(uid, label);
+                                    ids.add(uid);
                                 }
                             }
 
-                            try {
-                                const res = await RestAPI.get<string[]>({
-                                    url: `/guilds/${target.guildId}/roles/${target.role.id}/member-ids`,
-                                });
-                                if (res.ok && Array.isArray(res.body)) {
-                                    for (const rawId of res.body) {
-                                        const uid = String(rawId);
-                                        if (!cachedById.has(uid)) {
-                                            const u = UserStore.getUser(uid);
-                                            cachedById.set(uid, u?.global_name || u?.username || uid);
-                                        }
-                                    }
-                                }
-                            } catch {}
+                            ids = await getRoleMemberIds(target.guildId, target.role.id) ?? ids;
 
-                            const rows = [...cachedById].sort((a, b) => a[1].localeCompare(b[1]));
-                            openModal({
+                            const rows = [...ids].sort((a, b) => (names.get(a) ?? a).localeCompare(names.get(b) ?? b));
+                            const pageSize = 50;
+                            let offset = 0;
+                            function body(): Equicord.UiNode {
+                                if (!rows.length) return { type: "text", text: "No members found." };
+                                const children: Equicord.UiNode[] = [];
+                                if (rows.length > pageSize) children.push({
+                                    type: "row", align: "center", gap: 8, children: [
+                                        { type: "button", id: "prev", label: "Previous", action: "prev", disabled: offset === 0 },
+                                        { type: "text", text: `${offset / pageSize + 1} / ${Math.ceil(rows.length / pageSize)}` },
+                                        { type: "button", id: "next", label: "Next", action: "next", disabled: offset + pageSize >= rows.length },
+                                    ],
+                                });
+                                children.push({
+                                    type: "scroll", maxHeight: 380, id: "role-members-" + offset, gap: 6,
+                                    children: rows.slice(offset, offset + pageSize).map(userId => {
+                                        const user = names.has(userId) ? undefined : UserStore.getUser(userId);
+                                        const name = names.get(userId) || user?.global_name || user?.username || userId;
+                                        return { type: "row", align: "center", gap: 8, children: [
+                                            { type: "avatar", userId, name, size: 32 },
+                                            { type: "user_mention", userId, name },
+                                        ] };
+                                    }),
+                                });
+                                return { type: "stack", gap: 8, children };
+                            }
+                            const modal = openModal({
                                 title: `${target.role.name} (${rows.length})`,
-                                body: {
-                                    type: "scroll", maxHeight: 380,
-                                    children: rows.map(([userId, name]) => ({ type: "user_mention", userId, name })),
+                                body: body(),
+                                onAction(action) {
+                                    if (action === "prev" && offset > 0) offset -= pageSize;
+                                    else if (action === "next" && offset + pageSize < rows.length) offset += pageSize;
+                                    else return;
+                                    modal.update({ body: body() });
                                 },
                             });
                         },

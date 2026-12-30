@@ -1,10 +1,16 @@
 import { definePluginSettings, migrateSettingFromStorage, migrateSettingsFromPlugin } from "@api/Settings";
 import { ChannelStore, GuildStore, UserStore, VoiceStateStore } from "@api/Stores";
 import { Devs } from "@utils/constants";
-import { speak } from "@utils/native";
+import { requestSpeechVoices, speak } from "@utils/native";
 import definePlugin, { OptionType } from "@utils/types";
 
 const STAGE_CHANNEL_TYPE = 13;
+interface Voice {
+    name: string;
+    language: string;
+}
+let voices: Voice[] | null | undefined;
+let language = "";
 
 interface UserIdentity {
     username: string;
@@ -41,10 +47,10 @@ function formatTemplate(
     nickname = displayName,
 ): string {
     return template
-        .replace(/\{\{USER\}\}/gi, cleanName(user) || (user ? "Someone" : ""))
-        .replace(/\{\{DISPLAY_NAME\}\}/gi, cleanName(displayName) || (displayName ? "Someone" : ""))
-        .replace(/\{\{NICKNAME\}\}/gi, cleanName(nickname) || (nickname ? "Someone" : ""))
-        .replace(/\{\{CHANNEL\}\}/gi, cleanName(channel) || "channel")
+        .replaceAll("{{USER}}", cleanName(user) || (user ? "Someone" : ""))
+        .replaceAll("{{CHANNEL}}", cleanName(channel) || "channel")
+        .replaceAll("{{DISPLAY_NAME}}", cleanName(displayName) || (displayName ? "Someone" : ""))
+        .replaceAll("{{NICKNAME}}", cleanName(nickname) || (nickname ? "Someone" : ""))
         .trim();
 }
 
@@ -63,6 +69,9 @@ const SAMPLE_TYPES = ["join", "leave", "move", "mute", "unmute", "deafen", "unde
 function handleAction(action: string, value?: string) {
     if (action === "setVoice") {
         settings.store.voice = (value ?? "").trim();
+    } else if (action === "setLanguage") {
+        language = value ?? "";
+        equicord.refreshSettingsTab();
     } else if (action.startsWith("sample:")) {
         const key = `${action.slice("sample:".length)}Message` as keyof typeof settings.store;
         const tmpl = settings.store[key];
@@ -78,14 +87,35 @@ const settings = definePluginSettings({
     voice: {
         type: OptionType.COMPONENT,
         default: "" as string,
-        render: (): Equicord.UiNode => ({
-            type: "stack",
-            gap: 8,
-            children: [
-                { type: "heading", title: "Voice" },
-                { type: "input", id: "vcn-voice", value: settings.store.voice, placeholder: "Select a voice", action: "setVoice" },
-            ],
-        }),
+        render(): Equicord.UiNode {
+            const children: Equicord.UiNode[] = [{ type: "heading", title: "Voice" }];
+            const selected = settings.store.voice;
+            if (!voices) {
+                if (voices === null) children.push({ type: "notice", color: "warn", text: "Could not list installed voices." });
+                children.push({ type: "input", id: "vcn-voice", value: selected, placeholder: "System default", action: "setVoice" });
+            } else if (!voices.length) {
+                children.push({ type: "notice", color: "warn", text: "No speech voices installed." });
+            } else {
+                if (!voices.some(v => /^en(-|$)/i.test(v.language))) {
+                    children.push({ type: "notice", color: "warn", text: "No English speech voices installed." });
+                }
+                const languages = [...new Set(voices.map(v => v.language))].sort();
+                let choices = voices;
+                if (voices.length > 20 && languages.length > 1) {
+                    const current = language || voices.find(v => v.name === selected)?.language || languages[0];
+                    children.push({
+                        type: "select", id: "vcn-language", value: current, action: "setLanguage",
+                        options: languages.map(value => ({ label: value, value })),
+                    });
+                    choices = voices.filter(v => v.language === current);
+                }
+                children.push({
+                    type: "select", id: "vcn-voice", value: choices.some(v => v.name === selected) ? selected : "", action: "setVoice",
+                    options: [{ label: "System default", value: "" }, ...choices.map(v => ({ label: v.name, value: v.name }))],
+                });
+            }
+            return { type: "stack", gap: 8, children };
+        },
         onAction: handleAction,
     },
     volume: {
@@ -172,18 +202,7 @@ function recordVoiceState(vs: Record<string, any>): void {
 }
 
 function hydrateVoiceStates(): void {
-    const allVoiceStates = (VoiceStateStore as { voiceStates?: () => Record<string, any>[] }).voiceStates?.();
-    if (Array.isArray(allVoiceStates)) {
-        for (const vs of allVoiceStates) recordVoiceState(vs);
-    }
-    for (const ch of ChannelStore.getChannels()) {
-        if (typeof ch?.id !== "string") continue;
-        const t = Number(ch.type);
-        if (t !== 2 && t !== 13) continue;
-        for (const vs of VoiceStateStore.getVoiceStatesForChannel(ch.id)) {
-            recordVoiceState(vs);
-        }
-    }
+    for (const vs of VoiceStateStore.getVoiceStates()) recordVoiceState(vs);
 }
 
 function recordGuild(g: Record<string, any>): void {
@@ -224,29 +243,31 @@ definePlugin({
     tags: ["Voice", "Accessibility"],
     settings,
     settingsAboutComponent(): Equicord.UiNode {
+        const examples: Equicord.UiNode[] = voices?.some(v => /^en(-|$)/i.test(v.language)) ? [
+            { type: "heading", title: "Play Example Sounds" },
+            {
+                type: "row", gap: 6, wrap: true,
+                children: SAMPLE_TYPES.map((t): Equicord.UiNode => ({
+                    type: "button",
+                    id: `vcn-sample-${t}`,
+                    label: t.charAt(0).toUpperCase() + t.slice(1),
+                    action: `sample:${t}`,
+                })),
+            },
+        ] : [];
         return {
             type: "stack", gap: 8,
             children: [
                 { type: "text", text: "You can customise the spoken messages below. You can disable specific messages by setting them to nothing" },
                 { type: "text", text: "The special placeholders {{USER}}, {{DISPLAY_NAME}}, {{NICKNAME}} and {{CHANNEL}} will be replaced with the user's name (nothing if it's yourself), the user's display name, the user's nickname on current server and the channel's name respectively" },
-                { type: "heading", title: "Play Example Sounds" },
-                {
-                    type: "row",
-                    gap: 6,
-                    wrap: true,
-                    children: SAMPLE_TYPES.map((t): Equicord.UiNode => ({
-                        type: "button",
-                        id: `vcn-sample-${t}`,
-                        label: t.charAt(0).toUpperCase() + t.slice(1),
-                        action: `sample:${t}`,
-                    })),
-                },
+                ...examples,
             ],
         };
     },
     onAboutAction: handleAction,
 
     start() {
+        requestSpeechVoices?.();
         const me = UserStore.getCurrentUser();
         if (typeof me?.id === "string") {
             selfId = me.id;
@@ -264,6 +285,8 @@ definePlugin({
     },
 
     stop() {
+        voices = undefined;
+        language = "";
         selfId = null;
         sessionId = null;
         userChannels.clear();
@@ -275,6 +298,14 @@ definePlugin({
     },
 
     gateway: {
+        "equicord:speech-voices"(data: { voices: Voice[] | null; }) {
+            voices = data.voices;
+            if (voices?.length && settings.store.voice && !voices.some(v => v.name === settings.store.voice)) {
+                settings.store.voice = "";
+            }
+            language = "";
+            equicord.refreshSettingsTab();
+        },
         READY(data: Record<string, any>) {
             if (typeof data?.session_id === "string") {
                 sessionId = data.session_id;

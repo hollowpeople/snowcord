@@ -8,7 +8,7 @@ import { showNotification } from "@api/Notifications";
 import MessageLogger from "@plugins/messageLogger";
 import { Logger } from "@utils/Logger";
 import type { Message, MessageJSON } from "@vencord/discord-types";
-import { lodash, MessageStore, SelectedChannelStore, UserStore } from "@webpack/common";
+import { lodash, MessageStore, SelectedChannelStore, SnowflakeUtils, UserStore } from "@webpack/common";
 
 import { applyBatch, clearLogs, clearUnprotectedLogs, getDatabase, runMaintenance } from "./db";
 import { settings } from "./settings";
@@ -44,7 +44,9 @@ function snapshotMessage(message: Message | MessageJSON): LoggedMessage {
     const copy = { ...raw, author: { ...raw.author } } as LoggedMessage;
     const { timestamp } = copy;
 
-    copy.timestamp = new Date(String(timestamp)).toISOString();
+    // An update can come without a time, and an invalid date throws.
+    const time = new Date(String(timestamp));
+    copy.timestamp = (!isNaN(time.getTime()) ? time : new Date(/^\d+$/.test(copy.id) ? SnowflakeUtils.extractTimestamp(copy.id) : Date.now())).toISOString();
     copy.attachments ??= [];
     copy.embeds ??= [];
     copy.mentions ??= [];

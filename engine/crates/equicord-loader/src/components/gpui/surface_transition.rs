@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::time::Instant;
 
-use cssparser::{Parser, ParserInput, Token};
+use cssparser::{ParseError, Parser, Token};
 
 #[cfg(test)]
 use super::surface_style::Translation;
@@ -14,19 +14,21 @@ pub(super) struct Curve(pub(super) [f32; 4]);
 
 impl Curve {
     const EASE: Self = Self([0.25, 0.1, 0.25, 1.0]);
+    pub(super) const EASE_OUT: Self = Self([0.0, 0.0, 0.58, 1.0]);
+    pub(super) const EASE_IN_OUT: Self = Self([0.42, 0.0, 0.58, 1.0]);
 
     fn named(name: &str) -> Option<Self> {
         Some(match name {
             "ease" => Self::EASE,
             "linear" => Self([0.0, 0.0, 1.0, 1.0]),
             "ease-in" => Self([0.42, 0.0, 1.0, 1.0]),
-            "ease-out" => Self([0.0, 0.0, 0.58, 1.0]),
-            "ease-in-out" => Self([0.42, 0.0, 0.58, 1.0]),
+            "ease-out" => Self::EASE_OUT,
+            "ease-in-out" => Self::EASE_IN_OUT,
             _ => return None,
         })
     }
 
-    fn sample(self, fraction: f32) -> f32 {
+    pub(super) fn sample(self, fraction: f32) -> f32 {
         if fraction <= 0.0 || fraction >= 1.0 {
             return fraction.clamp(0.0, 1.0);
         }
@@ -133,9 +135,9 @@ fn seconds(token: &Token<'_>) -> Option<f32> {
     value.is_finite().then_some(value * scale)
 }
 
-fn easing<'i>(token: &Token<'i>, input: &mut Parser<'i, '_>) -> Result<Curve, cssparser::ParseError<'i, ()>> {
+fn easing<'i>(token: &Token<'i>, input: &mut Parser<'i>) -> Result<Curve, ParseError<()>> {
     match token {
-        Token::Ident(name) => Curve::named(name).ok_or_else(|| input.new_custom_error(())),
+        Token::Ident(name) => Curve::named(name).ok_or_else(|| ParseError::custom(())),
         Token::Function(name) if name.eq_ignore_ascii_case("cubic-bezier") => input.parse_nested_block(|input| {
             let x1 = input.expect_number()?;
             input.expect_comma()?;
@@ -147,16 +149,14 @@ fn easing<'i>(token: &Token<'i>, input: &mut Parser<'i, '_>) -> Result<Curve, cs
             if (0.0..=1.0).contains(&x1) && (0.0..=1.0).contains(&x2) && y1.is_finite() && y2.is_finite() {
                 Ok(Curve([x1, y1, x2, y2]))
             } else {
-                Err(input.new_custom_error(()))
+                Err(ParseError::custom(()))
             }
         }),
-        _ => Err(input.new_custom_error(())),
+        _ => Err(ParseError::custom(())),
     }
 }
 
-fn single_transition<'i>(
-    input: &mut Parser<'i, '_>,
-) -> Result<(Timing, Option<cssparser::CowRcStr<'i>>), cssparser::ParseError<'i, ()>> {
+fn single_transition<'i>(input: &mut Parser<'i>) -> Result<(Timing, Option<cssparser::CowRcStr<'i>>), ParseError<()>> {
     let mut timing = Timing::default();
     let mut property = None;
     let mut has_curve = false;
@@ -167,39 +167,38 @@ fn single_transition<'i>(
             match times {
                 0 if value >= 0.0 => timing.duration = value,
                 1 => timing.delay = value,
-                _ => return Err(input.new_custom_error(())),
+                _ => return Err(ParseError::custom(())),
             }
             times += 1;
         } else if let Ok(curve) = input.try_parse(|input| easing(&token, input)) {
             if has_curve {
-                return Err(input.new_custom_error(()));
+                return Err(ParseError::custom(()));
             }
             timing.curve = curve;
             has_curve = true;
         } else if let Token::Ident(name) = token {
             if property.replace(name).is_some() {
-                return Err(input.new_custom_error(()));
+                return Err(ParseError::custom(()));
             }
         } else {
-            return Err(input.new_custom_error(()));
+            return Err(ParseError::custom(()));
         }
     }
     if property.is_none() && !has_curve && times == 0 {
-        return Err(input.new_custom_error(()));
+        return Err(ParseError::custom(()));
     }
     Ok((timing, property))
 }
 
 pub(super) fn parse(name: &str, text: &str) -> Option<Declaration> {
-    let mut source = ParserInput::new(text);
-    let mut input = Parser::new(&mut source);
+    let mut input = Parser::new(text);
     input
         .parse_entirely(|input| {
             Ok(match name {
                 "transition" => {
                     let list = input.parse_comma_separated(single_transition)?;
                     if list.len() > 1 && list.iter().any(|(_, name)| name.as_deref() == Some("none")) {
-                        return Err(input.new_custom_error(()));
+                        return Err(ParseError::custom(()));
                     }
                     let timing_for = |property: Property| {
                         list.iter()
@@ -222,19 +221,19 @@ pub(super) fn parse(name: &str, text: &str) -> Option<Declaration> {
                 }
                 "transition-delay" | "transition-duration" => {
                     let token = input.next()?.clone();
-                    let time = seconds(&token).ok_or_else(|| input.new_custom_error(()))?;
+                    let time = seconds(&token).ok_or_else(|| ParseError::custom(()))?;
                     if name == "transition-delay" {
                         Declaration::Delay(time)
                     } else if time >= 0.0 {
                         Declaration::Duration(time)
                     } else {
-                        return Err(input.new_custom_error(()));
+                        return Err(ParseError::custom(()));
                     }
                 }
                 "transition-property" => {
                     let names = input.parse_comma_separated(|input| Ok(input.expect_ident_cloned()?))?;
                     if names.len() > 1 && names.iter().any(|name| name.eq_ignore_ascii_case("none")) {
-                        return Err(input.new_custom_error(()));
+                        return Err(ParseError::custom(()));
                     }
                     let matches = |property: Property| {
                         names
@@ -250,7 +249,7 @@ pub(super) fn parse(name: &str, text: &str) -> Option<Declaration> {
                     let token = input.next()?.clone();
                     Declaration::Easing(easing(&token, input)?)
                 }
-                _ => return Err(input.new_custom_error(())),
+                _ => return Err(ParseError::custom(())),
             })
         })
         .ok()
@@ -389,6 +388,45 @@ fn remembered<T: Copy + PartialEq>(
 
 fn opacity_lerp(start: f32, end: f32, progress: f32) -> f32 {
     (start + (end - start) * progress).clamp(0.0, 1.0)
+}
+
+#[cfg(all(target_arch = "x86_64", any(windows, target_os = "linux")))]
+pub(crate) fn animate_text_color(value: [f32; 4], duration: f32) -> [f32; 4] {
+    use crate::api::styles::{hsl_to_rgb, rgb_to_hsla};
+    #[cfg(windows)]
+    let view = super::Gpui::active_render_view_id();
+    #[cfg(target_os = "linux")]
+    let window = super::surface_scene::DRAW_WINDOW.get();
+    #[cfg(target_os = "linux")]
+    let view = super::Gpui::rendered_view_id(window as *mut _);
+    thread_local! {
+        static COLORS: RefCell<HashMap<ElementId, Animated<[f32; 4]>>> = RefCell::new(HashMap::new());
+    }
+    let now = Instant::now();
+    let timing = Timing {
+        duration,
+        ..Timing::default()
+    };
+    let (color, running) = COLORS.with_borrow_mut(|entries| {
+        remembered(entries, ElementId::Surface(view), value, now).update(now, value, timing, |from, to, progress| {
+            let a = hsl_to_rgb(from[0], from[1], from[2]);
+            let b = hsl_to_rgb(to[0], to[1], to[2]);
+            rgb_to_hsla(
+                opacity_lerp(a[0], b[0], progress),
+                opacity_lerp(a[1], b[1], progress),
+                opacity_lerp(a[2], b[2], progress),
+                opacity_lerp(from[3], to[3], progress),
+            )
+        })
+    });
+    #[cfg(windows)]
+    super::surface_hooks::schedule_motion_frame(running);
+    #[cfg(target_os = "linux")]
+    // SAFETY: with_native_draw holds this Window until the draw callback returns.
+    if running && window != 0 && !unsafe { super::surface_animation::request_frame(window) } {
+        crate::plugin_api::surface_classes::redraw();
+    }
+    color
 }
 
 pub(super) fn animate_opacity(id: ElementId, value: f32, timing: Timing) -> (f32, bool) {

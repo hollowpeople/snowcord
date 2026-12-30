@@ -1,5 +1,8 @@
-import { definePluginSettings } from "@api/Settings";
+import { refreshMemberListDecorators } from "@api/MemberListDecorators";
+import { refreshMessageDecorations } from "@api/MessageDecorations";
+import { definePluginSettings, migratePluginToSettings } from "@api/Settings";
 import { ChannelStore, GuildStore, PermissionStore, SelectedChannelStore, UserStore } from "@api/Stores";
+import { registerStyle } from "@api/Styles";
 import { Devs, EquicordDevs, PermissionsBits } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
 
@@ -23,6 +26,50 @@ interface TagConfig {
 
 type TagConfigMap = Record<TagName, TagConfig>;
 
+let removeStyle: (() => void) | undefined;
+const memberRoles = new Map<string, string[] | null>();
+
+function updateMember(guildId: string, member: Record<string, any>, removed = false) {
+    const userId = member?.user?.id ?? member?.user_id;
+    if (!guildId || !userId || (!removed && !Array.isArray(member.roles))) return false;
+    const key = guildId + ":" + userId;
+    const previous = memberRoles.get(key);
+    if (removed ? previous === null : previous && previous.length === member.roles.length
+        && previous.every((role, i) => role === member.roles[i])) return false;
+    memberRoles.delete(key);
+    memberRoles.set(key, removed ? null : member.roles);
+    if (memberRoles.size > 4096) memberRoles.delete(memberRoles.keys().next().value!);
+    return true;
+}
+
+function memberChanged(data: Record<string, any>, event: string) {
+    if (!updateMember(data.guild_id, data, event === "GUILD_MEMBER_REMOVE")) return;
+    const userId = data.user?.id ?? data.user_id;
+    refreshMemberListDecorators(userId);
+    refreshMessageDecorations(userId);
+}
+
+function clearGuild({ id }: { id: string }) {
+    const count = memberRoles.size;
+    for (const key of memberRoles.keys()) {
+        if (key.startsWith(id + ":")) memberRoles.delete(key);
+    }
+    if (memberRoles.size !== count) refreshTags();
+}
+
+function refreshTags() {
+    refreshMemberListDecorators();
+    refreshMessageDecorations();
+}
+
+function updateAppTag() {
+    removeStyle?.();
+    removeStyle = settings.store.dontShowBotTag || settings.store.noAppsAllowed
+        ? registerStyle("more-user-tags-app", "#header-app-tag-* { display: none; }")
+        : undefined;
+    refreshTags();
+}
+
 function getTagConfigs(): TagConfigMap {
     const saved: Partial<Record<TagName, Partial<TagConfig>>> = settings.store.tagSettings ?? {};
     const out = {} as TagConfigMap;
@@ -41,6 +88,7 @@ function updateTagConfig(name: TagName, patch: Partial<TagConfig>): void {
     const current = getTagConfigs();
     current[name] = { ...current[name], ...patch };
     settings.store.tagSettings = current as any;
+    refreshTags();
 }
 
 function getTag(user: any, channel: any, isChat: boolean, message?: any): string | null {
@@ -50,8 +98,13 @@ function getTag(user: any, channel: any, isChat: boolean, message?: any): string
     if (!channel) return null;
 
     const configs = getTagConfigs();
-    const ownerId = GuildStore.getGuild(channel.guild_id ?? "")?.owner_id;
-    const perms = PermissionStore.computePermissions(channel, user.id) ?? 0n;
+    const guild = GuildStore.getGuild(channel.guild_id ?? "");
+    const ownerId = guild?.owner_id;
+    const roles = memberRoles.get(channel.guild_id + ":" + user.id);
+    const snapshot = guild && roles !== undefined
+        ? { ...guild, members: [{ user_id: user.id, roles }] }
+        : message?.member?.roles;
+    const perms = PermissionStore.computePermissions(channel, user.id, snapshot) ?? 0n;
 
     for (const tag of TAG_DEFS) {
         if (isChat ? !configs[tag.name].showInChat : !configs[tag.name].showInNotChat) continue;
@@ -69,8 +122,11 @@ function getTag(user: any, channel: any, isChat: boolean, message?: any): string
     return null;
 }
 
+migratePluginToSettings(true, "MoreUserTags", "NoAppsAllowed", "noAppsAllowed");
+
 const settings = definePluginSettings({
     dontShowForBots: {
+        onChange: refreshTags,
         description: "Don't show extra tags for bots (excluding webhooks)",
         type: OptionType.BOOLEAN,
         default: false,
@@ -79,9 +135,10 @@ const settings = definePluginSettings({
         description: "Only show extra tags for bots / Hide [APP] text",
         type: OptionType.BOOLEAN,
         default: false,
-        restartNeeded: true,
+        onChange: updateAppTag,
     },
     showWebhookTagFully: {
+        onChange: refreshTags,
         description: "Show Webhook tag in followed channels like announcements",
         type: OptionType.BOOLEAN,
         default: false,
@@ -90,7 +147,7 @@ const settings = definePluginSettings({
         description: "Replaces app for bot",
         type: OptionType.BOOLEAN,
         default: false,
-        restartNeeded: true,
+        onChange: updateAppTag,
     },
     tagSettings: {
         type: OptionType.COMPONENT,
@@ -159,16 +216,65 @@ definePlugin({
     tags: ["Appearance", "Chat"],
     authors: [Devs.Cyn, Devs.TheSun, Devs.RyanCaoDev, Devs.LordElias, Devs.AutumnVN, EquicordDevs.Hen, EquicordDevs.meowabyte],
     settings,
+    start: updateAppTag,
+    gateway: {
+        READY() {
+            memberRoles.clear();
+            refreshTags();
+        },
+        GUILD_CREATE: clearGuild,
+        GUILD_DELETE: clearGuild,
+        GUILD_MEMBER_ADD: memberChanged,
+        GUILD_MEMBER_UPDATE: memberChanged,
+        GUILD_MEMBER_REMOVE: memberChanged,
+        GUILD_MEMBERS_CHUNK({ guild_id, members }) {
+            if (!Array.isArray(members)) return;
+            let changed = false;
+            for (const member of members) if (updateMember(guild_id, member)) changed = true;
+            if (changed) refreshTags();
+        },
+        GUILD_MEMBER_LIST_UPDATE({ guild_id, ops }) {
+            if (!Array.isArray(ops)) return;
+            let changed = false;
+            for (const op of ops) {
+                for (const item of Array.isArray(op.items) ? op.items : [op.item]) {
+                    if (item?.member && updateMember(guild_id, item.member)) changed = true;
+                }
+            }
+            if (changed) refreshTags();
+        },
+        GUILD_ROLE_CREATE: refreshTags,
+        GUILD_ROLE_UPDATE: refreshTags,
+        GUILD_ROLE_DELETE: refreshTags,
+        GUILD_UPDATE(data) {
+            if (data.owner_id) refreshTags();
+        },
+        CHANNEL_UPDATE(data) {
+            if (data.permission_overwrites) refreshTags();
+        },
+    },
+    stop() {
+        memberRoles.clear();
+        removeStyle?.();
+        removeStyle = undefined;
+    },
     renderNicknameIcon({ userId }) {
         const text = getTag(UserStore.getUser(userId), ChannelStore.getChannel(SelectedChannelStore.getChannelId() ?? ""), false);
         return text && { type: "badge", text, color: "#ffffff", bg: "#5865f2" };
     },
     renderMessageDecoration({ message, channel }) {
         const text = getTag(message.author, channel, true, message);
-        return text && { type: "badge", text, color: "#ffffff", bg: "#5865f2" };
+        const badges: Equicord.UiNode[] = [];
+        if (message.author?.bot && settings.store.noAppsAllowed && !settings.store.dontShowBotTag)
+            badges.push({ type: "badge", text: "BOT", color: "#ffffff", bg: "#5865f2" });
+        if (text) badges.push({ type: "badge", text, color: "#ffffff", bg: "#5865f2" });
+        return badges.length ? badges : null;
     },
-    renderMemberListDecorator({ user }) {
-        const text = getTag(user, ChannelStore.getChannel(SelectedChannelStore.getChannelId() ?? ""), false);
+    renderMemberListDecorator({ user, type, guildId }) {
+        if (type === "dm") return null;
+        const channel = ChannelStore.getChannel(SelectedChannelStore.getChannelId() ?? "");
+        const context = guildId && channel?.guild_id !== guildId ? { id: guildId, guild_id: guildId } : channel;
+        const text = getTag(user, context, false);
         return text ? { text, color: "#ffffff", background: "#5865f2" } : null;
     },
 });

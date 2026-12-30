@@ -2,7 +2,7 @@ import { build } from "esbuild";
 import { illegalcord } from "./illegalcord/bundle.ts";
 import { existsSync } from "fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "fs/promises";
-import { join } from "path";
+import { basename, join } from "path";
 import { runInNewContext } from "vm";
 import { bundleQuickCss } from "./bundleQuickCss.ts";
 
@@ -12,9 +12,7 @@ const entries = await readdir(root, { withFileTypes: true });
 const own = entries.filter(entry => entry.isDirectory() && existsSync(join(root, entry.name, "index.ts"))).map(entry => entry.name);
 // Illegalcord's sources, built against the runtime that stands in for Vencord's.
 const converted = (await readdir(join(root, "illegalcord"), { withFileTypes: true })).filter(entry => entry.isDirectory() && entry.name[0] !== "_").map(entry => entry.name);
-// Equicord's own sources, for the plugins this engine only had the settings of. Built the same way.
-const originals = (await readdir(join(root, "equicord"), { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name);
-const names = [...own, ...converted, ...originals];
+const names = [...own, ...converted];
 
 // Runs the bundle once against a stub equicord to read what it passes to definePlugin.
 function metadata(dir: string, code: string): Equicord.Manifest {
@@ -48,7 +46,8 @@ function metadata(dir: string, code: string): Equicord.Manifest {
 // Nothing in dist/plugins is touched until every plugin has bundled.
 const bundles = await Promise.all(names.map(async dir => {
     const result = await build({
-        ...converted.includes(dir) ? illegalcord(join(root, "illegalcord", dir)) : originals.includes(dir) ? illegalcord(join(root, "equicord", dir)) : { entryPoints: [join(root, dir, "index.ts")] },
+        ...converted.includes(dir) ? illegalcord(join(root, "illegalcord", dir)) : { entryPoints: [join(root, dir, "index.ts")] },
+        define: { EQUICORD_TIME_ZONES: JSON.stringify(Intl.supportedValuesOf("timeZone").join("|")) },
         bundle: true,
         write: false,
         format: "iife",
@@ -64,8 +63,10 @@ const bundles = await Promise.all(names.map(async dir => {
         ["description", sanitizeHeader(plugin.description)],
         ...plugin.authors.map(author => ["author", sanitizeHeader([author.name, author.id].filter(Boolean).join(" "))]),
         ...plugin.tags?.length ? [["tags", sanitizeHeader(plugin.tags.join(", "))]] : [],
+        ...plugin.searchTerms?.length ? [["searchTerms", sanitizeHeader(plugin.searchTerms.join(", "))]] : [],
         ["enabled", plugin.enabledByDefault ?? false],
         ...plugin.required ? [["required", true]] : [],
+        ...plugin.requiresRestart ? [["requiresRestart", true]] : [],
         ...plugin.isVencord ? [["vencord", true]] : [],
         ...converted.includes(dir) || ["illegalcordDynamicIsland", "nameChanger"].includes(dir) ? [["illegalcord", true]] : [],
         ...plugin.isModified ? [["modified", true]] : [],

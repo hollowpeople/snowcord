@@ -2,9 +2,9 @@ import { NavContextMenuPatchCallback } from "@api/ContextMenu";
 import { addHeaderBarButton, updateHeaderBarButton } from "@api/HeaderBar";
 import { RestAPI } from "@api/RestAPI";
 import { definePluginSettings } from "@api/Settings";
-import { ChannelStore, MessageStore, PermissionStore, RelationshipStore, UserStore } from "@api/Stores";
+import { ChannelStore, MessageStore, PermissionStore, RelationshipStore, SelectedChannelStore, UserStore } from "@api/Stores";
 import { Devs, EquicordDevs, PermissionsBits } from "@utils/constants";
-import { openExternal, showToast } from "@utils/native";
+import { openChannel, openExternal, showToast } from "@utils/native";
 import definePlugin, { OptionType } from "@utils/types";
 
 const settings = definePluginSettings({
@@ -53,8 +53,10 @@ const openPopoutChannelIds = new Set<string>();
 let running = false;
 let activeChannelId = "";
 let previousChannelId = "";
-let sidebarMessages: Record<string, any>[] = [];
-let request = 0;
+type Message = Record<string, any>;
+type Change = (messages: Message[]) => Message[];
+let sidebarMessages: Message[] = [];
+let pending: Change[] | undefined;
 
 function canOpenChannel(channelId: string): boolean {
     const ch = ChannelStore.getChannel(channelId);
@@ -135,6 +137,15 @@ function panel(): Equicord.UiNode | null {
     const controls: Equicord.UiNode[] = [
         {
             type: "button",
+            id: "switch-sidebar-channel",
+            label: "Switch Channels",
+            icon: "icons/ArrowsLeftRight.svg",
+            variant: "secondary",
+            size: "small",
+            action: "switch",
+        },
+        {
+            type: "button",
             id: "open-sidebar-channel",
             label: isPopout ? "Close Popout" : "Popout Chat",
             icon: isPopout ? "icons/XSmall.svg" : "icons/WindowLaunch.svg",
@@ -142,27 +153,16 @@ function panel(): Equicord.UiNode | null {
             size: "small",
             action: "popout",
         },
-    ];
-    if (previousChannelId && previousChannelId !== activeChannelId) {
-        controls.push({
+        {
             type: "button",
-            id: "previous-sidebar-channel",
-            label: "Switch Channels",
-            icon: "icons/ArrowsLeftRight.svg",
-            variant: "secondary",
+            id: "close-sidebar",
+            label: "Close",
+            icon: "icons/XSmall.svg",
+            variant: "danger_secondary",
             size: "small",
-            action: "previous",
-        });
-    }
-    controls.push({
-        type: "button",
-        id: "close-sidebar",
-        label: "Close",
-        icon: "icons/XSmall.svg",
-        variant: "danger_secondary",
-        size: "small",
-        action: "close",
-    });
+            action: "close",
+        },
+    ];
 
     return {
         type: "stack",
@@ -171,8 +171,17 @@ function panel(): Equicord.UiNode | null {
             { type: "heading", title: name },
             ...(sidebarMessages.length
                 ? sidebarMessages.map(message => ({
-                    type: "text" as const,
-                    text: `${message.author?.global_name || message.author?.username || "Unknown"}: ${String(message.content || "[Attachment]").slice(0, 160)}`,
+                    type: "row" as const, gap: 4, align: "center" as const,
+                    children: [
+                        {
+                            type: "text" as const, flexGrow: 1,
+                            text: `${message.author?.global_name || message.author?.username || "Unknown"}: ${String(message.content || "[Attachment]").slice(0, 160)}`,
+                        },
+                        {
+                            type: "button" as const, label: "", id: `jump-${message.id}`, action: `jump:${message.id}`,
+                            icon: "icons/ChatArrowRight.svg", tooltip: "Jump to Message",
+                        },
+                    ],
                 }))
                 : [{ type: "text" as const, text: "No recent messages.", color: "muted" as const }]),
             { type: "row", gap: 6, children: controls },
@@ -191,9 +200,16 @@ function renderPanel() {
     });
 }
 
+function changeMessages(change: Change) {
+    pending?.push(change);
+    sidebarMessages = change(sidebarMessages);
+    renderPanel();
+}
+
 async function openSidebar(channelId: string) {
     if (!running || !canOpenChannel(channelId)) return;
-    const id = ++request;
+    const changes: Change[] = [];
+    pending = changes;
     if (activeChannelId && activeChannelId !== channelId) {
         previousChannelId = activeChannelId;
     }
@@ -202,12 +218,15 @@ async function openSidebar(channelId: string) {
     sidebarMessages = MessageStore.getMessages(channelId, 8).slice().reverse();
     renderPanel();
     try {
-        const response = await RestAPI.get<Record<string, any>[]>({ url: `/channels/${channelId}/messages`, query: { limit: 8 } });
-        if (!running || id !== request) return;
-        sidebarMessages = Array.isArray(response.body) ? response.body.slice().reverse() : [];
+        const response = await RestAPI.get<Message[]>({ url: `/channels/${channelId}/messages`, query: { limit: 8 } });
+        if (pending !== changes || !Array.isArray(response.body)) return;
+        const history = response.body.slice(0, 8).reverse();
+        sidebarMessages = changes.reduce((messages, change) => change(messages), history);
         renderPanel();
     } catch (error) {
-        if (running && id === request && !sidebarMessages.length) showToast?.(`Could not load sidebar chat: ${String(error)}`, "warning");
+        if (pending === changes && !sidebarMessages.length) showToast?.(`Could not load sidebar chat: ${String(error)}`, "warning");
+    } finally {
+        if (pending === changes) pending = undefined;
     }
 }
 
@@ -252,7 +271,7 @@ const channelContextPatch: NavContextMenuPatchCallback = (children, { channelId 
 };
 
 function closeSidebar() {
-    request++;
+    pending = undefined;
     if (activeChannelId) previousChannelId = activeChannelId;
     activeChannelId = "";
     settings.store.sidebarChannelId = "";
@@ -312,9 +331,18 @@ definePlugin({
                 active: false,
                 color: "default",
                 onClick({ action, channelId }) {
-                    if (action === "close") closeSidebar();
-                    else if (action === "previous" && previousChannelId) {
-                        void openSidebar(previousChannelId);
+                    if (action?.startsWith("jump:")) {
+                        const messageId = action.slice(5);
+                        if (activeChannelId && sidebarMessages.some(m => m.id === messageId)) {
+                            openChannel?.(activeChannelId, ChannelStore.getChannel(activeChannelId)?.guild_id ?? null, messageId);
+                        }
+                    } else if (action === "close") closeSidebar();
+                    else if (action === "switch") {
+                        const main = SelectedChannelStore.getChannelId() ?? channelId;
+                        if (!activeChannelId || !main || main === activeChannelId || !canOpenChannel(main)) return;
+                        if (openChannel?.(activeChannelId, ChannelStore.getChannel(activeChannelId)?.guild_id ?? null)) {
+                            void openSidebar(main);
+                        }
                     } else if ((action === "popout" || action === "open") && activeChannelId) {
                         togglePopoutChannel(activeChannelId);
                     } else if (activeChannelId && (!channelId || activeChannelId === channelId)) {
@@ -332,7 +360,7 @@ definePlugin({
 
     stop() {
         running = false;
-        request++;
+        pending = undefined;
         syncPersistedPopoutWindows();
         openPopoutChannelIds.clear();
         activeChannelId = "";
@@ -351,24 +379,20 @@ definePlugin({
         },
         MESSAGE_CREATE(message) {
             if (message.channel_id !== activeChannelId) return;
-            sidebarMessages = [...sidebarMessages, message].slice(-8);
-            renderPanel();
+            changeMessages(messages => [...messages.filter(entry => entry.id !== message.id), message].slice(-8));
         },
         MESSAGE_UPDATE(message) {
             if (message.channel_id !== activeChannelId) return;
-            sidebarMessages = sidebarMessages.map(entry => entry.id === message.id ? { ...entry, ...message } : entry);
-            renderPanel();
+            changeMessages(messages => messages.map(entry => entry.id === message.id ? { ...entry, ...message } : entry));
         },
         MESSAGE_DELETE(message) {
             if (message.channel_id !== activeChannelId) return;
-            sidebarMessages = sidebarMessages.filter(entry => entry.id !== message.id);
-            renderPanel();
+            changeMessages(messages => messages.filter(entry => entry.id !== message.id));
         },
         MESSAGE_DELETE_BULK(data) {
             if (data.channel_id !== activeChannelId || !Array.isArray(data.ids)) return;
             const removed = new Set(data.ids.map(String));
-            sidebarMessages = sidebarMessages.filter(entry => !removed.has(String(entry.id)));
-            renderPanel();
+            changeMessages(messages => messages.filter(entry => !removed.has(String(entry.id))));
         },
     },
 });

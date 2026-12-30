@@ -1,7 +1,8 @@
 import { findGroupChildrenByChildId } from "@api/ContextMenu";
 import * as DataStore from "@api/DataStore";
+import { updateMessage } from "@api/MessageUpdater";
 import { definePluginSettings, migratePluginSetting } from "@api/Settings";
-import { RelationshipStore, UserStore } from "@api/Stores";
+import { MessageStore, RelationshipStore, SelectedChannelStore, UserStore } from "@api/Stores";
 import { getLegacyUserSetting } from "@api/UserSettings";
 import { Devs, EquicordDevs } from "@utils/constants";
 import { openModal } from "@utils/modal";
@@ -254,7 +255,7 @@ function resolveAuthorNameParts(
     isWebhook = false,
 ): RenderedPart[] | null {
     if (!author || typeof author.username !== "string") return null;
-    const streamerMode = Boolean(getLegacyUserSetting("streamer_mode", false));
+    const streamerMode = equicord.native.streamerMode?.() ?? Boolean(getLegacyUserSetting("streamer_mode", false));
     const userId = String(author.id ?? "");
     const isBot = Boolean(author.bot);
     const hasBotDisc = isBot && author.discriminator && !isNaN(Number(author.discriminator)) && Number(author.discriminator) !== 0;
@@ -368,65 +369,51 @@ function rewriteMemberPrimaryName(member: Record<string, any> | undefined, inGui
     return false;
 }
 
-function rewriteMessageNames(msg: Record<string, any>): boolean {
-    if (!msg || typeof msg !== "object") return false;
+const renderedNames = new Map<string, { original: string | null; displayed: string; }>();
+
+function rewriteName(key: string, author: Record<string, any>, member: Record<string, any> | undefined, inGuild: boolean, webhook: boolean) {
+    if (!author?.username) return false;
+    const target = member ?? author;
+    const field = member ? "nick" : "global_name";
+    const cached = renderedNames.get(key);
+    const current = target[field] ?? null;
+    const original = cached && cached.displayed === current ? cached.original : current;
+    const user = member ? author : { ...author, global_name: original };
+    const displayed = formatAuthorName(user, member ? original : null, inGuild, webhook);
+    if (!displayed || current === displayed) return false;
+    if (renderedNames.size >= 4096) renderedNames.delete(renderedNames.keys().next().value!);
+    renderedNames.set(key, { original, displayed });
+    target[field] = displayed;
+    return true;
+}
+
+function rewriteMessageNames(msg: Record<string, any>) {
+    const patch: Record<string, any> = {};
     const inGuild = Boolean(msg.guild_id || msg.member);
-    const isWebhook = Boolean(msg.webhook_id && !msg.interaction);
-    let changed = false;
-
-    if (settings.store.messages && msg.author) {
-        const nick = typeof msg.member?.nick === "string" ? msg.member.nick : null;
-        const formatted = formatAuthorName(msg.author, nick, inGuild, isWebhook);
-        if (formatted) {
-            if (msg.member && typeof msg.member === "object") {
-                if (msg.member.nick !== formatted) {
-                    msg.member.nick = formatted;
-                    changed = true;
-                }
-            } else if (msg.author.global_name !== formatted) {
-                msg.author.global_name = formatted;
-                changed = true;
-            }
-        }
+    const id = msg.id;
+    if (settings.store.messages && rewriteName(id + ":author", msg.author, msg.member, inGuild, Boolean(msg.webhook_id && !msg.interaction))) {
+        if (msg.member) patch.member = msg.member;
+        else patch.author = msg.author;
     }
-
-    if (settings.store.replies && msg.referenced_message?.author) {
-        const refMsg = msg.referenced_message;
-        const refWebhook = Boolean(refMsg.webhook_id && !refMsg.interaction);
-        const refNick = typeof refMsg.member?.nick === "string" ? refMsg.member.nick : null;
-        const formatted = formatAuthorName(refMsg.author, refNick, Boolean(refMsg.guild_id ?? msg.guild_id ?? refMsg.member), refWebhook);
-        if (formatted) {
-            if (refMsg.member && typeof refMsg.member === "object") {
-                if (refMsg.member.nick !== formatted) {
-                    refMsg.member.nick = formatted;
-                    changed = true;
-                }
-            } else if (refMsg.author.global_name !== formatted) {
-                refMsg.author.global_name = formatted;
-                changed = true;
-            }
-        }
+    const ref = msg.referenced_message;
+    if (settings.store.replies && ref?.author && rewriteName(id + ":reply", ref.author, ref.member, Boolean(ref.guild_id || inGuild || ref.member), Boolean(ref.webhook_id && !ref.interaction))) {
+        patch.referenced_message = ref;
     }
-
     if (settings.store.mentions && Array.isArray(msg.mentions)) {
-        for (const m of msg.mentions) {
-            if (!m || typeof m !== "object" || typeof m.username !== "string") continue;
-            const mNick = typeof m.member?.nick === "string" ? m.member.nick : null;
-            const formatted = formatAuthorName(m, mNick, inGuild, false);
-            if (!formatted) continue;
-            if (m.member && typeof m.member === "object") {
-                if (m.member.nick !== formatted) {
-                    m.member.nick = formatted;
-                    changed = true;
-                }
-            } else if (m.global_name !== formatted) {
-                m.global_name = formatted;
-                changed = true;
-            }
+        for (const user of msg.mentions) {
+            if (user?.id && rewriteName(id + ":" + user.id, user, user.member, inGuild, false)) patch.mentions = msg.mentions;
         }
     }
+    return Object.keys(patch).length ? patch : undefined;
+}
 
-    return changed;
+function refreshNames(channelId = SelectedChannelStore.getChannelId()) {
+    if (!channelId) return;
+    for (const message of MessageStore.getMessages(channelId, 256)) {
+        if (!message?.id) continue;
+        const patch = rewriteMessageNames(message);
+        if (patch) updateMessage(channelId, message.id, patch);
+    }
 }
 
 async function saveCustomNickname(userId: string, nickname: string): Promise<void> {
@@ -434,6 +421,8 @@ async function saveCustomNickname(userId: string, nickname: string): Promise<voi
     if (trimmed) customNicknames[userId] = trimmed;
     else delete customNicknames[userId];
     await DataStore.set(CUSTOM_NICKNAMES_KEY, customNicknames);
+    if (!running) return;
+    refreshNames();
     settings.store.triggerNameRerender = !settings.store.triggerNameRerender;
 }
 
@@ -480,7 +469,7 @@ definePlugin({
                             { id: "smyn-save", label: "Save", variant: "primary", action: "save" },
                             { id: "smyn-cancel", label: "Cancel", variant: "secondary", action: "cancel" },
                         ],
-                        onAction(action, value) {
+                        async onAction(action, value) {
                             if (action === "set-nickname") {
                                 draft = (value ?? "").slice(0, 32);
                                 modal.update({ body: buildBody() });
@@ -488,11 +477,11 @@ definePlugin({
                             }
                             if (action === "reset") {
                                 draft = "";
-                                void saveCustomNickname(userId, "");
+                                await saveCustomNickname(userId, "");
                                 modal.update({ body: buildBody() });
                                 return;
                             }
-                            if (action === "save") void saveCustomNickname(userId, draft);
+                            if (action === "save") await saveCustomNickname(userId, draft);
                             modal.close();
                         },
                     });
@@ -508,16 +497,31 @@ definePlugin({
         const saved = await DataStore.get<Record<string, string>>(CUSTOM_NICKNAMES_KEY);
         if (!running) return;
         customNicknames = saved && typeof saved === "object" ? { ...saved } : {};
+        if (Object.keys(customNicknames).length) refreshNames();
     },
 
     stop() {
         running = false;
+        renderedNames.clear();
         customNicknames = {};
     },
 
     gateway: {
+        READY() {
+            renderedNames.clear();
+        },
+        "equicord:messages-loaded"({ channelId }: { channelId: string; }) {
+            refreshNames(channelId);
+        },
+        "equicord:streamer-mode"() {
+            refreshNames();
+        },
         RELATIONSHIP_UPDATE() {
+            refreshNames();
             settings.store.triggerNameRerender = !settings.store.triggerNameRerender;
+        },
+        RELATIONSHIP_REMOVE() {
+            refreshNames();
         },
     },
 
@@ -541,6 +545,17 @@ definePlugin({
                 if (rewriteMemberPrimaryName(m, true)) changed = true;
             }
             if (changed) return chunk;
+        },
+        GUILD_MEMBER_LIST_UPDATE(data: Record<string, any>) {
+            if (!settings.store.memberList || !Array.isArray(data.ops)) return;
+            let changed = false;
+            for (const op of data.ops) {
+                if (rewriteMemberPrimaryName(op.item?.member, true)) changed = true;
+                for (const item of op.items ?? []) {
+                    if (rewriteMemberPrimaryName(item.member, true)) changed = true;
+                }
+            }
+            if (changed) return data;
         },
         VOICE_STATE_UPDATE(vs: Record<string, any>) {
             if (settings.store.voiceChannels && rewriteMemberPrimaryName(vs?.member, Boolean(vs?.guild_id))) return vs;

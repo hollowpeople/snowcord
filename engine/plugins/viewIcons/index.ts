@@ -1,7 +1,7 @@
 import { NavContextMenuPatchCallback } from "@api/ContextMenu";
 import { RestAPI } from "@api/RestAPI";
 import { definePluginSettings } from "@api/Settings";
-import { ChannelStore, GuildStore, UserStore } from "@api/Stores";
+import { ChannelStore, GuildStore, SelectedChannelStore, UserStore } from "@api/Stores";
 import { Devs } from "@utils/constants";
 import { openModal } from "@utils/modal";
 import { openExternal, showToast } from "@utils/native";
@@ -46,7 +46,7 @@ function userAvatar(userId: string, user: Record<string, any>): string {
         : /^\d+$/.test(userId)
             ? Number((BigInt(userId) >> 22n) % 6n)
             : 0;
-    return `${CDN}/embed/avatars/${index}.png`;
+    return `${CDN}/embed/avatars/${index}.png?size=${settings.store.imgSize}`;
 }
 
 function showAsset(title: string, url?: string) {
@@ -54,9 +54,17 @@ function showAsset(title: string, url?: string) {
         showToast?.(`${title} is unavailable.`, "info");
         return;
     }
+    const banner = title.endsWith("Banner");
     openModal({
         size: "xl",
-        body: { type: "image", src: url, width: 720, height: 720 },
+        body: {
+            type: "image",
+            src: url,
+            animated: url.includes("&animated=true"),
+            width: banner ? 720 : 512,
+            height: banner ? 288 : 512,
+            radius: 0,
+        },
         footer: [{ label: "Open in Browser", variant: "secondary", action: "open" }],
         onAction: action => action === "open" && openExternal?.(url.replace(/(?<=[?&]size=)\d+/, "4096")),
     });
@@ -190,6 +198,55 @@ definePlugin({
     authors: [Devs.Ven, Devs.TheKodeToad, Devs.Nuckyz, Devs.nyx],
     isVencord: true,
     settings,
+
+    headerBarButton: {
+        location: "channeltoolbar",
+        render() {
+            const channelId = SelectedChannelStore.getChannelId();
+            if (!channelId) return null;
+            const channel = ChannelStore.getChannel(channelId);
+            if (channel?.type === 3 && channel.icon) {
+                return {
+                    icon: "icons/Image.svg", tooltip: "View Group Icon",
+                    onClick: () => showAsset("Group DM Icon", assetUrl(`channel-icons/${channelId}`, channel.icon)),
+                };
+            }
+            if (channel?.type !== 1) return null;
+            const recipient = channel.recipients?.[0] ?? channel.recipient_ids?.[0];
+            const userId = typeof recipient === "string" ? recipient : recipient?.id;
+            if (!userId) return null;
+            return {
+                icon: "icons/Image.svg", tooltip: "View Avatar",
+                onClick: event => fetchUserAsset({ ...event, userId }, "avatar"),
+            };
+        },
+    },
+
+    renderProfileSection: {
+        includeModal: true,
+        render({ userId }) {
+            const profile = equicord.stores.profile(userId);
+            const user = profile?.user ?? UserStore.getUser(userId);
+            if (!user) return null;
+            const children: Equicord.UiNode[] = [{
+                type: "button", id: "avatar", label: "View Avatar", size: "small",
+                action: userAvatar(userId, user),
+            }];
+            const banner = profile?.user_profile?.banner ?? user.banner;
+            if (banner) children.push({
+                type: "button", id: "banner", label: "View Banner", size: "small",
+                action: assetUrl(`banners/${userId}`, banner),
+            });
+            return { type: "row", children, gap: 6 };
+        },
+    },
+
+    gateway: {
+        "equicord:extension-click"({ owner, slot, action }: Equicord.UiClickEvent) {
+            if (owner !== "ViewIcons" || slot !== "profile_section" || !action?.startsWith(CDN + "/")) return;
+            showAsset(action.startsWith(CDN + "/banners/") ? "Banner" : "Avatar", action);
+        },
+    },
 
     contextMenus: {
         "user-context": UserContext,

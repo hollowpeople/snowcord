@@ -88,10 +88,82 @@ pub struct Test {
 #[derive(Clone, Debug, PartialEq)]
 pub struct State {
     regs: [Value; Reg::COUNT],
-    slots: BTreeMap<i64, Value>,
+    slots: Vec<(i64, Value)>,
     abi: Abi,
     flags: Option<Compared<Value>>,
     float: bool,
+}
+
+enum Pending {
+    Small(Vec<(usize, State)>),
+    Large(BTreeMap<usize, State>),
+}
+
+impl Pending {
+    #[cfg(test)]
+    fn push(&mut self, key: usize, state: &State) {
+        let mut empty = Vec::new();
+        self.push_pooled(key, state, &mut empty);
+    }
+
+    fn push_pooled(&mut self, key: usize, state: &State, pool: &mut Vec<State>) {
+        let clone_state = |pool: &mut Vec<State>| {
+            if let Some(mut recycled) = pool.pop() {
+                recycled.clone_from(state);
+                recycled
+            } else {
+                state.clone()
+            }
+        };
+        if let Self::Small(items) = self {
+            if let Some((_, waiting)) = items.iter_mut().find(|(k, _)| *k == key) {
+                waiting.merge(state);
+                return;
+            }
+            if items.len() < 8 {
+                items.push((key, clone_state(pool)));
+                return;
+            }
+            *self = Self::Large(std::mem::take(items).into_iter().collect());
+        }
+        if let Self::Large(items) = self {
+            match items.get_mut(&key) {
+                Some(waiting) => waiting.merge(state),
+                None => {
+                    items.insert(key, clone_state(pool));
+                }
+            }
+        }
+    }
+
+    fn remove(&mut self, key: usize) -> Option<State> {
+        match self {
+            Self::Small(items) => {
+                let index = items.iter().position(|(k, _)| *k == key)?;
+                Some(items.swap_remove(index).1)
+            }
+            Self::Large(items) => items.remove(&key),
+        }
+    }
+
+    fn clear_into(&mut self, pool: &mut Vec<State>) {
+        match self {
+            Self::Small(items) => {
+                for (_, state) in items.drain(..) {
+                    if pool.len() < 16 {
+                        pool.push(state);
+                    }
+                }
+            }
+            Self::Large(items) => {
+                for (_, state) in std::mem::take(items) {
+                    if pool.len() < 16 {
+                        pool.push(state);
+                    }
+                }
+            }
+        }
+    }
 }
 
 // Arguments past the registers sit in 8 byte slots above the return address, after the 32 byte home area on
@@ -108,7 +180,7 @@ fn stack_arguments(abi: Abi) -> i64 {
     }
 }
 
-fn entry_slots(abi: Abi, first: usize) -> BTreeMap<i64, Value> {
+fn entry_slots(abi: Abi, first: usize) -> Vec<(i64, Value)> {
     let returns = if abi == Abi::Arm64 { 0 } else { 8 };
     (0..STACK_ARGUMENTS)
         .map(|k| {
@@ -206,7 +278,7 @@ impl State {
             return Value::Unknown;
         };
         let at = sp + stack_arguments(self.abi) + 8 * (n - registers.len()) as i64;
-        self.slots.get(&at).copied().unwrap_or(Value::Unknown)
+        self.slot(at).unwrap_or(Value::Unknown)
     }
 
     /// What a conditional branch or select tests, with the values it compares. None after a float compare, see
@@ -269,7 +341,7 @@ impl State {
     #[cfg_attr(not(target_arch = "aarch64"), allow(dead_code))]
     pub fn pointee(&self, pointer: Value) -> Value {
         match pointer {
-            Value::Stack(at) => self.slots.get(&at).copied().unwrap_or(Value::Unknown),
+            Value::Stack(at) => self.slot(at).unwrap_or(Value::Unknown),
             Value::Address(at) => Value::Static(at),
             _ => Value::Unknown,
         }
@@ -300,7 +372,7 @@ impl State {
         };
         let from = match self.value(base) {
             Value::Stack(at) => {
-                return self.slots.get(&(at + offset)).copied().unwrap_or(Value::Loaded {
+                return self.slot(at + offset).unwrap_or(Value::Loaded {
                     from: Holder::Stack,
                     offset: at + offset,
                     size,
@@ -319,13 +391,31 @@ impl State {
         Value::Loaded { from, offset, size }
     }
 
+    fn slot(&self, at: i64) -> Option<Value> {
+        let i = self.slots.binary_search_by_key(&at, |&(key, _)| key).ok()?;
+        Some(self.slots[i].1)
+    }
+
+    fn store(&mut self, at: i64, value: Value) {
+        match self.slots.binary_search_by_key(&at, |&(key, _)| key) {
+            Ok(i) => self.slots[i].1 = value,
+            Err(i) => self.slots.insert(i, (at, value)),
+        }
+    }
+
     fn merge(&mut self, other: &State) {
-        for (mine, theirs) in self.regs.iter_mut().zip(other.regs.iter()) {
-            if mine != theirs {
-                *mine = Value::Unknown;
+        for i in 0..Reg::COUNT {
+            if self.regs[i] != other.regs[i] {
+                self.regs[i] = Value::Unknown;
             }
         }
-        self.slots.retain(|at, value| other.slots.get(at) == Some(value));
+        let mut i = 0;
+        self.slots.retain(|slot| {
+            while i < other.slots.len() && other.slots[i].0 < slot.0 {
+                i += 1;
+            }
+            other.slots.get(i) == Some(slot)
+        });
         if self.flags != other.flags || self.float != other.float {
             self.flags = None;
         }
@@ -347,7 +437,8 @@ impl State {
             Flags::Float(compared) => (Some(self.compared(compared)), true),
             Flags::Conditional(..) | Flags::Changed => (None, false),
         };
-        let mut set: Vec<(Reg, Value)> = Vec::new();
+        let mut writes = insn.writes;
+        let mut set = [(Reg::ZERO, Value::Unknown); 3];
         let written_back = |state: &State, mem: Mem| match (mem.mode, mem.base) {
             (ops::Addressing::PreIndex | ops::Addressing::PostIndex, Some(base)) => {
                 Some((base, offset_by(state.value(base), mem.offset)))
@@ -356,23 +447,29 @@ impl State {
         };
         match insn.op {
             Op::Load { dst, pair, mem, size } => {
-                set.push((dst, self.load(mem, 0, size)));
-                set.extend(pair.map(|pair| (pair, self.load(mem, i64::from(size), size))));
-                set.extend(written_back(self, mem));
+                set[0] = (dst, self.load(mem, 0, size));
+                if let Some(pair) = pair {
+                    set[1] = (pair, self.load(mem, i64::from(size), size));
+                }
+                if let Some(update) = written_back(self, mem) {
+                    set[2] = update;
+                }
             }
             Op::Store { src, pair, mem, size } => {
                 if let Value::Stack(at) = self.address(mem, 0) {
                     let value = self.operand(src);
-                    self.slots.insert(at, value);
+                    self.store(at, value);
                     if let Some(pair) = pair {
                         let value = self.value(pair);
-                        self.slots.insert(at + i64::from(size), value);
+                        self.store(at + i64::from(size), value);
                     }
                 }
-                set.extend(written_back(self, mem));
+                if let Some(update) = written_back(self, mem) {
+                    set[2] = update;
+                }
             }
-            Op::Address { dst, target } | Op::Page { dst, page: target } => set.push((dst, Value::Address(target))),
-            Op::Add { dst, src, imm } => set.push((dst, offset_by(self.value(src), imm))),
+            Op::Address { dst, target } | Op::Page { dst, page: target } => set[0] = (dst, Value::Address(target)),
+            Op::Add { dst, src, imm } => set[0] = (dst, offset_by(self.value(src), imm)),
             Op::Sub {
                 dst,
                 src,
@@ -385,10 +482,10 @@ impl State {
                     }),
                     _ => Value::Unknown,
                 };
-                set.push((dst, value));
+                set[0] = (dst, value);
             }
-            Op::Move { dst, src } => set.push((dst, self.value(src))),
-            Op::Immediate { dst, value } => set.push((dst, Value::Constant(value))),
+            Op::Move { dst, src } => set[0] = (dst, self.value(src)),
+            Op::Immediate { dst, value } => set[0] = (dst, Value::Constant(value)),
             Op::Multiply {
                 dst,
                 src,
@@ -407,14 +504,14 @@ impl State {
                     }
                     _ => Value::Unknown,
                 };
-                set.push((dst, value));
+                set[0] = (dst, value);
             }
             Op::ShiftLeft { dst, src, by, size } => {
                 let value = match self.value(src) {
                     Value::Constant(src) => Value::Constant(truncated(src << (by & 63), size)),
                     _ => Value::Unknown,
                 };
-                set.push((dst, value));
+                set[0] = (dst, value);
             }
             Op::ShiftLeftBy { dst, src, by, size } => {
                 let value = match (self.value(src), self.value(by)) {
@@ -423,7 +520,7 @@ impl State {
                     }
                     _ => Value::Unknown,
                 };
-                set.push((dst, value));
+                set[0] = (dst, value);
             }
             Op::Index {
                 dst,
@@ -442,18 +539,18 @@ impl State {
                     }
                     _ => Value::Unknown,
                 };
-                set.push((dst, value));
+                set[0] = (dst, value);
             }
             Op::And { dst, src, imm, size } => {
                 let value = match self.value(src) {
                     Value::Constant(src) => Value::Constant(truncated(src & imm, size)),
                     _ => Value::Unknown,
                 };
-                set.push((dst, value));
+                set[0] = (dst, value);
             }
             Op::Select { dst, yes, no } => {
                 let (yes, no) = (self.operand(yes), self.operand(no));
-                set.push((dst, if yes == no { yes } else { Value::Unknown }));
+                set[0] = (dst, if yes == no { yes } else { Value::Unknown });
             }
             Op::Insert {
                 dst,
@@ -468,7 +565,7 @@ impl State {
                     }
                     _ => Value::Unknown,
                 };
-                set.push((dst, inserted));
+                set[0] = (dst, inserted);
             }
             Op::Call(target) => {
                 let callee = match target {
@@ -480,21 +577,16 @@ impl State {
                     },
                     Target::Memory(_) => None,
                 };
-                let kept = preserved(self.abi);
-                for (reg, value) in self.regs.iter_mut().enumerate() {
-                    if kept & Reg(reg as u8).bit() == 0 && reg != Reg::ZERO.0 as usize {
-                        *value = Value::Unknown;
-                    }
-                }
+                writes |= !preserved(self.abi);
                 if let Value::Stack(sp) = self.value(Reg::SP) {
-                    self.slots.retain(|&at, _| at >= sp);
+                    self.slots.retain(|&(at, _)| at >= sp);
                 }
-                set.push((Reg(0), Value::Returned(callee)));
+                set[0] = (Reg(0), Value::Returned(callee));
                 let second = match self.abi {
                     Abi::Win64 | Abi::SysV => Reg(2),
                     Abi::Arm64 => Reg(1),
                 };
-                set.push((second, Value::SecondReturned(callee)));
+                set[1] = (second, Value::SecondReturned(callee));
             }
             Op::Copy { dst, src, count, size } => {
                 if let (Value::Stack(to), Value::Constant(count)) = (self.value(dst), self.value(count)) {
@@ -502,13 +594,16 @@ impl State {
                     let copied: Vec<(i64, Value)> = match self.value(src) {
                         Value::Stack(from) => self
                             .slots
-                            .range(from..from.saturating_add(length))
-                            .map(|(&at, &value)| (at - from + to, value))
+                            .iter()
+                            .filter(|&&(at, _)| (from..from.saturating_add(length)).contains(&at))
+                            .map(|&(at, value)| (at - from + to, value))
                             .collect(),
                         _ => Vec::new(),
                     };
-                    self.slots.retain(|&at, _| at < to || at >= to.saturating_add(length));
-                    self.slots.extend(copied);
+                    self.slots.retain(|&(at, _)| at < to || at >= to.saturating_add(length));
+                    for (at, value) in copied {
+                        self.store(at, value);
+                    }
                 }
             }
             Op::LoadIndexed {
@@ -532,14 +627,13 @@ impl State {
                     ),
                     _ => Value::Unknown,
                 };
-                set.push((dst, value));
+                set[0] = (dst, value);
             }
             Op::Jump(_) | Op::Branch(_) | Op::Return | Op::Trap | Op::Compare { .. } | Op::Other => {}
         }
-        for (reg, value) in self.regs.iter_mut().enumerate() {
-            if insn.writes & Reg(reg as u8).bit() != 0 {
-                *value = Value::Unknown;
-            }
+        while writes != 0 {
+            self.regs[writes.trailing_zeros() as usize] = Value::Unknown;
+            writes &= writes - 1;
         }
         for (reg, value) in set {
             if reg != Reg::ZERO {
@@ -551,6 +645,51 @@ impl State {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OutlinedHint {
+    None,
+    /// Outlined run ending in `ret`/`b` within `OUTLINED_LENGTH`, containing no `adr`/`adrp`.
+    NoAddress,
+    /// Outlined run that may form an image address (`adr`/`adrp`).
+    MayTouchAddress,
+}
+
+/// Fast raw-word pre-check for `outlined()`: classifies whether `at` starts an arm64 straight run
+/// ending in `ret` or a direct `b` within `OUTLINED_LENGTH` instructions, and whether it touches `adr`/`adrp`.
+#[inline]
+fn outlined_hint(image: &Image, at: usize) -> OutlinedHint {
+    let len = (at.saturating_add(4 * OUTLINED_LENGTH))
+        .min(image.base.saturating_add(image.size))
+        .saturating_sub(at);
+    let Some(bytes) = image.read(at, len) else {
+        return OutlinedHint::None;
+    };
+    let mut hint = OutlinedHint::NoAddress;
+    for chunk in bytes.as_chunks::<4>().0 {
+        let w = u32::from_le_bytes(*chunk);
+        if w & 0x1F00_0000 == 0x1000_0000 {
+            hint = OutlinedHint::MayTouchAddress;
+        }
+        if w & 0xFC00_0000 == 0x1400_0000 {
+            return OutlinedHint::MayTouchAddress;
+        }
+        if w & 0xFFFF_FC1F == 0xD65F_0000 || w == 0xD65F_0BFF || w == 0xD65F_0FFF {
+            return hint;
+        }
+        if w & 0xFC00_0000 == 0x9400_0000
+            || w & 0xFF00_0010 == 0x5400_0000
+            || w & 0x7E00_0000 == 0x3400_0000
+            || w & 0x7E00_0000 == 0x3600_0000
+            || w & 0xFE00_0000 == 0xD600_0000
+            || w & 0xFFE0_001F == 0xD420_0000
+            || w & 0xFFFF_0000 == 0x0000_0000
+        {
+            return OutlinedHint::None;
+        }
+    }
+    OutlinedHint::None
+}
+
 /// The instructions an arm64 `bl` runs when its callee is a short straight run that ends in `ret` or a tail `b`,
 /// as the machine outliner leaves: register moves, constants, loads and stores on the caller's frame. A tail `b`
 /// becomes a call, or the run it reaches when that is one too.
@@ -558,7 +697,7 @@ fn outlined(image: &Image, insn: &Insn, depth: u8) -> Option<Vec<Insn>> {
     let Op::Call(Target::Direct(at)) = insn.op else {
         return None;
     };
-    if depth == 0 || !image.arm64 {
+    if depth == 0 || !image.arm64 || outlined_hint(image, at) == OutlinedHint::None {
         return None;
     }
     let mut run = ops::code(image, at, (at + 4 * OUTLINED_LENGTH).min(image.base + image.size));
@@ -704,6 +843,7 @@ fn walk_all<T>(
         Returns::ThroughOutput => State::entry_with_output(abi),
     };
     let mut resume = state.clone();
+    let mut pool: Vec<State> = Vec::new();
     let mut frame = None;
     for (index, &(start, end)) in std::iter::once(&function).chain(funclets).enumerate() {
         if index > 0 {
@@ -716,19 +856,29 @@ fn walk_all<T>(
                 flags: None,
                 float: false,
             };
-            resume = state.clone();
+            resume.clone_from(&state);
         }
-        let mut pending: BTreeMap<usize, State> = BTreeMap::new();
+        let mut pending = Pending::Small(Vec::new());
         let mut reached = true;
-        for insn in ops::code(image, start, end) {
-            match (pending.remove(&insn.at), reached) {
-                (Some(other), true) => state.merge(&other),
-                (Some(other), false) => state = other,
-                (None, false) => state = resume.clone(),
+        let found = ops::for_each(image, start, end, |insn| {
+            match (pending.remove(insn.at), reached) {
+                (Some(other), true) => {
+                    state.merge(&other);
+                    if pool.len() < 16 {
+                        pool.push(other);
+                    }
+                }
+                (Some(mut other), false) => {
+                    std::mem::swap(&mut state, &mut other);
+                    if pool.len() < 16 {
+                        pool.push(other);
+                    }
+                }
+                (None, false) => state.clone_from(&resume),
                 (None, true) => {}
             }
             if let ControlFlow::Break(found) = visit(&insn, &state) {
-                return Some(found);
+                return ControlFlow::Break(found);
             }
             let probes = matches!(insn.op, Op::Call(Target::Direct(at)) if probe(at));
             if index == 0 && frame.is_none() && !probes && matches!(insn.op, Op::Call(_)) {
@@ -738,7 +888,7 @@ fn walk_all<T>(
                 Some(run) => {
                     for inner in &run {
                         if let ControlFlow::Break(found) = visit(inner, &state) {
-                            return Some(found);
+                            return ControlFlow::Break(found);
                         }
                         state.apply(image, inner);
                     }
@@ -750,17 +900,17 @@ fn walk_all<T>(
                 && target > insn.at
                 && target < end
             {
-                match pending.get_mut(&target) {
-                    Some(waiting) => waiting.merge(&state),
-                    None => {
-                        pending.insert(target, state.clone());
-                    }
-                }
+                pending.push_pooled(target, &state, &mut pool);
             }
             if !probes && matches!(insn.op, Op::Call(_) | Op::Jump(Target::Register(_) | Target::Memory(_))) {
-                resume = state.clone();
+                resume.clone_from(&state);
             }
             reached = !matches!(insn.op, Op::Return | Op::Trap | Op::Jump(_));
+            ControlFlow::Continue(())
+        });
+        pending.clear_into(&mut pool);
+        if found.is_some() {
+            return found;
         }
     }
     None
@@ -779,6 +929,20 @@ pub fn references(image: &Image, start: usize, end: usize) -> Vec<(usize, usize)
 }
 
 fn collect(image: &Image, start: usize, end: usize, accessed: bool) -> Vec<(usize, usize)> {
+    if image.arm64 {
+        if let Some(found) = collect_arm64_fast(image, start, end, accessed) {
+            return found;
+        }
+    } else if !accessed
+        && let Some(bytes) = end.checked_sub(start).and_then(|len| image.read(start, len))
+        && memchr::memchr(0x8D, bytes).is_none()
+    {
+        return Vec::new();
+    }
+    collect_walk(image, start, end, accessed)
+}
+
+fn collect_walk(image: &Image, start: usize, end: usize, accessed: bool) -> Vec<(usize, usize)> {
     let mut found = Vec::new();
     walk::<()>(image, start, end, |insn, state| {
         match insn.op {
@@ -800,6 +964,223 @@ fn collect(image: &Image, start: usize, end: usize, accessed: bool) -> Vec<(usiz
         ControlFlow::Continue(())
     });
     found
+}
+
+/// Fast-path exact arm64 address/reference collector. Tracks only `Value::Address` in the 31 GPRs
+/// with a lazy `u32` validity bitmask and returns `None` to fall back to `collect_walk` on any
+/// exotic interaction (address spilled to stack, outlined callee, index/sub/select on an address).
+fn collect_arm64_fast(image: &Image, start: usize, end: usize, accessed: bool) -> Option<Vec<(usize, usize)>> {
+    const PRESERVED_GPR: u32 = 0x3FF8_0000; // x19..=x29
+    let bytes = end.checked_sub(start).and_then(|len| image.read(start, len));
+    let Some(bytes) = bytes else {
+        return Some(Vec::new());
+    };
+    let words = bytes.as_chunks::<4>().0;
+    let probe = arguments::stack_probe(image, Abi::Arm64);
+
+    let mut found = Vec::new();
+    let mut regs = [0usize; 31];
+    let mut mask = 0u32;
+    let mut resume_regs = [0usize; 31];
+    let mut resume_mask = 0u32;
+    let mut reached = true;
+    // Pending forward-branch merges: `(target, mask, regs)`. Zero-mask entries are kept separately so
+    // branches while no address is live avoid copying the 248-byte `regs` array.
+    let mut pending_zero: Vec<usize> = Vec::new();
+    let mut pending_live: Vec<(usize, u32, [usize; 31])> = Vec::new();
+
+    for (i, chunk) in words.iter().enumerate() {
+        let at = start + i * 4;
+        let w = u32::from_le_bytes(*chunk);
+
+        // Apply any pending branch merge or unreachable-code resume before executing `at`.
+        if !pending_zero.is_empty() || !pending_live.is_empty() || !reached {
+            let mut hit_zero = false;
+            if !pending_zero.is_empty() {
+                let before = pending_zero.len();
+                pending_zero.retain(|&t| t != at);
+                hit_zero = pending_zero.len() != before;
+            }
+            let mut hit_live = None;
+            if let Some(pos) = pending_live.iter().position(|(t, _, _)| *t == at) {
+                hit_live = Some(pending_live.swap_remove(pos));
+            }
+            match (hit_zero, hit_live, reached) {
+                (true, _, _) => mask = 0,
+                (false, Some((_, other_mask, other_regs)), true) => {
+                    let mut common = mask & other_mask;
+                    let mut keep = 0u32;
+                    while common != 0 {
+                        let r = common.trailing_zeros() as usize;
+                        if regs[r] == other_regs[r] {
+                            keep |= 1u32 << r;
+                        }
+                        common &= common - 1;
+                    }
+                    mask = keep;
+                }
+                (false, Some((_, other_mask, other_regs)), false) => {
+                    mask = other_mask;
+                    if other_mask != 0 {
+                        regs = other_regs;
+                    }
+                }
+                (false, None, false) => {
+                    mask = resume_mask;
+                    if resume_mask != 0 {
+                        regs = resume_regs;
+                    }
+                }
+                (false, None, true) => {}
+            }
+        }
+
+        // Fast skip when no GPR currently holds an address and we are on a reached path.
+        if mask == 0 {
+            let top = w & 0x7C00_0000;
+            if w & 0x1F00_0000 != 0x1000_0000
+                && top != 0x1400_0000
+                && top != 0x3400_0000
+                && w & 0xFF00_0010 != 0x5400_0000
+                && w & 0xFE00_0000 != 0xD600_0000
+                && w & 0xFFE0_001F != 0xD420_0000
+                && w & 0xFFFF_0000 != 0x0000_0000
+            {
+                reached = true;
+                continue;
+            }
+        }
+
+        let insn = ops::decode_arm64_word(w, at);
+
+        // Emit address/reference matches (same logic as `collect_walk`).
+        match insn.op {
+            Op::Address { target, .. } => found.push((at, target)),
+            Op::Add { src, imm, .. } if src.0 < 31 && (mask & (1u32 << src.0)) != 0 => {
+                found.push((at, regs[src.0 as usize].wrapping_add(imm as usize)));
+            }
+            _ if accessed => {
+                if let Some(mem) = insn.mem
+                    && let Some(base) = mem.base
+                    && base.0 < 31
+                    && (mask & (1u32 << base.0)) != 0
+                {
+                    found.push((at, regs[base.0 as usize].wrapping_add(mem.accessed() as usize)));
+                }
+            }
+            _ => {}
+        }
+
+        // Step register address state.
+        let probes = matches!(insn.op, Op::Call(Target::Direct(target)) if probe(target));
+        if !probes {
+            match insn.op {
+                Op::Call(Target::Direct(target)) => {
+                    match outlined_hint(image, target) {
+                        OutlinedHint::MayTouchAddress => return None,
+                        OutlinedHint::NoAddress if mask != 0 => return None,
+                        OutlinedHint::NoAddress | OutlinedHint::None => {}
+                    }
+                    mask &= PRESERVED_GPR;
+                }
+                Op::Call(_) => {
+                    mask &= PRESERVED_GPR;
+                }
+                Op::Address { dst, target } | Op::Page { dst, page: target } => {
+                    mask &= !(insn.writes as u32);
+                    if dst.0 < 31 {
+                        regs[dst.0 as usize] = target;
+                        mask |= 1u32 << dst.0;
+                    }
+                }
+                Op::Add { dst, src, imm } => {
+                    let val = (src.0 < 31 && (mask & (1u32 << src.0)) != 0)
+                        .then(|| regs[src.0 as usize].wrapping_add(imm as usize));
+                    mask &= !(insn.writes as u32);
+                    if let Some(addr) = val
+                        && dst.0 < 31
+                    {
+                        regs[dst.0 as usize] = addr;
+                        mask |= 1u32 << dst.0;
+                    }
+                }
+                Op::Move { dst, src } => {
+                    let val = (src.0 < 31 && (mask & (1u32 << src.0)) != 0).then(|| regs[src.0 as usize]);
+                    mask &= !(insn.writes as u32);
+                    if let Some(addr) = val
+                        && dst.0 < 31
+                    {
+                        regs[dst.0 as usize] = addr;
+                        mask |= 1u32 << dst.0;
+                    }
+                }
+                Op::Store { src, pair, mem, .. } => {
+                    if matches!(src, Operand::Reg(r) if r.0 < 31 && (mask & (1u32 << r.0)) != 0)
+                        || pair.is_some_and(|r| r.0 < 31 && (mask & (1u32 << r.0)) != 0)
+                        || (mem.mode != ops::Addressing::Offset
+                            && mem.base.is_some_and(|b| b.0 < 31 && (mask & (1u32 << b.0)) != 0))
+                    {
+                        return None;
+                    }
+                    mask &= !(insn.writes as u32);
+                }
+                Op::Load { mem, .. } => {
+                    if mem.mode != ops::Addressing::Offset
+                        && mem.base.is_some_and(|b| b.0 < 31 && (mask & (1u32 << b.0)) != 0)
+                    {
+                        return None;
+                    }
+                    mask &= !(insn.writes as u32);
+                }
+                Op::Sub { .. } | Op::Index { .. } | Op::Select { .. } => {
+                    if insn.reads & u64::from(mask) != 0 {
+                        return None;
+                    }
+                    mask &= !(insn.writes as u32);
+                }
+                _ => {
+                    mask &= !(insn.writes as u32);
+                }
+            }
+        }
+
+        if let Op::Branch(target) | Op::Jump(Target::Direct(target)) = insn.op
+            && target > at
+            && target < end
+        {
+            if mask == 0 {
+                if let Some(pos) = pending_live.iter().position(|(t, _, _)| *t == target) {
+                    pending_live.swap_remove(pos);
+                }
+                if !pending_zero.contains(&target) {
+                    pending_zero.push(target);
+                }
+            } else if !pending_zero.contains(&target) {
+                if let Some((_, other_mask, other_regs)) = pending_live.iter_mut().find(|(t, _, _)| *t == target) {
+                    let mut common = mask & *other_mask;
+                    let mut keep = 0u32;
+                    while common != 0 {
+                        let r = common.trailing_zeros() as usize;
+                        if regs[r] == other_regs[r] {
+                            keep |= 1u32 << r;
+                        }
+                        common &= common - 1;
+                    }
+                    *other_mask = keep;
+                } else {
+                    pending_live.push((target, mask, regs));
+                }
+            }
+        }
+        if !probes && matches!(insn.op, Op::Call(_) | Op::Jump(Target::Register(_) | Target::Memory(_))) {
+            resume_mask = mask;
+            if mask != 0 {
+                resume_regs = regs;
+            }
+        }
+        reached = !matches!(insn.op, Op::Return | Op::Trap | Op::Jump(_));
+    }
+    Some(found)
 }
 
 #[cfg(test)]
@@ -968,6 +1349,77 @@ mod tests {
             references(&arm, at, arm.base + arm.size),
             [(at + 4, page + 0x18), (at + 8, page + 0x20)]
         );
+    }
+
+    #[test]
+    fn pending_states_match_the_tree_across_promotion() {
+        let mut pending = Pending::Small(Vec::new());
+        let mut expected = BTreeMap::<usize, State>::new();
+        for key in [4, 2, 4, 9, 1, 0, 5, 8, 3, 6, 7, 1, 6] {
+            let mut state = State::entry(Abi::Win64);
+            state.store(-8, Value::Constant(key as u64));
+            state.store(-16, Value::Constant(expected.len() as u64));
+            pending.push(key, &state);
+            match expected.get_mut(&key) {
+                Some(waiting) => waiting.merge(&state),
+                None => {
+                    expected.insert(key, state);
+                }
+            }
+            if key == 9 {
+                assert!(pending.remove(10).is_none());
+                assert_eq!(pending.remove(2), expected.remove(&2));
+            }
+        }
+        assert!(matches!(pending, Pending::Large(_)));
+        for key in [3, 6, 1, 0, 4, 7, 5, 8, 9] {
+            assert_eq!(pending.remove(key), expected.remove(&key));
+            assert!(pending.remove(key).is_none());
+        }
+        assert!(expected.is_empty());
+    }
+
+    #[test]
+    fn a_join_keeps_only_matching_stack_values_after_overwrites() {
+        let mut left = State::entry(Abi::Win64);
+        let mut right = left.clone();
+        left.store(-8, Value::Constant(1));
+        left.store(-24, Value::Constant(2));
+        left.store(-8, Value::Constant(3));
+        left.store(-32, Value::Constant(4));
+        right.store(-16, Value::Constant(5));
+        right.store(-24, Value::Constant(6));
+        right.store(-8, Value::Constant(3));
+        left.merge(&right);
+        assert_eq!(left.slot(-32), None);
+        assert_eq!(left.slot(-24), None);
+        assert_eq!(left.slot(-16), None);
+        assert_eq!(left.slot(-8), Some(Value::Constant(3)));
+        assert_eq!(left.slot(40), Some(Value::Argument(4)));
+    }
+
+    #[test]
+    fn a_write_clears_only_the_marked_registers() {
+        let (_memory, image) = image(&[], PE, false);
+        let mut state = State::entry(Abi::Win64);
+        state.regs[63] = Value::Constant(1);
+        state.apply(
+            &image,
+            &Insn {
+                at: 0,
+                len: 1,
+                op: Op::Other,
+                writes: Reg(1).bit() | Reg(63).bit(),
+                reads: 0,
+                mem: None,
+                flags: Flags::Kept,
+                condition: None,
+            },
+        );
+        assert_eq!(state.value(Reg(1)), Value::Unknown);
+        assert_eq!(state.value(Reg(2)), Value::Argument(1));
+        assert_eq!(state.value(Reg(63)), Value::Unknown);
+        assert_eq!(state.value(Reg::ZERO), Value::Constant(0));
     }
 
     #[test]
@@ -1353,6 +1805,16 @@ mod tests {
     }
 
     #[test]
+    fn an_outlined_tail_call_keeps_the_final_callee() {
+        let code = words(&[0x9400_0002, 0xd65f_03c0, 0x1400_0001, 0x9400_0001, 0xd65f_03c0]);
+        let (_memory, arm) = image(&code, &[], true);
+        assert_eq!(
+            states(&arm)[1].1.value(Reg(0)),
+            Value::Returned(Some(arm.base + CODE + 12))
+        );
+    }
+
+    #[test]
     fn a_call_returns_a_pair_in_its_two_return_registers() {
         // ASM: call +0, mov rcx, [rdx+0x18], call +0
         let code = [
@@ -1603,6 +2065,51 @@ mod tests {
                 (None, Some(test(one, Cond::Less))),
                 (Some(int), None),
             ]
+        );
+    }
+
+    #[test]
+    fn arm64_fast_collect_matches_full_walk_across_branches_and_calls() {
+        // Test branch merge clearing an address, preserved register across BL, and unreachable resume.
+        // ASM: cbz x0, +12 (to add x8), adrp x8, page, nop, add x8, x8, #0x10 (must NOT emit!),
+        // adrp x19, page, bl +0x20, add x19, x19, #0x20 (MUST emit!), ldr x0, [x19, #8], ret,
+        // add x19, x19, #0x30 (resume after ret, MUST emit!), ret, nop, nop, nop, ret (non-outlined stub).
+        let page_off = 0x2000usize;
+        let code = words(&[
+            0xb400_0060,                                  // 0: cbz x0, +12 (index 3)
+            0,                                            // 1: adrp x8, page
+            0xd503_201f,                                  // 2: nop
+            arm64::encode_add_imm(8, 8, 0x10).unwrap(),   // 3: add x8, x8, #0x10
+            0,                                            // 4: adrp x19, page
+            0x9400_0007,                                  // 5: bl +28 (index 12)
+            arm64::encode_add_imm(19, 19, 0x20).unwrap(), // 6: add x19, x19, #0x20
+            0xf940_0660,                                  // 7: ldr x0, [x19, #8]
+            0xd65f_03c0,                                  // 8: ret
+            arm64::encode_add_imm(19, 19, 0x30).unwrap(), // 9: add x19, x19, #0x30 (resumed from bl!)
+            0xd65f_03c0,                                  // 10: ret
+            0xd503_201f,                                  // 11: nop
+            0xd100_43ff,                                  // 12: sub sp, sp, #16 (non-outlined callee)
+            0x9400_0000,                                  // 13: bl +0
+            0xd65f_03c0,                                  // 14: ret
+        ]);
+        let (mut memory, arm) = image(&code, &[], true);
+        let base = memory.as_ptr() as usize;
+        let page = (base + page_off) & !0xfff;
+        for (idx, rd) in [(1usize, 8u8), (4, 19)] {
+            let at = CODE + idx * 4;
+            let adrp = arm64::encode_adrp(base + at, rd, page).unwrap();
+            memory[at..at + 4].copy_from_slice(&adrp.to_le_bytes());
+        }
+        let start = arm.base + CODE;
+        let end = arm.base + CODE + 11 * 4;
+        for accessed in [false, true] {
+            let fast = collect_arm64_fast(&arm, start, end, accessed).expect("should stay on fast path");
+            let slow = collect_walk(&arm, start, end, accessed);
+            assert_eq!(fast, slow, "accessed={accessed}");
+        }
+        assert_eq!(
+            addresses(&arm, start, end),
+            [(base + CODE + 6 * 4, page + 0x20), (base + CODE + 9 * 4, page + 0x30)]
         );
     }
 }

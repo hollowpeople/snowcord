@@ -1,7 +1,8 @@
-import { findGroupChildrenByChildId, NavContextMenuPatchCallback } from "@api/ContextMenu";
+import { addContextMenuItem, findGroupChildrenByChildId, NavContextMenuPatchCallback } from "@api/ContextMenu";
 import { RestAPI } from "@api/RestAPI";
 import { definePluginSettings } from "@api/Settings";
 import { GuildStore, UserStore } from "@api/Stores";
+import { getLegacyUserSetting, getUserSettingLazy } from "@api/UserSettings";
 import { Devs } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
 
@@ -63,6 +64,8 @@ const settings = definePluginSettings({
 
 const knownGuilds = new Set<string>();
 const guildFlags = new Map<string, number>();
+let folderTimer: ReturnType<typeof setTimeout> | undefined;
+let removeFolderItem: (() => void) | undefined;
 let readyReceived = false;
 let selfId: string | null = null;
 
@@ -115,6 +118,26 @@ const guildContextMenuPatch: NavContextMenuPatchCallback = (children, { guildId 
     });
 };
 
+function folderMembers(folderId: string): string[] {
+    const proto = getUserSettingLazy<Folder[]>("guildFolders", "folders").getSetting();
+    const folders = proto?.length ? proto : getLegacyUserSetting<Folder[]>("guild_folders", []);
+    if (!Array.isArray(folders) || folderId === "0") return [];
+    for (const folder of folders) {
+        const id = typeof folder?.id === "object" ? folder.id?.value : folder?.id;
+        const members = folder?.guildIds ?? folder?.guild_ids;
+        if (id == null || !/^-?\d+$/.test(String(id)) || !Array.isArray(members)) continue;
+        if (BigInt.asUintN(64, BigInt(id)).toString() === folderId)
+            return [...new Set(members.map(String))].filter(member => knownGuilds.has(member));
+    }
+    return [];
+}
+
+interface Folder {
+    id?: { value: string } | string | number;
+    guildIds?: string[];
+    guild_ids?: string[];
+}
+
 definePlugin({
     name: "NewGuildSettings",
     description: "Automatically mute new servers and change various other settings upon joining",
@@ -122,6 +145,7 @@ definePlugin({
     isVencord: true,
     isModified: true,
     tags: ["Servers", "Customisation"],
+    searchTerms: ["MuteNewGuild", "mute", "server"],
     settings,
 
     contextMenus: {
@@ -130,8 +154,29 @@ definePlugin({
     },
 
     start() {
+        removeFolderItem = addContextMenuItem("folder-context", {
+            id: "vc-newguildsettings-apply-folder",
+            label: "Apply NewGuildSettings to Folder",
+            render({ folderId }) {
+                if (!folderId || !folderMembers(folderId).length) return null;
+                return {
+                    onClick(event: Equicord.UiClickEvent) {
+                        if (event.folderId !== folderId || folderTimer !== undefined) return;
+                        const queue = folderMembers(folderId);
+                        function applyNext() {
+                            folderTimer = undefined;
+                            const next = queue.shift();
+                            if (next && knownGuilds.has(next)) applyDefaultSettings(next);
+                            if (queue.length) folderTimer = setTimeout(applyNext, 250);
+                        }
+                        applyNext();
+                    },
+                };
+            },
+        });
         knownGuilds.clear();
         guildFlags.clear();
+        GuildStore.getGuildSettings().forEach(recordGuildFlags);
         const me = UserStore.getCurrentUser();
         const existingGuilds = GuildStore.getGuilds();
         if (me?.id || existingGuilds.length > 0) {
@@ -147,6 +192,10 @@ definePlugin({
     },
 
     stop() {
+        removeFolderItem?.();
+        removeFolderItem = undefined;
+        clearTimeout(folderTimer);
+        folderTimer = undefined;
         knownGuilds.clear();
         guildFlags.clear();
         readyReceived = false;
@@ -155,6 +204,8 @@ definePlugin({
 
     gateway: {
         READY(data: { user?: { id?: string }; guilds?: { id?: string }[]; user_guild_settings?: any }) {
+            clearTimeout(folderTimer);
+            folderTimer = undefined;
             readyReceived = true;
             knownGuilds.clear();
             guildFlags.clear();
@@ -174,9 +225,9 @@ definePlugin({
         USER_GUILD_SETTINGS_UPDATE(data: Record<string, any>) {
             recordGuildFlags(data);
         },
-        GUILD_CREATE(data: { id?: string; features?: unknown[] }) {
+        GUILD_CREATE(data: { id?: string; features?: unknown[]; lurker?: boolean; unavailable?: boolean }) {
             const id = data?.id;
-            if (typeof id !== "string" || !id) return;
+            if (typeof id !== "string" || !id || data.lurker || data.unavailable) return;
             const isNew = readyReceived && !knownGuilds.has(id);
             knownGuilds.add(id);
             if (isNew) {
@@ -194,6 +245,7 @@ definePlugin({
             if (
                 data?.status === "APPROVED" &&
                 typeof data.guild_id === "string" &&
+                !knownGuilds.has(data.guild_id) &&
                 uid &&
                 data.request?.user_id === uid
             ) {

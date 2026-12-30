@@ -5,6 +5,75 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::Value;
 
+pub(super) struct Samples {
+    rate: f64,
+    data: Vec<i16>,
+}
+
+impl Samples {
+    pub(super) fn open(audio: &str) -> Option<Self> {
+        use std::process::{Command, Stdio};
+
+        let path = super::fetch(audio).ok()?;
+        let file = std::fs::File::open(&path).ok()?;
+        if path.extension()? == "wav"
+            && file.metadata().ok()?.len() <= 16 << 20
+            && let Some((rate, data)) = decode(&std::fs::read(&path).ok()?)
+        {
+            return Some(Self { rate, data });
+        }
+        let mut command = Command::new(crate::utils::find_ffmpeg()?);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x08000000);
+        }
+        let output = command
+            .args([
+                "-nostdin",
+                "-v",
+                "error",
+                "-protocol_whitelist",
+                "pipe",
+                "-i",
+                "pipe:0",
+                "-map",
+                "0:a:0",
+                "-t",
+                "600",
+                "-ac",
+                "1",
+                "-ar",
+                "16000",
+                "-f",
+                "s16le",
+                "pipe:1",
+            ])
+            .stdin(Stdio::from(file))
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        if !output.status.success() || output.stdout.is_empty() {
+            return None;
+        }
+        let data = output
+            .stdout
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .copied()
+            .map(i16::from_le_bytes)
+            .collect();
+        Some(Self { rate: 16000.0, data })
+    }
+
+    pub(super) fn at(&self, time: f64, count: usize) -> Option<&[i16]> {
+        let start = (time * self.rate) as usize;
+        let remaining = self.data.get(start..)?;
+        (remaining.len() >= 128).then(|| &remaining[..remaining.len().min(count)])
+    }
+}
+
 pub(super) struct Mix(PathBuf);
 
 impl Drop for Mix {
@@ -14,24 +83,36 @@ impl Drop for Mix {
 }
 
 impl Mix {
-    pub(super) fn open(audio: &str) -> Result<(super::os::Player, Option<Self>), String> {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        let Some(spec) = audio.strip_prefix("pcm:") else {
+    pub(super) fn open(audio: &str, preview: Option<String>) -> Result<(super::os::Player, Option<Self>), String> {
+        let bytes = if let Some(encoded) = preview {
+            crate::bridge::b64_decode(&encoded)
+        } else if let Some(spec) = audio.strip_prefix("pcm:") {
+            render(&serde_json::from_str(spec).map_err(|err| err.to_string())?)?
+        } else {
             return super::os::Player::open(&super::fetch(audio)?).map(|player| (player, None));
         };
-        let wav = render(&serde_json::from_str(spec).map_err(|err| err.to_string())?)?;
-        let folder = crate::home().join("cache/audio");
-        std::fs::create_dir_all(&folder).map_err(|err| err.to_string())?;
-        let path = folder.join(format!(
-            "mix-{}-{}.wav",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        let mut file = std::fs::File::create_new(&path).map_err(|err| err.to_string())?;
-        let mix = Self(path);
-        file.write_all(&wav).map_err(|err| err.to_string())?;
-        drop(file);
+        let mix = Self::stage(&bytes).map_err(|err| err.to_string())?;
         super::os::Player::open(&mix.0).map(|player| (player, Some(mix)))
+    }
+
+    fn stage(bytes: &[u8]) -> std::io::Result<Self> {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let folder = crate::home().join("cache/audio");
+        std::fs::create_dir_all(&folder)?;
+        let path = folder.join(format!(
+            "mix-{}-{}.{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed),
+            super::audio_extension(bytes)
+        ));
+        let mut options = std::fs::File::options();
+        options.create_new(true).write(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut file = options.open(&path)?;
+        let mix = Self(path);
+        file.write_all(bytes)?;
+        Ok(mix)
     }
 }
 
@@ -167,7 +248,18 @@ mod tests {
     const CLIP: &[u8] = b"RIFF,\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x80\xbb\0\0\x80\xbb\0\0\x01\0\x08\0data\x08\0\0\0\x80\x81\x82\x83\x84\x85\x86\x87";
 
     #[test]
+    fn audio_previews_remove_the_local_copy_on_drop() {
+        let mix = Mix::stage(b"OggS test audio").unwrap();
+        let path = mix.0.clone();
+        assert_eq!(path.extension().unwrap(), "ogg");
+        assert_eq!(std::fs::read(&path).unwrap(), b"OggS test audio");
+        drop(mix);
+        assert!(!path.exists());
+    }
+
+    #[test]
     fn later_clips_overwrite_their_slot_at_the_requested_pitch() {
+        let _home = crate::api::settings_model::tests::Home::new("pcm");
         let bytes: String = CLIP.iter().map(|byte| format!("%{byte:02x}")).collect();
         let audio = format!("data:audio/wav,{bytes}");
         let wav = render(&json!({
@@ -182,6 +274,19 @@ mod tests {
         assert_eq!(rate, 72000.0);
         assert_eq!(samples.len(), 48);
         assert_eq!(samples[..9], [0, 256, 0, 512, 1024, 1536, 1536, 1792, 0]);
+    }
+
+    #[test]
+    fn visualizer_reads_a_window_at_the_playback_position() {
+        let samples = Samples {
+            rate: 8000.0,
+            data: (0..4128).collect(),
+        };
+        assert_eq!(samples.at(0.0, 128), Some(&samples.data[..128]));
+        assert_eq!(samples.at(0.25, 2048), Some(&samples.data[2000..4048]));
+        assert_eq!(samples.at(0.5, 2048), Some(&samples.data[4000..4128]));
+        assert!(samples.at(0.51, 128).is_none());
+        assert!(samples.at(f64::INFINITY, 128).is_none());
     }
 
     #[test]

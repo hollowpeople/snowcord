@@ -24,6 +24,8 @@ use crate::utils::ops::{self, Cond, Flags, Op, Reg, Target};
 
 static ITEM_TRAMP: AtomicUsize = AtomicUsize::new(0);
 static ADD_TRAMP: AtomicUsize = AtomicUsize::new(0);
+static GUILD_TRAMP: AtomicUsize = AtomicUsize::new(0);
+static GUILD_FIELD: AtomicUsize = AtomicUsize::new(0);
 
 const ITEM_ARGUMENTS: usize = 8;
 const ADD_ARGUMENTS: usize = 6;
@@ -106,14 +108,104 @@ fn only_loader(image: &Image, anchor: &[u8]) -> Result<usize, String> {
 }
 
 fn entry(image: &Image, anchor: &[u8], count: usize) -> Result<usize, String> {
-    let target = only_loader(image, anchor)?;
-    if !image.arm64 {
-        arguments::forwards(image, target, count).map_err(|refusal| refusal.describe("renderer"))?;
-    }
-    Ok(target)
+    let key = format!("server_list::entry::{}::{count}", String::from_utf8_lossy(anchor));
+    image.cached_locate(
+        &key,
+        |&at, w| w.code(at),
+        |r| r.code(),
+        || {
+            let target = only_loader(image, anchor)?;
+            if !image.arm64 {
+                arguments::forwards(image, target, count).map_err(|refusal| refusal.describe("renderer"))?;
+            }
+            Ok(target)
+        },
+    )
+}
+
+fn guild_tile(image: &Image) -> Result<(usize, usize), String> {
+    image.cached_locate(
+        "server_list::guild_tile",
+        |&(target, field): &(usize, usize), w| {
+            w.code(target);
+            w.usize(field);
+        },
+        |r| Some((r.code()?, r.usize()?)),
+        || guild_tile_uncached(image),
+    )
+}
+
+fn guild_tile_uncached(image: &Image) -> Result<(usize, usize), String> {
+    let start = only_loader(image, b"rail-guild")?;
+    let count = match arguments::abi(image).map_err(|e| e.describe("guild tile"))? {
+        arguments::Abi::Win64 => 11,
+        arguments::Abi::SysV => 10,
+        arguments::Abi::Arm64 => 9,
+    };
+    arguments::forwards(image, start, count).map_err(|e| e.describe("guild tile"))?;
+    let (_, end) = image.function_bounds(start).ok_or("guild tile bounds unknown")?;
+    let mut first = None;
+    let id = flow::walk_with_output(image, start, end, |insn, state| {
+        if first.is_none()
+            && let Op::Load { size: 8, mem, .. } = insn.op
+            && let Value::Loaded {
+                from: Holder::Argument(1),
+                offset,
+                ..
+            } = state.load(mem, 0, 8)
+        {
+            first = Some(offset);
+        }
+        if let Some(test) = state.test(insn)
+            && test.size == 8
+            && let (
+                Value::Loaded {
+                    from: Holder::Register(_),
+                    offset: arc,
+                    size: 8,
+                },
+                Value::Loaded {
+                    from: Holder::Argument(1),
+                    offset,
+                    size: 8,
+                },
+            ) = (test.lhs, test.rhs)
+            && Some(offset) == first
+            && arc == offset + 16
+            && offset > 0
+        {
+            return ControlFlow::Break(offset as usize);
+        }
+        ControlFlow::Continue(())
+    });
+    id.map(|offset| (start, offset))
+        .ok_or_else(|| "guild id lookup missing".to_owned())
 }
 
 fn list(image: &Image) -> Result<List, String> {
+    image.cached_locate(
+        "server_list::list",
+        |l: &List, w| {
+            w.usize(l.field);
+            w.usize(l.kind);
+            w.usize(l.items);
+            w.code(l.remeasure);
+            w.code(l.offset_of);
+        },
+        |r| {
+            Some(List {
+                field: r.usize()?,
+                kind: r.usize()?,
+                items: r.usize()?,
+                remeasure: r.code()?,
+                offset_of: r.code()?,
+            })
+        },
+        || list_uncached(image),
+    )
+}
+
+fn list_uncached(image: &Image) -> Result<List, String> {
     let [(rebuild, rebuild_end)] = image.functions_at_column(STATE, 49)[..] else {
         return Err("list rebuild not unique".to_owned());
     };
@@ -152,6 +244,7 @@ fn list(image: &Image) -> Result<List, String> {
     let items = match loads[..] {
         [(items, true), ..] => items,
         [(items, false), (len, _)] if len == items + 8 => items,
+        [(len, false), (items, false)] if items.checked_add(8) == Some(len) => items,
         _ => return Err("list items not read".to_owned()),
     };
 
@@ -239,6 +332,32 @@ fn list(image: &Image) -> Result<List, String> {
 }
 
 fn rail(image: &Image) -> Result<Rail, String> {
+    image
+        .cached_locate(
+            "server_list::rail",
+            |&(proof, rail): &(usize, Rail), w| {
+                w.proof_code(proof);
+                w.usize(rail.items);
+                w.usize(rail.separator as usize);
+            },
+            |r| {
+                Some((
+                    0,
+                    Rail {
+                        items: r.usize()?,
+                        separator: u32::try_from(r.usize()?).ok()?,
+                    },
+                ))
+            },
+            || {
+                let proof = only_loader(image, b"rail-guild")?;
+                Ok((proof, rail_uncached(image)?))
+            },
+        )
+        .map(|(_, rail)| rail)
+}
+
+fn rail_uncached(image: &Image) -> Result<Rail, String> {
     let renderer = only_loader(image, b"rail-home")?;
     let (start, end) = image.function_bounds(renderer).ok_or("item renderer bounds unknown")?;
     let sites: HashSet<usize> = image
@@ -358,6 +477,15 @@ fn rail(image: &Image) -> Result<Rail, String> {
 }
 
 fn face(image: &Image) -> Result<usize, String> {
+    image.cached_locate(
+        "server_list::face",
+        |&at, w| w.code(at),
+        |r| r.code(),
+        || face_uncached(image),
+    )
+}
+
+fn face_uncached(image: &Image) -> Result<usize, String> {
     let [(face, _)] = image.functions_at_column(RAIL_VIEW, 60)[..] else {
         return Err("rail icon face not unique".to_owned());
     };
@@ -371,7 +499,16 @@ fn face(image: &Image) -> Result<usize, String> {
     Ok(face)
 }
 
-fn badge_text(image: &Image) -> Result<usize, String> {
+pub(crate) fn badge_text(image: &Image) -> Result<usize, String> {
+    image.cached_locate(
+        "server_list::badge_text",
+        |&at, w| w.code(at),
+        |r| r.code(),
+        || badge_text_uncached(image),
+    )
+}
+
+fn badge_text_uncached(image: &Image) -> Result<usize, String> {
     image
         .choose_in_file(&[BADGE_METRICS], 47, Survivors::One, |(format, end)| {
             flow::walk_with_output(image, format, end, |insn, state| match state.test(insn) {
@@ -391,7 +528,19 @@ fn badge_text(image: &Image) -> Result<usize, String> {
         .named("badge count format")
 }
 
-fn fit(state: usize, index: usize, position: Position, tiles: usize) {
+fn added_height(entries: &[crate::plugin_api::extensions::ExtensionEntry]) -> u32 {
+    entries
+        .iter()
+        .map(|entry| {
+            let meta = &entry.meta;
+            let compact = meta["showLabel"] == true && !meta["node"].is_object() && !meta["imageUrl"].is_string();
+            // The small native text button is 24px high. Icon tiles are 40px. Both use the column's 8px gap.
+            if compact { 24 + 8 } else { 40 + 8 }
+        })
+        .sum()
+}
+
+fn fit(state: usize, index: usize, position: Position, extra: u32) {
     let Some(list) = LIST.get() else {
         return;
     };
@@ -422,8 +571,8 @@ fn fit(state: usize, index: usize, position: Position, tiles: usize) {
             if current != *written {
                 *base = current;
             }
-            // The tag is the item's height in quarter pixels, a tile and its gap are 48.
-            let want = base.saturating_add(tiles as u32 * 48 * 4);
+            // The tag is the item's height in quarter pixels, including the gaps between buttons.
+            let want = base.saturating_add(extra * 4);
             // The list can record the old height after this render, so check it on later ones. Tiles are
             // further apart than 16.
             if current != want {
@@ -468,6 +617,15 @@ fn placed(position: Position) -> Vec<crate::plugin_api::extensions::ExtensionEnt
 static RAIL_RENDER_TRAMP: AtomicUsize = AtomicUsize::new(0);
 
 fn locate_rail_render(image: &Image) -> Result<usize, String> {
+    image.cached_locate(
+        "server_list::rail_render",
+        |&at, w| w.code(at),
+        |r| r.code(),
+        || locate_rail_render_uncached(image),
+    )
+}
+
+fn locate_rail_render_uncached(image: &Image) -> Result<usize, String> {
     use crate::patches::locate::functions_referencing;
 
     let rail_scroll = functions_referencing(image, b"rail-scroll");
@@ -561,7 +719,7 @@ fn fit_tiles(rail: usize) {
             Position::Below => first_of_kind(rail, ADD_SERVER_KIND),
         };
         if let Some(index) = index {
-            fit(rail, index, position, placed(position).len());
+            fit(rail, index, position, added_height(&placed(position)));
         }
     }
 }
@@ -654,7 +812,7 @@ fn on_server_list_hover(key: u64, hovered: bool, _app: *mut c_void) {
     dispatch(event, arg);
 }
 
-fn wrap(out: *mut [u64; 4], position: Position, app: usize) -> usize {
+fn wrap(out: *mut [u64; 4], position: Position, app: usize) -> u32 {
     if out.is_null() || !gpui::is_ready() {
         return 0;
     }
@@ -664,7 +822,15 @@ fn wrap(out: *mut [u64; 4], position: Position, app: usize) -> usize {
         return 0;
     }
     let mut entries = placed(position);
-    if entries.is_empty() {
+    let home = if position == Position::Above {
+        let [overlays] = crate::plugin_api::extensions::visible_matching([SLOT], |entry| {
+            entry.meta["position"] == "home" && entry.meta["node"].is_object()
+        });
+        overlays.into_iter().next()
+    } else {
+        None
+    };
+    if entries.is_empty() && home.is_none() {
         return 0;
     }
     let priority =
@@ -673,7 +839,30 @@ fn wrap(out: *mut [u64; 4], position: Position, app: usize) -> usize {
 
     let g = Gpui;
     let mut col = g.gap(g.flex_col(g.flex(g.div())), 8.0);
-    if position != Position::Below {
+    if let Some(entry) = home {
+        let node = crate::components::settings::tabs::plugins::render_extension_node(
+            &g,
+            SLOT,
+            &entry.owner,
+            &entry.id,
+            &entry.meta["node"],
+        );
+        let plate = g.style(g.flex(g.div()), |style| {
+            style.px::<2>(style.layout.size, 40.0);
+            style.px::<4>(style.layout.corner_radii, 12.0);
+            style.put(style.layout.align_items, 4u8);
+            style.put(style.layout.justify_content, 4u8);
+            style.background([0.65, 0.86, 0.65, 1.0]);
+        });
+        let overlay = g.style(g.flex(g.div()), |style| {
+            style.put(style.layout.position, 1u8);
+            style.px::<4>(style.layout.inset, 0.0);
+            style.put(style.layout.align_items, 4u8);
+            style.put(style.layout.justify_content, 4u8);
+        });
+        let home = g.push_any(g.div(), orig);
+        col = g.child(col, g.child(home, g.child(overlay, g.child(plate, node))));
+    } else if position != Position::Below {
         col = g.push_any(col, orig);
     }
 
@@ -918,13 +1107,13 @@ fn wrap(out: *mut [u64; 4], position: Position, app: usize) -> usize {
 
     // SAFETY: `orig` was moved into `col`; `into_any` replaces `*out` with the wrapped `AnyElement`.
     g.into_any(col, out.cast());
-    entries.len()
+    added_height(&entries)
 }
 
 fn place(out: *mut [u64; 4], state: usize, index: usize, position: Position, app: usize) {
-    let tiles = wrap(out, position, app);
+    let extra = wrap(out, position, app);
     if !FITS_BEFORE_LAYOUT.load(Ordering::Acquire) {
-        fit(state, index, position, tiles);
+        fit(state, index, position, extra);
     }
 }
 
@@ -1079,6 +1268,107 @@ extern "C-unwind" fn add_detour(
     out
 }
 
+#[repr(C)]
+struct GuildTile([u64; 4]);
+
+pub(crate) fn guild_entry(id: u64) -> Option<super::extensions::ExtensionEntry> {
+    let [entries] = super::extensions::visible_matching([SLOT], |entry| {
+        entry.meta["position"] == "guild" && entry.target.parse::<u64>() == Ok(id)
+    });
+    entries.into_iter().min_by_key(|entry| entry.meta["hideGuild"] != true)
+}
+
+#[allow(clippy::too_many_arguments)]
+extern "C-unwind" fn guild_detour(
+    rail: usize,
+    guild: *const u8,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+    h: usize,
+    #[cfg(all(windows, target_arch = "x86_64"))] i: usize,
+) -> GuildTile {
+    use crate::plugin_api::extensions;
+    let entry = if gpui::is_ready() && extensions::has_visible_slot(SLOT) {
+        // SAFETY: the tile looks up this borrowed guild by the same field in the rail's Arc list.
+        let id = unsafe {
+            guild
+                .add(GUILD_FIELD.load(Ordering::Relaxed))
+                .cast::<u64>()
+                .read_unaligned()
+        };
+        guild_entry(id)
+    } else {
+        None
+    };
+    // SAFETY: guild_tile checks the argument count for each ABI. The renderer returns a 32-byte AnyElement.
+    let mut tile = unsafe {
+        let original: extern "C-unwind" fn(
+            usize,
+            *const u8,
+            usize,
+            usize,
+            usize,
+            usize,
+            usize,
+            usize,
+            usize,
+            #[cfg(all(windows, target_arch = "x86_64"))] usize,
+        ) -> GuildTile = std::mem::transmute(GUILD_TRAMP.load(Ordering::Acquire));
+        original(
+            rail,
+            guild,
+            a,
+            b,
+            c,
+            d,
+            e,
+            f,
+            h,
+            #[cfg(all(windows, target_arch = "x86_64"))]
+            i,
+        )
+    };
+    let Some(entry) = entry else { return tile };
+    if tile.0[0] == 0 {
+        return tile;
+    }
+    let g = Gpui;
+    if entry.meta["hideGuild"] == true {
+        let hidden = g.style(g.div(), |style| style.put(style.layout.display, 3u8));
+        let row = g.push_any(hidden, tile.0);
+        g.into_any(row, tile.0.as_mut_ptr().cast());
+        return tile;
+    }
+    let Some(icon) = g.valid_icon(&entry.meta) else {
+        return tile;
+    };
+    let color = parse_color(entry.meta["badgeTextColor"].as_str(), [0.0, 0.0, 1.0, 1.0]);
+    let face = g.hover_icon(icon, 12.0, color, color);
+    let badge = g.style(g.flex(g.div()), |style| {
+        style.put(style.layout.position, 1u8);
+        style.px::<2>(style.layout.inset, -2.0);
+        style.px::<2>(style.layout.size, 18.0);
+        style.put(style.layout.align_items, 4u8);
+        style.put(style.layout.justify_content, 4u8);
+        style.px::<4>(style.layout.corner_radii, 9.0);
+        style.background(parse_color(entry.meta["badgeColor"].as_str(), [0.65, 0.86, 0.65, 1.0]));
+    });
+    let badge = if let Some(text) = entry.meta["tooltip"].as_str().filter(|s| !s.is_empty())
+        && let Ok(place) = gpui::interned(&format!("guild_badge\x1f{}\x1f{}", entry.owner, entry.id))
+    {
+        g.child(badge, g.cover_button_owned(place, "", text, 0, |_| {}))
+    } else {
+        badge
+    };
+    let row = g.push_any(g.flex(g.div()), tile.0);
+    g.into_any(g.child(row, g.child(badge, face)), tile.0.as_mut_ptr().cast());
+    tile
+}
+
 pub fn install(image: &Image) -> String {
     use crate::utils::hook::Hook;
     #[cfg(target_arch = "aarch64")]
@@ -1089,6 +1379,22 @@ pub fn install(image: &Image) -> String {
     #[cfg(target_arch = "x86_64")]
     let detours = [item_detour as *const () as usize, add_detour as *const () as usize];
     let mut status = Vec::new();
+    // Locate rail before hooking guild_tile so rail's cached proof sees unpatched code bytes.
+    let rail_found = rail(image);
+    match guild_tile(image) {
+        Ok((target, field)) => {
+            GUILD_FIELD.store(field, Ordering::Relaxed);
+            // SAFETY: guild_tile verified the renderer's arguments and guild lookup before installation.
+            match unsafe { Hook::install(target, guild_detour as *const () as usize, &GUILD_TRAMP) } {
+                Ok(hook) => {
+                    std::mem::forget(hook);
+                    status.push(format!("hooked the guild tile at {:#x}", target - image.base));
+                }
+                Err(err) => status.push(format!("guild tile: {err}")),
+            }
+        }
+        Err(err) => status.push(format!("guild tile: {err}")),
+    }
     match list(image) {
         Ok(found) => {
             status.push(format!(
@@ -1099,7 +1405,7 @@ pub fn install(image: &Image) -> String {
         }
         Err(err) => status.push(format!("rail list fit: {err}")),
     }
-    match rail(image) {
+    match rail_found {
         Ok(found) => {
             let _ = RAIL.set(found);
         }
@@ -1118,6 +1424,7 @@ pub fn install(image: &Image) -> String {
     match badge_text(image) {
         Ok(found) => {
             let _ = BADGE_TEXT.set(found);
+            status.push(crate::patches::no_pending_count::install(image, found));
         }
         Err(err) => status.push(format!("badge count: {err}")),
     }
@@ -1224,6 +1531,35 @@ mod tests {
             [HOME_TAG + ONE_TILE_IN_QUARTER_PIXELS, SEPARATOR_TAG, ADD_SERVER_TAG]
         );
         assert_eq!(REMEASURED.load(Ordering::Relaxed), 1);
+
+        for (compact, extra) in [(true, 128), (false, 192)] {
+            crate::plugin_api::extensions::register(
+                "ServerListFitPlugin",
+                "server_list",
+                "",
+                "quest",
+                json!({ "showLabel": compact }),
+            )
+            .expect("registers the replacement");
+            super::fit_tiles(state.as_ptr() as usize);
+            crate::plugin_api::extensions::clear_owner("ServerListFitPlugin");
+            assert_eq!(list_items[0][2], HOME_TAG + extra);
+        }
+        super::fit_tiles(state.as_ptr() as usize);
+        assert_eq!(list_items[0][2], HOME_TAG);
+    }
+
+    #[test]
+    fn locates_guild_badge_tile() {
+        for variable in ["EQUICORD_TEST_PE", "EQUICORD_TEST_ELF", "EQUICORD_TEST_MACHO"] {
+            let Some((_memory, image)) = load(variable) else {
+                continue;
+            };
+            let (tile, offset) = super::guild_tile(&image).unwrap_or_else(|err| panic!("{variable}: {err}"));
+            let mut pins = Pins::open(&image, "guild_badge");
+            pins.address("tile", tile);
+            pins.pin("guild_id_offset", Offset(offset));
+        }
     }
 
     #[test]
@@ -1248,7 +1584,9 @@ mod tests {
             }
             pins.pin("item_renderer", item);
             pins.pin("renderer", found(b"rail-add-menu", super::ADD_ARGUMENTS));
-            let list = super::list(&image).ok();
+            let list = super::list(&image)
+                .inspect_err(|err| eprintln!("{variable}: rail list fit: {err}"))
+                .ok();
             pins.pin("list_offset", list.map(|list| Offset(list.field)));
             pins.pin("items_kind_offset", list.map(|list| Offset(list.kind)));
             pins.pin("items_offset", list.map(|list| Offset(list.items)));

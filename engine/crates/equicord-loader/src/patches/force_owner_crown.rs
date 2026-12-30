@@ -87,6 +87,35 @@ pub(super) fn member_row_calls(image: &Image) -> Result<Vec<(usize, usize)>, Str
 }
 
 pub fn locate(image: &Image) -> Result<Targets, String> {
+    image.cached_locate(
+        "force_owner_crown",
+        |t: &Targets, w| {
+            w.bool(t.props_first);
+            w.usize(t.rows.len());
+            for row in &t.rows {
+                w.code(row.at);
+                w.usize(row.user_id);
+                w.usize(row.is_owner);
+            }
+        },
+        |r| {
+            let props_first = r.bool()?;
+            let len = r.count()?;
+            let mut rows = Vec::with_capacity(len);
+            for _ in 0..len {
+                rows.push(Row {
+                    at: r.code()?,
+                    user_id: r.usize()?,
+                    is_owner: r.usize()?,
+                });
+            }
+            Some(Targets { rows, props_first })
+        },
+        || locate_uncached(image),
+    )
+}
+
+fn locate_uncached(image: &Image) -> Result<Targets, String> {
     let sites = member_row_calls(image)?;
     let abi = arguments::abi(image).map_err(|r| r.describe("owner crown"))?;
     let mut rows = Vec::new();
@@ -142,6 +171,7 @@ unsafe fn enter(props: *const u8, slot: usize) {
         let owner = props.add(IS_OWNER[slot].load(Ordering::Relaxed)).read();
         (if some == 0 { 0 } else { guild }, user.read_unaligned(), owner != 0)
     };
+    super::decor::enter(guild, user);
     member_list_decorators::rows::enter(member_list_decorators::Row::Member { guild, user, owner });
 }
 
@@ -171,6 +201,7 @@ extern "C-unwind" fn detour<const SLOT: usize>(a: usize, b: usize, c: usize, d: 
     let props = if PROPS_FIRST.load(Ordering::Relaxed) { a } else { b } as *mut u8;
     // SAFETY: `props` is the row builder's props argument.
     let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
+        super::banners_everywhere::decorate(props, SLOT);
         super::better_activities::decorate(props, SLOT);
         enter(props, SLOT);
     }));
@@ -192,6 +223,7 @@ extern "C-unwind" fn detour<const SLOT: usize>(a: usize, b: usize, c: usize, d: 
 extern "C" fn eq_force_owner_crown_pre(props: *mut u8, slot: usize) -> *mut u8 {
     // SAFETY: `props` is the row builder's x0.
     let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
+        super::banners_everywhere::decorate(props, slot);
         super::better_activities::decorate(props, slot);
         enter(props, slot);
     }));

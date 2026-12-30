@@ -22,6 +22,7 @@ const NATIVE_IDS: &[(&str, &str)] = &[
     ("titleBar", "app-title"),
     ("headerBar", "channel-header"),
     ("userArea", "account-row"),
+    ("gifPicker", "gif-picker-tab-panel"),
 ];
 
 type Strings = BTreeMap<String, String>;
@@ -142,6 +143,7 @@ impl std::fmt::Display for ElementId {
 pub(crate) struct PointerTarget {
     pub id: ElementId,
     pub native_id: String,
+    pub native_key: Option<u64>,
     pub suppresses_hitbox: bool,
     pub hover_actor: bool,
     pub surface: &'static str,
@@ -614,6 +616,9 @@ pub(crate) fn refresh_stylesheets(revision: u64) {
 
 #[test]
 fn surface_data_filters_props_and_restores_earlier_providers() {
+    let _lock = crate::api::settings_model::tests::LOCK
+        .lock()
+        .unwrap_or_else(|err| err.into_inner());
     publish(
         "test_first_surface",
         "guildBar",

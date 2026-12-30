@@ -122,7 +122,10 @@ fn fetch(request: &Value, body: Option<(Vec<u8>, &'static str)>, done: Done) {
     #[cfg(not(test))]
     {
         let request = request.clone();
-        super::fetch::dispatch(move || super::fetch::send(&request, body, super::fetch::Mode::External), done);
+        super::fetch::dispatch(
+            move || super::fetch::send(&request, body, super::fetch::Mode::External),
+            done,
+        );
     }
 }
 
@@ -164,6 +167,7 @@ mod native {
 
     const OPTIONS_LIMIT: usize = 0x1000;
     const SPAWN_ARGUMENTS: usize = 6;
+    const SPAWN_CALL_BYTES: usize = 0x40;
     const BYTES_SIZE: usize = 0x20;
     const HEADER_SIZE: usize = std::mem::size_of::<[usize; 6]>();
     const STRING_SIZE: usize = 0x18;
@@ -853,12 +857,13 @@ mod native {
             return Err(format!("spawn caller not unique ({} matches)", sites.len()));
         };
         let (start, end) = image.function_bounds(site).ok_or("spawn caller has no unwind info")?;
-        let calls = image.calls_in(site, end).into_iter().map(|(_, target)| target);
+        let calls = image.branches(site, end, Callees::DIRECT_AND_SLOT_CALLS);
         match calls
-            .filter(|target| !(start..end).contains(target))
+            .into_iter()
+            .filter(|(_, target)| !(start..end).contains(target))
             .collect::<Vec<_>>()[..]
         {
-            [spawn, join_drop, ..] => Ok([spawn, join_drop]),
+            [(at, spawn), (_, join_drop), ..] if at < site + SPAWN_CALL_BYTES => Ok([spawn, join_drop]),
             _ => Err("spawn call not found".to_owned()),
         }
     }
@@ -870,7 +875,7 @@ mod native {
             return Err(format!("spawn caller not unique ({} matches)", sites.len()));
         };
         let (_, end) = image.function_bounds(site).ok_or("spawn caller has no unwind info")?;
-        let end = end.min(site + 0x40);
+        let end = end.min(site + SPAWN_CALL_BYTES);
         let &(_, location) = flow::addresses(image, site, end)
             .first()
             .ok_or("spawn Location argument not found")?;
@@ -1450,6 +1455,105 @@ mod native {
     }
 
     pub(super) fn resolve(image: &Image) -> Result<Native, String> {
+        image.cached_locate(
+            "api::rest::native",
+            |n: &Native, w| {
+                let Ok(layout) = &n.layout else {
+                    // Only cache complete native layouts; if layout failed, let it re-evaluate.
+                    w.usize(usize::MAX);
+                    return;
+                };
+                w.code(n.send_bytes);
+                w.opt_addr(n.send_vtable);
+                w.code(n.join_drop);
+                w.code(n.box_drop);
+                w.code(n.error_drop);
+                w.code(n.body);
+                w.addr(n.static_bytes.0);
+                w.usize(n.token.client);
+                w.usize(n.token.no_token);
+                w.usize(match n.spawn_args {
+                    SpawnArgs::LocationFifth => 0,
+                    SpawnArgs::ZeroThenLocation => 1,
+                });
+                w.usize(n.reply.bytes);
+                w.usize(n.reply.status);
+                w.usize(layout.size);
+                w.opt_usize(layout.parts_content_type);
+                w.usize(layout.content_type);
+                w.usize(layout.body);
+                w.usize(layout.headers);
+                w.usize(layout.flags);
+                let mut defaults_bytes = Vec::with_capacity(layout.defaults.len() * 8);
+                for &word in &layout.defaults {
+                    defaults_bytes.extend_from_slice(&word.to_le_bytes());
+                }
+                w.bytes(&defaults_bytes);
+            },
+            |r| {
+                let send_bytes = r.code()?;
+                let send_vtable = r.opt_addr()?;
+                let join_drop = r.code()?;
+                let box_drop = r.code()?;
+                let error_drop = r.code()?;
+                let body = r.code()?;
+                let static_bytes = StaticBytesVtable(r.addr()?);
+                let token = TokenField {
+                    client: r.usize()?,
+                    no_token: r.usize()?,
+                };
+                let spawn_args = match r.usize()? {
+                    0 => SpawnArgs::LocationFifth,
+                    1 => SpawnArgs::ZeroThenLocation,
+                    _ => return None,
+                };
+                let reply = ReplyField {
+                    bytes: r.usize()?,
+                    status: r.usize()?,
+                };
+                let size = r.usize()?;
+                let parts_content_type = r.opt_usize()?;
+                let content_type = r.usize()?;
+                let body_off = r.usize()?;
+                let headers = r.usize()?;
+                let flags = r.usize()?;
+                let defaults_bytes = r.bytes()?;
+                if !defaults_bytes.len().is_multiple_of(8) {
+                    return None;
+                }
+                let defaults: Vec<u64> = defaults_bytes
+                    .as_chunks::<8>()
+                    .0
+                    .iter()
+                    .map(|&chunk| u64::from_le_bytes(chunk))
+                    .collect();
+                Some(Native {
+                    send_bytes,
+                    send_vtable,
+                    join_drop,
+                    box_drop,
+                    error_drop,
+                    body,
+                    static_bytes,
+                    layout: Ok(Layout {
+                        size,
+                        defaults,
+                        parts_content_type,
+                        content_type,
+                        body: body_off,
+                        headers,
+                        flags,
+                    }),
+                    token,
+                    spawn_args,
+                    reply,
+                })
+            },
+            || resolve_uncached(image),
+        )
+    }
+
+    fn resolve_uncached(image: &Image) -> Result<Native, String> {
         let code = image.code().ok_or("executable code range missing")?;
         let word = |at: usize| {
             image
