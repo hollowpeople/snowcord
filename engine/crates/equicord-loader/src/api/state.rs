@@ -569,6 +569,32 @@ fn cache_channel(state: &mut ClientState, id: &str, ch: &Value, resolved_guild: 
         .insert(id.to_owned(), (resolved_guild.map(str::to_owned), compact(&entry)));
 }
 
+/// A partial READY only holds the channels that changed. Phoenix takes the others from its cache, and so does this.
+fn record_cached_channels(state: &mut ClientState, guilds: &Value, cache: &crate::sqlite::Db) {
+    let mut deleted = HashMap::new();
+    for guild in guilds.as_array().into_iter().flatten().filter(|guild| guild["data_mode"] == "partial") {
+        if let Some(id) = guild["id"].as_str().and_then(|id| id.parse::<u64>().ok()) {
+            let gone = guild["partial_updates"]["deleted_channel_ids"].as_array();
+            deleted.insert(id, gone.into_iter().flatten().filter_map(Value::as_str).collect::<HashSet<_>>());
+        }
+    }
+    if deleted.is_empty() {
+        return;
+    }
+    // Each key is the guild and the channel, with 20 digits each.
+    for row in cache.texts(c"SELECT k || CAST(v AS TEXT) FROM channels", &[]).unwrap_or_default() {
+        let (Some(Ok(guild)), Some(Ok(channel)), Some(text)) = (row.get(..20).map(str::parse::<u64>), row.get(21..41).map(str::parse::<u64>), row.get(41..)) else {
+            continue;
+        };
+        let id = channel.to_string();
+        if deleted.get(&guild).is_some_and(|gone| !gone.contains(id.as_str()))
+            && let Ok(channel) = serde_json::from_str::<Value>(text)
+        {
+            cache_channel(state, &id, &channel, Some(&guild.to_string()));
+        }
+    }
+}
+
 fn record_guild(state: &mut ClientState, guild: &Value, self_member: Option<Value>) {
     let Some(gid) = guild.get("id").and_then(Value::as_str) else {
         return;
@@ -1102,6 +1128,9 @@ pub fn ingest(event: &str, data_json: &str) {
                 for ch in dms {
                     record_channel(state, ch, None);
                 }
+            }
+            if let Some(cache) = state.me_id.as_deref().and_then(|id| crate::sqlite::Db::cache(id.parse().ok()?)) {
+                record_cached_channels(state, &data["guilds"], &cache);
             }
             if let Some(guilds) = data.get("guilds").and_then(Value::as_array) {
                 for (index, g) in guilds.iter().enumerate() {
@@ -3378,5 +3407,36 @@ mod tests {
         assert!(!is_guild_owner(100, 1));
         ingest("GUILD_DELETE", &json!({ "id": "100" }).to_string());
         assert!(!is_guild_owner(100, 848339671629299742));
+    }
+
+    #[test]
+    fn a_partial_ready_takes_the_unchanged_channels_from_phoenixs_cache() {
+        let cache = crate::sqlite::Db::open(c":memory:", 2 | 4).unwrap();
+        for sql in [
+            c"CREATE TABLE channels(k TEXT PRIMARY KEY, v BLOB)",
+            c"INSERT INTO channels VALUES ('00000000000000000010:00000000000000000011', CAST('{\"name\":\"old\"}' AS BLOB)),
+              ('00000000000000000010:00000000000000000012', CAST('{\"name\":\"voice\",\"type\":2}' AS BLOB)),
+              ('00000000000000000010:00000000000000000013', CAST('{\"name\":\"gone\"}' AS BLOB)),
+              ('00000000000000000020:00000000000000000021', CAST('{\"name\":\"full\"}' AS BLOB)),
+              ('00000000000000000000:00000000000000000031', CAST('{\"type\":1}' AS BLOB))",
+        ] {
+            cache.texts(sql, &[]).unwrap();
+        }
+        let guilds = json!([
+            { "id": "10", "data_mode": "partial", "partial_updates": { "deleted_channel_ids": ["13"], "channels": [{ "id": "11", "name": "new", "type": 0 }] } },
+            { "id": "20", "data_mode": "full", "channels": [{ "id": "22", "type": 0 }] }
+        ]);
+        let mut state = ClientState::default();
+        record_cached_channels(&mut state, &guilds, &cache);
+        for guild in guilds.as_array().unwrap() {
+            record_guild(&mut state, guild, None);
+        }
+        let channel = |id: &str| state.channels.get(id).map(|(_, raw)| serde_json::from_str::<Value>(raw).unwrap());
+        assert_eq!(channel("11").unwrap()["name"], "new");
+        let voice = channel("12").unwrap();
+        assert_eq!((&voice["type"], &voice["guild_id"], &voice["id"]), (&json!(2), &json!("10"), &json!("12")));
+        assert!(["13", "21", "31"].iter().all(|id| channel(id).is_none()));
+        let guild: Value = serde_json::from_str(&state.guilds["10"]).unwrap();
+        assert_eq!(guild["channel_ids"].as_array().unwrap().len(), 2);
     }
 }

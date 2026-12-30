@@ -585,6 +585,12 @@ fn on_attach() {
             status.push(patches::font_loader::install(host));
             checkpoint("font_loader");
         }
+        // Before the two below, which hook the functions that this reads.
+        #[cfg(all(target_arch = "x86_64", any(windows, target_os = "linux")))]
+        {
+            status.push(patches::one_ping_per_dm::install(host));
+            checkpoint("one_ping_per_dm");
+        }
         {
             status.extend(patches::native_audio::install(host));
             checkpoint("native_audio");
@@ -607,11 +613,6 @@ fn on_attach() {
         {
             status.push(patches::notification_title::install(host));
             checkpoint("notification_title");
-        }
-        #[cfg(all(target_arch = "x86_64", any(windows, target_os = "linux")))]
-        {
-            status.push(patches::one_ping_per_dm::install(host));
-            checkpoint("one_ping_per_dm");
         }
         {
             status.push(patches::open_channel::install(host));
