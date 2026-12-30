@@ -8,6 +8,8 @@ use crate::utils::hook::Hook;
 use crate::utils::image::Image;
 
 pub const DONATIONS: &str = "equicord/settings/donations.svg";
+pub const SNOWCORD_SUPPORT: &str = "equicord/settings/snowcord-support.svg";
+pub const SNOWCORD_MARK: &str = "equicord/settings/snowcord-mark.png";
 pub const CONTRIBUTIONS: &str = "equicord/settings/contributions.svg";
 pub const DONOR_EMOJI: &str = "equicord/settings/donor.png";
 pub const VENCORD_EMOJI: &str = "equicord/settings/vencord-donor.png";
@@ -45,6 +47,8 @@ macro_rules! song_logo {
 static ASSETS: &[(&str, &[u8])] = &[
     ("equicord/ghost.svg", include_bytes!("../assets/ghost.svg")),
     (DONATIONS, include_bytes!("../assets/donation-pattern.svg")),
+    (SNOWCORD_SUPPORT, include_bytes!("../assets/snowcord-support.svg")),
+    (SNOWCORD_MARK, include_bytes!("../assets/snowcord-mark.png")),
     (CONTRIBUTIONS, include_bytes!("../assets/contribution-pattern.svg")),
     (DONOR_EMOJI, include_bytes!("../assets/donor-emoji.png")),
     (VENCORD_EMOJI, include_bytes!("../assets/vencord-donor-emoji.png")),
