@@ -703,4 +703,28 @@ mod tests {
             pins.pin("click_offset", click.map(|c| Offset(c.field)));
         }
     }
+
+    #[test]
+    fn a_restored_save_gives_the_same_targets_without_the_search() {
+        for variable in ["EQUICORD_TEST_PE", "EQUICORD_TEST_ELF", "EQUICORD_TEST_MACHO"] {
+            let Some((_memory, image)) = crate::utils::image::testing::load(variable) else {
+                continue;
+            };
+            let start = || Image::loaded(image.base, image.size);
+            let timed = |image: &Image| {
+                let began = Instant::now();
+                let targets = locate(image).expect(variable);
+                (targets, began.elapsed())
+            };
+            let first = start();
+            let (found, searched) = timed(&first);
+            let saved = first.snapshot().expect(variable);
+            let second = start();
+            second.restore(&saved).unwrap();
+            let (restored, recalled) = timed(&second);
+            println!("{variable}: searched in {searched:?}, recalled in {recalled:?}");
+            assert_eq!(format!("{found:x?}"), format!("{restored:x?}"));
+            assert_eq!(second.snapshot(), None, "{variable}: something was searched for again");
+        }
+    }
 }

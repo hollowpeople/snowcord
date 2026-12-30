@@ -100,6 +100,7 @@ enum Query {
     ByteStore(u32),
     PointerSlot(u32),
     RelativeSlot(u32),
+    Derived(Vec<u8>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -301,15 +302,17 @@ impl fmt::Display for Uncached {
 const ANSWERS_MAGIC: &[u8; 5] = b"EQLA\x01";
 const ANSWERS_MAX: usize = 4096;
 const ANSWER_NEEDLE_MAX: usize = 4096;
-const SEARCH_RULES: u32 = {
-    let source = include_bytes!("image.rs");
+const SEARCH_RULES: u32 = source_hash(include_bytes!("image.rs"));
+
+/// Names a version of the code that finds something, so an answer an older version saved is not used.
+pub(crate) const fn source_hash(source: &[u8]) -> u32 {
     let (mut hash, mut at) = (0x811c_9dc5u32, 0);
     while at < source.len() {
         hash = (hash ^ source[at] as u32).wrapping_mul(0x0100_0193);
         at += 1;
     }
     hash
-};
+}
 const ANSWER_HITS_MAX: usize = 1 << 16;
 
 /// The unsigned little-endian integer in `bytes[at..at + len]`, or None when the range is out of bounds.
@@ -947,6 +950,7 @@ impl Image {
                 11 => Query::ByteStore(int(&mut rest)?),
                 12 => Query::PointerSlot(int(&mut rest)?),
                 13 => Query::RelativeSlot(int(&mut rest)?),
+                14 => Query::Derived(bytes(&mut rest)?),
                 _ => return Err(MalformedAnswers),
             };
             let count = int(&mut rest)? as usize;
@@ -1053,6 +1057,10 @@ impl Image {
                     saved.push(13);
                     saved.extend(target.to_le_bytes());
                 }
+                Query::Derived(name) => {
+                    saved.push(14);
+                    put(&mut saved, name);
+                }
             }
             saved.extend((answer.hits.len() as u32).to_le_bytes());
             saved.extend(answer.hits.iter().flat_map(|hit| hit.to_le_bytes()));
@@ -1109,7 +1117,11 @@ impl Image {
             Query::Column(..) | Query::File(_) => within(&self.literals, 24),
             Query::LiteralSlice(_) => within(&self.literals, 8),
             Query::Indirect(_) => within(&code, 6),
-            Query::CallsOver(..) | Query::CallersOver(..) | Query::PointerSlot(_) | Query::RelativeSlot(_) => true,
+            Query::CallsOver(..)
+            | Query::CallersOver(..)
+            | Query::PointerSlot(_)
+            | Query::RelativeSlot(_)
+            | Query::Derived(_) => true,
         } {
             return false;
         }
@@ -1173,6 +1185,8 @@ impl Image {
                 code[0] == 0xFF && matches!(code[1], 0x15 | 0x25) && reaches(at + 6, &code[2..], *slot)
             }),
             Query::CallsOver(target, _) => self.holds(&Query::Call(*target), at),
+            // Nothing in the image says it directly. Its name and the build it is saved for vouch for it.
+            Query::Derived(_) => true,
             Query::CallersOver(target, _) => {
                 self.holds(&Query::Call(*target), at)
                     || self
@@ -1249,7 +1263,8 @@ impl Image {
             | Query::Pointed(_, needle)
             | Query::Column(_, needle)
             | Query::File(needle)
-            | Query::LiteralSlice(needle) => needle.len(),
+            | Query::LiteralSlice(needle)
+            | Query::Derived(needle) => needle.len(),
             Query::Lea(_)
             | Query::Call(_)
             | Query::Indirect(_)
@@ -1294,6 +1309,19 @@ impl Image {
             self.remember(query, &hits);
             hits
         })
+    }
+
+    /// Numbers `work` got from this build, saved for the next start. `name` must hold everything they depend on
+    /// besides the build, the version of the code included. They have to be ascending, and None is not saved.
+    pub(crate) fn derived(&self, name: &str, work: impl FnOnce() -> Option<Vec<u32>>) -> Option<Vec<u32>> {
+        let query = Query::Derived(name.as_bytes().to_vec());
+        if let Some(saved) = self.recall(&query) {
+            return Some(saved.into_iter().map(|at| (at - self.base) as u32).collect());
+        }
+        let found = work()?;
+        let hits: Vec<usize> = found.iter().map(|&number| self.base + number as usize).collect();
+        self.remember(query, &hits);
+        Some(found)
     }
 
     #[cfg_attr(target_os = "macos", allow(dead_code))]
@@ -2980,6 +3008,24 @@ mod tests {
         assert_eq!(image.find(b"anchor"), [image.base + 0x2300]);
         assert!(image.lea_refs(image.base + 0x2100).is_empty());
         assert_eq!(image.lea_refs(image.base + 0x2300), [image.base + 0x1040]);
+        assert!(image.snapshot().is_some());
+    }
+
+    #[test]
+    fn derived_numbers_are_worked_out_once_per_name() {
+        let mut first = amd64_image(0x2100);
+        let image = loaded(&mut first);
+        assert_eq!(image.derived("unclear", || None), None);
+        assert_eq!(image.snapshot(), None);
+        assert_eq!(image.derived("field 1", || Some(vec![0x90])), Some(vec![0x90]));
+        let saved = image.snapshot().unwrap();
+
+        let mut second = amd64_image(0x2100);
+        let image = loaded(&mut second);
+        assert_eq!(image.restore(&saved), Ok(1));
+        assert_eq!(image.derived("field 1", || unreachable!()), Some(vec![0x90]));
+        assert_eq!(image.snapshot(), None);
+        assert_eq!(image.derived("field 2", || Some(vec![0x98])), Some(vec![0x98]));
         assert!(image.snapshot().is_some());
     }
 
