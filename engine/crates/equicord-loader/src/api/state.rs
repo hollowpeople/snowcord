@@ -1551,6 +1551,9 @@ pub fn ingest(event: &str, data_json: &str) {
         }
         _ => {}
     });
+    if event == "READY" {
+        crate::patches::channel_badges::ready();
+    }
 }
 
 /// Fast zero-re-serialization JSON query interface called from QuickJS (`equicord.stores.*`).

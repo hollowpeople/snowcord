@@ -56,9 +56,10 @@ pub(super) fn update(args: &Value) -> Result<Value, String> {
     let next = args[0].is_object().then_some(next);
     let mut channels = CHANNELS.write().unwrap_or_else(|e| e.into_inner());
     if *channels != next {
-        *channels = next;
+        let old = std::mem::replace(&mut *channels, next.clone());
         drop(channels);
-        super::channel_badges::redraw();
+        let row = |rows: &Option<BTreeMap<u64, Arc<Indicator>>>, id: u64| rows.as_ref().and_then(|rows| rows.get(&id).cloned());
+        super::channel_badges::redraw(|channel| row(&old, channel) != row(&next, channel));
     }
     Ok(Value::Null)
 }

@@ -1,19 +1,21 @@
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::c_void;
+use std::mem::transmute;
 use std::ops::ControlFlow;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{Arc, Mutex, Once, OnceLock, RwLock};
 
 use iced_x86::{Mnemonic, OpKind, Register};
 
 use super::locate::{functions_referencing, x86_body, x86_entry};
 use super::typing_indicator;
 use crate::api::{SharedString, state, styles};
-use crate::components::gpui::{self, Gpui, surface_hooks};
+use crate::components::gpui::{self, Div, Gpui, Style, surface_hooks};
 use crate::plugin_api::notifications;
 use crate::utils::flow::{self, Holder, Value};
 use crate::utils::hook;
 use crate::utils::image::{Callees, Image};
-use crate::utils::ops::Op;
+use crate::utils::ops::{Op, Target};
 
 struct Sites {
     convert: usize,
@@ -201,6 +203,84 @@ fn locate(image: &Image) -> Result<Sites, String> {
     })
 }
 
+/// Phoenix's newer channel and category rows. They hold a leyline Div, which is a pointer, where the ones above hold a tooltip.
+struct Rows {
+    name_call: usize,
+    name: usize,
+    id_call: usize,
+    set_id: usize,
+    child_call: usize,
+    child: usize,
+    new_div: usize,
+    interior: usize,
+    push: usize,
+    style: usize,
+}
+
+fn locate_rows(image: &Image) -> Result<Rows, String> {
+    let only = |sets: &[&[u8]]| {
+        let mut found = sets.iter().map(|text| functions_referencing(image, text));
+        let first = found.next()?;
+        let [owner] = found.fold(first, |all, next| &all & &next).into_iter().collect::<Vec<_>>()[..] else {
+            return None;
+        };
+        Some(owner)
+    };
+    let row = only(&[b"channel-row", b"row-slop"]).ok_or("new channel row not unique")?;
+    let category = only(&[b"cat-row", b"cat-item", b"cat-add-glyph"]).ok_or("new category row not unique")?;
+    let tips = functions_referencing(image, b"\x08ch-name-");
+    let calls = image.branches_of(row, Callees::CALLS);
+    let names = calls.iter().enumerate().filter(|(_, (_, target))| tips.contains(target)).collect::<Vec<_>>();
+    let [(index, &(name_call, name))] = names[..] else {
+        return Err(format!("found {} new channel names", names.len()));
+    };
+    let first = |function: usize| image.branches_of(function, Callees::CALLS).first().map(|&(_, target)| target);
+    let new_div = first(name).ok_or("missing new div")?;
+    // The row makes the name grow right after building it, which starts with taking its style.
+    let style = calls.get(index + 1).and_then(|&(_, grow)| first(grow)).ok_or("missing new style")?;
+
+    let texts = image.callees(name, Callees::CALLS);
+    let (start, end) = image.function_bounds(category).ok_or("missing new category row")?;
+    let mut set_id = None;
+    let child = flow::walk(image, start, end, |ins, state| {
+        let Op::Call(Target::Direct(target)) = ins.op else {
+            return ControlFlow::Continue(());
+        };
+        if set_id.is_none() {
+            if let (Value::Address(text), Value::Constant(3)) = (state.argument(1), state.argument(2))
+                && image.read(text, 3) == Some(b"cat")
+            {
+                set_id = Some((ins.at, target));
+            }
+        } else if let (Value::Returned(Some(_)), Value::Returned(Some(text))) = (state.argument(0), state.argument(1))
+            && texts.contains(&text)
+        {
+            return ControlFlow::Break((ins.at, target));
+        }
+        ControlFlow::Continue(())
+    });
+    let (id_call, set_id) = set_id.ok_or("missing new category ID")?;
+    let (child_call, child) = child.ok_or("missing new category name")?;
+    let [interior, push] = image.callees(child, Callees::CALLS)[..] else {
+        return Err("unknown new div child".into());
+    };
+    if first(style) != Some(interior) {
+        return Err("new div layouts disagree".into());
+    }
+    Ok(Rows {
+        name_call,
+        name: x86_entry(image, name, 6)?,
+        id_call,
+        set_id: x86_entry(image, set_id, 4)?,
+        child_call,
+        child: x86_entry(image, child, 2)?,
+        new_div,
+        interior,
+        push: x86_entry(image, push, 2)?,
+        style,
+    })
+}
+
 struct Badge {
     text: String,
     color: [f32; 4],
@@ -225,13 +305,37 @@ struct Config {
 static SITES: OnceLock<Sites> = OnceLock::new();
 static CONFIG: RwLock<Option<Arc<Config>>> = RwLock::new(None);
 static UNREAD: RwLock<BTreeMap<u64, String>> = RwLock::new(BTreeMap::new());
-static VIEW: AtomicU64 = AtomicU64::new(0);
+static ROWS: OnceLock<Rows> = OnceLock::new();
+/// The view each channel was last drawn in. The newer rows are views of their own.
+static VIEWS: Mutex<BTreeMap<u64, u64>> = Mutex::new(BTreeMap::new());
 
-pub(super) fn redraw() {
-    let _ = notifications::on_app(|app| {
-        Gpui::notify_view(app, VIEW.load(Ordering::Relaxed));
+thread_local! {
+    static CATEGORY: Cell<u64> = const { Cell::new(0) };
+}
+
+fn remember_view(channel: u64) {
+    let view = surface_hooks::current_draw_view();
+    if view != 0 {
+        VIEWS.lock().unwrap_or_else(|e| e.into_inner()).insert(channel, view);
+    }
+}
+
+pub(super) fn redraw(changed: impl Fn(u64) -> bool) {
+    let views = VIEWS.lock().unwrap_or_else(|e| e.into_inner());
+    let views = views.iter().filter(|&(&channel, _)| changed(channel)).map(|(_, &view)| view).collect::<BTreeSet<_>>();
+    notifications::run_on_app(move |app| {
+        for view in views {
+            Gpui::notify_view(app, view);
+        }
         Gpui::notify_current_view(app);
     });
+}
+
+/// Phoenix draws the list from its cache before READY, when the types aren't known yet.
+pub(crate) fn ready() {
+    if CONFIG.read().is_ok_and(|config| config.is_some()) {
+        redraw(|_| true);
+    }
 }
 
 fn set_unread(args: &serde_json::Value) -> Result<serde_json::Value, String> {
@@ -251,9 +355,9 @@ fn set_unread(args: &serde_json::Value) -> Result<serde_json::Value, String> {
     }
     let mut unread = UNREAD.write().unwrap_or_else(|e| e.into_inner());
     if *unread != next {
-        *unread = next;
+        let old = std::mem::replace(&mut *unread, next.clone());
         drop(unread);
-        redraw();
+        redraw(|channel| old.get(&channel) != next.get(&channel));
     }
     Ok(serde_json::Value::Null)
 }
@@ -312,19 +416,76 @@ unsafe fn channel_id(element: *const u8) -> Option<u64> {
     }
 }
 
+/// What goes after a channel's name, if anything does.
+fn badges(id: u64) -> Option<Div> {
+    remember_view(id);
+    let config = CONFIG.read().ok().and_then(|v| v.clone());
+    let items = config.as_ref().map(|cfg| cfg.for_channel(id)).unwrap_or_default();
+    let typing = typing_indicator::for_channel(id);
+    let unread = UNREAD.read().ok().and_then(|counts| counts.get(&id).cloned());
+    if items.is_empty() && typing.is_none() && unread.is_none() {
+        return None;
+    }
+    let g = Gpui;
+    let mut badges = g.style(g.flex(g.div()), |style| {
+        style.put(style.layout.align_items, 4u8);
+        style.px::<2>(style.layout.gap, 4.8);
+        if items.is_empty() {
+            style.flex_shrink(0.0);
+        } else {
+            style.px::<1>(style.layout.min_size, 0.0);
+            style.flex_shrink(1.0);
+        }
+    });
+    for badge in items {
+        let pill = g.style(g.flex(g.div()), |style| {
+            style.put(style.layout.align_items, 4u8);
+            style.px::<1>(style.layout.padding, 2.0);
+            style.px::<1>(style.layout.padding + 16, 2.0);
+            style.px::<1>(style.layout.padding + 8, 8.0);
+            style.px::<1>(style.layout.padding + 24, 8.0);
+            style.px::<4>(style.layout.corner_radii, 20.0);
+            style.background(badge.color);
+            style.px::<1>(style.layout.min_size, 0.0);
+            style.flex_shrink(1.0);
+            style.put(style.layout.overflow, [2u8; 2]);
+        });
+        let label = g.style(g.text(&badge.text, 12.0, 700.0, [0.0, 0.0, 1.0, 1.0]), |style| {
+            style.px::<1>(style.layout.min_size, 0.0);
+            style.flex_shrink(1.0);
+            style.put(style.layout.overflow, [2u8; 2]);
+            style.put(style.layout.white_space, 1u8);
+            style.put(style.layout.text_overflow, 0u64);
+            style.put(style.layout.text_overflow + 8, SharedString::new("\u{2026}"));
+        });
+        badges = g.child(badges, g.child(pill, label));
+    }
+    if let Some(indicator) = typing {
+        badges = g.child(badges, indicator.render(&g));
+    }
+    if let Some(count) = unread {
+        let color = g.theme_color("brand-500").unwrap_or([0.653, 0.86, 0.65, 1.0]);
+        let badge = g.style(g.flex(g.div()), |style| {
+            style.put(style.layout.align_items, 4u8);
+            style.put(style.layout.justify_content, 4u8);
+            style.px::<1>(style.layout.min_size, 16.0);
+            style.px::<1>(style.layout.size + 8, 16.0);
+            style.px::<1>(style.layout.padding + 8, 4.0);
+            style.px::<1>(style.layout.padding + 24, 4.0);
+            style.px::<4>(style.layout.corner_radii, 8.0);
+            style.background(color);
+            style.flex_shrink(0.0);
+        });
+        let number = g.text_shared(SharedString::owned(&count), 12.0, 700.0, [0.0, 0.0, 1.0, 1.0]);
+        badges = g.child(badges, g.child(badge, number));
+    }
+    Some(badges)
+}
+
 unsafe extern "C-unwind" fn convert_name(out: *mut [u64; 4], tooltip: *mut u8, location: usize) -> *mut [u64; 4] {
     let sites = SITES.get().unwrap();
-    let config = CONFIG.read().ok().and_then(|v| v.clone());
-    let id = if gpui::is_ready() {
-        let view = surface_hooks::current_draw_view();
-        if view != 0 {
-            VIEW.store(view, Ordering::Relaxed);
-        }
-        // SAFETY: the name constructors copy the five-word ElementId into this tooltip before conversion.
-        unsafe { channel_id(tooltip.add(sites.element_id)) }
-    } else {
-        None
-    };
+    // SAFETY: the name constructors copy the five-word ElementId into this tooltip before conversion.
+    let id = gpui::is_ready().then(|| unsafe { channel_id(tooltip.add(sites.element_id)) }).flatten();
     // SAFETY: each call moves the tooltip into a GPUI AnyElement using the original location and output.
     let original: unsafe extern "C-unwind" fn(*mut [u64; 4], *mut u8, usize) -> *mut [u64; 4] =
         unsafe { std::mem::transmute(sites.convert) };
@@ -333,65 +494,8 @@ unsafe extern "C-unwind" fn convert_name(out: *mut [u64; 4], tooltip: *mut u8, l
         return result;
     };
     let _ = std::panic::catch_unwind(|| {
-        let items = config.as_ref().map(|cfg| cfg.for_channel(id)).unwrap_or_default();
-        let typing = typing_indicator::for_channel(id);
-        let unread = UNREAD.read().ok().and_then(|counts| counts.get(&id).cloned());
-        if items.is_empty() && typing.is_none() && unread.is_none() {
-            return;
-        }
+        let Some(badges) = badges(id) else { return };
         let g = Gpui;
-        let mut badges = g.style(g.flex(g.div()), |style| {
-            style.put(style.layout.align_items, 4u8);
-            style.px::<2>(style.layout.gap, 4.8);
-            if items.is_empty() {
-                style.flex_shrink(0.0);
-            } else {
-                style.px::<1>(style.layout.min_size, 0.0);
-                style.flex_shrink(1.0);
-            }
-        });
-        for badge in items {
-            let pill = g.style(g.flex(g.div()), |style| {
-                style.put(style.layout.align_items, 4u8);
-                style.px::<1>(style.layout.padding, 2.0);
-                style.px::<1>(style.layout.padding + 16, 2.0);
-                style.px::<1>(style.layout.padding + 8, 8.0);
-                style.px::<1>(style.layout.padding + 24, 8.0);
-                style.px::<4>(style.layout.corner_radii, 20.0);
-                style.background(badge.color);
-                style.px::<1>(style.layout.min_size, 0.0);
-                style.flex_shrink(1.0);
-                style.put(style.layout.overflow, [2u8; 2]);
-            });
-            let label = g.style(g.text(&badge.text, 12.0, 700.0, [0.0, 0.0, 1.0, 1.0]), |style| {
-                style.px::<1>(style.layout.min_size, 0.0);
-                style.flex_shrink(1.0);
-                style.put(style.layout.overflow, [2u8; 2]);
-                style.put(style.layout.white_space, 1u8);
-                style.put(style.layout.text_overflow, 0u64);
-                style.put(style.layout.text_overflow + 8, SharedString::new("\u{2026}"));
-            });
-            badges = g.child(badges, g.child(pill, label));
-        }
-        if let Some(indicator) = typing {
-            badges = g.child(badges, indicator.render(&g));
-        }
-        if let Some(count) = unread {
-            let color = g.theme_color("brand-500").unwrap_or([0.653, 0.86, 0.65, 1.0]);
-            let badge = g.style(g.flex(g.div()), |style| {
-                style.put(style.layout.align_items, 4u8);
-                style.put(style.layout.justify_content, 4u8);
-                style.px::<1>(style.layout.min_size, 16.0);
-                style.px::<1>(style.layout.size + 8, 16.0);
-                style.px::<1>(style.layout.padding + 8, 4.0);
-                style.px::<1>(style.layout.padding + 24, 4.0);
-                style.px::<4>(style.layout.corner_radii, 8.0);
-                style.background(color);
-                style.flex_shrink(0.0);
-            });
-            let number = g.text_shared(SharedString::owned(&count), 12.0, 700.0, [0.0, 0.0, 1.0, 1.0]);
-            badges = g.child(badges, g.child(badge, number));
-        }
         let line = g.style(g.flex(g.div()), |style| {
             style.put(style.layout.align_items, 4u8);
             style.px::<1>(style.layout.min_size, 0.0);
@@ -402,6 +506,97 @@ unsafe extern "C-unwind" fn convert_name(out: *mut [u64; 4], tooltip: *mut u8, l
         g.into_any(g.child(line, badges), out.cast());
     });
     result
+}
+
+type RowDiv = *mut c_void;
+
+/// Adds the badges to a leyline Div.
+fn push_badges(rows: &Rows, mut div: RowDiv, badges: Div) {
+    let mut element = [0u64; 4];
+    Gpui.into_any(badges, element.as_mut_ptr().cast());
+    // SAFETY: this is what the native child function does: it borrows the Div's inside and moves the element into it.
+    unsafe {
+        let interior: unsafe extern "C-unwind" fn(*mut RowDiv) -> *mut c_void = transmute(rows.interior);
+        let push: unsafe extern "C-unwind" fn(*mut c_void, *mut [u64; 4]) = transmute(rows.push);
+        push(interior(&mut div), &mut element);
+    }
+}
+
+fn row_style(rows: &Rows, mut div: RowDiv, apply: impl FnOnce(Style)) {
+    // SAFETY: the native accessor returns the live refinement of this Div, which has GPUI's own layout.
+    let style = unsafe { transmute::<usize, unsafe extern "C-unwind" fn(*mut RowDiv) -> *mut u8>(rows.style)(&mut div) };
+    if let Some(style) = Gpui::style_at(style) {
+        apply(style);
+    }
+}
+
+/// A channel's name in the newer rows. The row lets what this returns grow, so the name and the badges share a line of their own.
+unsafe extern "C-unwind" fn row_name(id: u64, text: *mut u8, font: u16, limited: u32, width: f32, plain: u8) -> RowDiv {
+    let rows = ROWS.get().unwrap();
+    // SAFETY: the arguments go on as they came.
+    let name = unsafe {
+        transmute::<usize, unsafe extern "C-unwind" fn(u64, *mut u8, u16, u32, f32, u8) -> RowDiv>(rows.name)(id, text, font, limited, width, plain)
+    };
+    if !gpui::is_ready() || id == 0 {
+        return name;
+    }
+    std::panic::catch_unwind(|| {
+        let badges = badges(id)?;
+        // SAFETY: a new Div takes the name, which nothing else holds yet.
+        let line = unsafe { transmute::<usize, unsafe extern "C-unwind" fn() -> RowDiv>(rows.new_div)() };
+        row_style(rows, line, |style| {
+            style.put(style.layout.display, 1u8);
+            style.put(style.layout.align_items, 4u8);
+            style.px::<2>(style.layout.gap, 6.4);
+        });
+        row_style(rows, name, |style| style.px::<1>(style.layout.min_size, 0.0));
+        let line = unsafe { transmute::<usize, unsafe extern "C-unwind" fn(RowDiv, RowDiv) -> RowDiv>(rows.child)(line, name) };
+        push_badges(rows, line, badges);
+        static FIRST: Once = Once::new();
+        FIRST.call_once(|| crate::log("ChannelBadges: drew on a newer channel row"));
+        Some(line)
+    })
+    .ok()
+    .flatten()
+    .unwrap_or(name)
+}
+
+unsafe extern "C-unwind" fn category_id(div: RowDiv, label: *const u8, len: usize, id: u64) -> RowDiv {
+    CATEGORY.set(id);
+    // SAFETY: the arguments go on as they came.
+    unsafe { transmute::<usize, unsafe extern "C-unwind" fn(RowDiv, *const u8, usize, u64) -> RowDiv>(ROWS.get().unwrap().set_id)(div, label, len, id) }
+}
+
+/// Puts a category's name in its line, which the arrow follows.
+unsafe extern "C-unwind" fn category_name(line: RowDiv, name: RowDiv) -> RowDiv {
+    let rows = ROWS.get().unwrap();
+    // SAFETY: the arguments go on as they came.
+    let line = unsafe { transmute::<usize, unsafe extern "C-unwind" fn(RowDiv, RowDiv) -> RowDiv>(rows.child)(line, name) };
+    let id = CATEGORY.take();
+    if gpui::is_ready() && id != 0 {
+        let _ = std::panic::catch_unwind(|| {
+            if let Some(badges) = badges(id) {
+                push_badges(rows, line, badges);
+                static FIRST: Once = Once::new();
+                FIRST.call_once(|| crate::log("ChannelBadges: drew on a newer category row"));
+            }
+        });
+    }
+    line
+}
+
+fn install_rows(image: &Image) -> Result<(), String> {
+    let rows = locate_rows(image)?;
+    let calls = [
+        (rows.name_call, rows.name, row_name as *const () as usize),
+        (rows.id_call, rows.set_id, category_id as *const () as usize),
+        (rows.child_call, rows.child, category_name as *const () as usize),
+    ];
+    ROWS.set(rows).map_err(|_| "already installed")?;
+    for (site, original, detour) in calls {
+        hook::replace_direct_call(image, site, original, detour, || Ok(()))?;
+    }
+    Ok(())
 }
 
 pub fn install(image: &Image) -> String {
@@ -438,10 +633,14 @@ pub fn install(image: &Image) -> String {
             })
         });
         *CONFIG.write().unwrap_or_else(|e| e.into_inner()) = config;
+        redraw(|_| true);
         gpui::redraw_workspace();
         Ok(true.into())
     });
-    "ChannelBadges: channel names ready".into()
+    match install_rows(image) {
+        Ok(()) => "ChannelBadges: channel names ready".into(),
+        Err(e) => format!("ChannelBadges: only older channel rows, {e}"),
+    }
 }
 
 #[test]
@@ -557,5 +756,20 @@ fn locates_channel_names() {
     pins.pin("element_id_offset", Offset(sites.element_id));
     for (key, site) in ["channel", "category", "deferred"].into_iter().zip(sites.calls) {
         pins.pin(key, Address(site - image.base));
+    }
+    let rows = locate_rows(&image).unwrap();
+    for (key, at) in [
+        ("rows.name_call", rows.name_call),
+        ("rows.name", rows.name),
+        ("rows.id_call", rows.id_call),
+        ("rows.set_id", rows.set_id),
+        ("rows.child_call", rows.child_call),
+        ("rows.child", rows.child),
+        ("rows.new_div", rows.new_div),
+        ("rows.interior", rows.interior),
+        ("rows.push", rows.push),
+        ("rows.style", rows.style),
+    ] {
+        pins.pin(key, Address(at - image.base));
     }
 }
