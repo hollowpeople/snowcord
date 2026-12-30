@@ -195,6 +195,7 @@ impl Scale {
 /// The `SmolStr` Discord keeps node text in, built so it owns nothing: up to
 /// 23 bytes inline after the length byte, longer text as a `&'static str`.
 #[repr(C, align(8))]
+#[cfg_attr(test, derive(Debug, PartialEq, Eq))]
 pub struct SmolStr([u8; 24]);
 
 impl SmolStr {
@@ -215,6 +216,20 @@ impl SmolStr {
          return Self::inline(&format!("{}…", &text[..cut]));
       };
       Self::borrowed(text)
+   }
+
+   /// The native constructor consumes the original name if we return a valid
+   /// SmolStr. Never borrow bytes owned by a plugin or a decoration cache.
+   #[cfg(all(x86_desktop, windows))]
+   pub(crate) fn alias(text: &str) -> Option<Self> {
+      if text.trim().is_empty() || text.encode_utf16().count() > 32 || text.chars().any(char::is_control) {
+         return None;
+      }
+      if text.len() <= Self::INLINE {
+         Some(Self::inline(text))
+      } else {
+         keep(text, Self::MAX_KEPT).map(Self::borrowed)
+      }
    }
 
    /// `text`, borrowed for good.
@@ -659,7 +674,7 @@ pub fn rendered(message_id: u64, json: Option<&str>) {
 }
 
 /// The author of `message_id`, queueing the store lookup when unknown.
-fn author_of(message_id: u64) -> Option<u64> {
+pub(crate) fn author_of(message_id: u64) -> Option<u64> {
    if let Some(&author) = AUTHORS.read().ok()?.get(message_id) {
       return (author != 0).then_some(author);
    }
@@ -838,6 +853,19 @@ fn append_text(
    clip: bool,
    fill: Option<[f32; 4]>,
 ) -> *mut c_void {
+   let piece = text_piece(fns, text, color, clip, fill);
+   if piece.is_null() { return node; }
+   // SAFETY: both handles are live nodes on the same render thread.
+   unsafe { child_node(node, piece) }
+}
+
+fn text_piece(
+   fns: &TextFns,
+   text: &str,
+   color: Option<u32>,
+   clip: bool,
+   fill: Option<[f32; 4]>,
+) -> *mut c_void {
    let text = SmolStr::new(text);
    // SAFETY: runs on the render thread inside the header builder, where
    // Discord makes its own nodes; each call takes a live handle and returns
@@ -870,12 +898,64 @@ fn append_text(
       if !piece.is_null() {
          piece = (fns.push)(piece, &raw const text);
       }
-      if piece.is_null() {
-         node
-      } else {
-         child_node(node, piece)
+      piece
+   }
+}
+
+#[cfg(x86_desktop)]
+pub(crate) fn local_label(user: u64, drawn: &[RenderedAccessory], current: impl FnOnce() -> Option<u64>) -> Option<&accessories::LocalName> {
+   let name = drawn.iter().find_map(|item| item.local_name.as_deref())?;
+   (user >= MIN_SNOWFLAKE && current() == Some(user)).then_some(name)
+}
+
+/// The original name argument can be a node, text, or assembled parts.
+/// Always pass it to its original builder, never interpret it as a node.
+/// The parent of each supported name row is a Node.
+///
+/// # Safety
+/// The row, child and add function must come from the same live render call.
+#[cfg(x86_desktop)]
+pub(crate) unsafe fn add_local_name(
+   add: ChildNodeFn, row: *mut c_void, child: *mut c_void,
+   user: u64, drawn: &[RenderedAccessory],
+) -> *mut c_void {
+   if let Some(local) = local_label(user, drawn, phoenix_runtime::account::current_user)
+      && !local.label.is_empty()
+      && !child.is_null() && !row.is_null()
+      && let Some(symbols) = SYMBOLS.get()
+      && let Some(text) = &symbols.nodes.text
+      && let Some(getter) = text.node
+   {
+      // SAFETY: the same render thread and node constructor as append_icons.
+      let holder = unsafe { (text.new)() };
+      if !holder.is_null()
+         // SAFETY: only inspect the node we just constructed.
+         && let Some(style) = (unsafe { Style::of_node(getter, holder) })
+      {
+         // A zero-width label can wrap to one line per character. Keep the
+         // old subtree out of layout entirely and let GPUI own both nodes.
+         style.set(style.at.display, crate::gpui::DISPLAY_NONE);
+         let alias = text_piece(text, &local.label, None, false, None);
+         if !alias.is_null() {
+            // SAFETY: the original builder consumes its own argument. Only
+            // real Node handles are passed to child_node, in the member list.
+            let original = unsafe { add(holder, child) };
+            let append = symbols.nodes.child_node;
+            let row = if original.is_null() { row } else { unsafe { append(row, original) } };
+            if row.is_null() { return row; }
+            return unsafe { append(row, alias) };
+         }
+      }
+      // Preserve ownership of the empty holder on a failed text build.
+      if !holder.is_null() {
+         // SAFETY: attach only the empty node before forwarding the original.
+         let row = unsafe { (symbols.nodes.child_node)(row, holder) };
+         if row.is_null() { return row; }
+         return unsafe { add(row, child) };
       }
    }
+   // SAFETY: unchanged original arguments when a row cannot be replaced.
+   unsafe { add(row, child) }
 }
 
 /// `child_node` adding the name wrapper, then the decorations' icons, or
@@ -1293,6 +1373,38 @@ pub mod arm64 {
 #[cfg(test)]
 mod tests {
    use super::*;
+
+   #[test]
+   #[cfg(x86_desktop)]
+   fn local_names_never_replace_another_user_or_a_badge() {
+      let me = MIN_SNOWFLAKE + 1;
+      let badge = RenderedAccessory { text: "VIP".into(), ..Default::default() };
+      let local = accessories::LocalName { label: "Snow".into(), username: "winter".into() };
+      let name = RenderedAccessory { local_name: Some(Box::new(local.clone())), ..Default::default() };
+      assert_eq!(local_label(me, std::slice::from_ref(&badge), || panic!("no alias")), None);
+      let drawn = [badge, name];
+      assert_eq!(local_label(me, &drawn, || Some(me)), Some(&local));
+      assert_eq!(local_label(me, &drawn, || Some(me + 1)), None);
+      assert_eq!(local_label(me, &drawn, || None), None);
+      assert_eq!(local_label(0, &drawn, || Some(0)), None);
+   }
+
+   #[test]
+   #[cfg(all(x86_desktop, windows))]
+   fn local_names_keep_all_32_utf16_units() {
+      let name = "雪".repeat(32);
+      let alias = SmolStr::alias(&name).unwrap();
+      assert_eq!(alias.0[0], SmolStr::STATIC);
+      let len = usize::from_ne_bytes(alias.0[16..].try_into().unwrap());
+      assert_eq!(len, name.len());
+      let ptr = usize::from_ne_bytes(alias.0[8..16].try_into().unwrap()) as *const u8;
+      drop(name);
+      // SAFETY: this is the bounded static string owned by keep().
+      assert_eq!(unsafe { std::slice::from_raw_parts(ptr, len) }, "雪".repeat(32).as_bytes());
+      assert!(SmolStr::alias(&"a".repeat(33)).is_none());
+      assert!(SmolStr::alias("a\nb").is_none());
+      assert!(SmolStr::alias("  ").is_none());
+   }
 
    #[test]
    fn smol_str_inlines_short_text_and_borrows_long_text() {

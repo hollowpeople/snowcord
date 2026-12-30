@@ -796,6 +796,27 @@ pub fn name_color(ix: &Index<'_>, header: &MessageHeader) -> Found<NameColor> {
    Ok(NameColor { producers })
 }
 
+/// The Windows author producer converts the Arc's bytes into a SmolStr.
+/// Intercept only this conversion, before the name is styled and measured.
+pub fn author_text(ix: &Index<'_>, header: &MessageHeader) -> Found<usize> {
+   if !matches!(ix.isa, Isa::X86_64 { win64: true }) {
+      return Err("author text requires Windows x64".into());
+   }
+   let producer = header.shared_producer().ok_or("no shared author producer")?;
+   let steps = ix.func(producer)?.head(48);
+   // Win64 (rcx = output, rdx = Arc data, r8 = length). The fallback
+   // stores the heap tag (25) if the inline constructor returns 0xff.
+   let sites = steps.windows(9).filter_map(|s| {
+      let Op::Offset { reg: 1, base: 5, offset: out } = s[2].op else { return None };
+      if !matches!(s[0].op, Op::Offset { reg: 2, base: 2, offset: 16 })
+         || !matches!(s[7].op, Op::Store { size: 1, value: Value::Imm(25), base: 5, .. })
+         || !matches!(s[8].op, Op::CmpMem { base: 5, offset, size: 1, value: 255 } if offset == out)
+         || !rows::hookable(ix, &s[3]) { return None; }
+      rows::callee(&s[3]).map(|_| s[3].at)
+   }).collect();
+   only(sites, "header author text")
+}
+
 /// The functions holding the header name calls.
 fn builders(header: &MessageHeader) -> Vec<usize> {
    let mut builders = header

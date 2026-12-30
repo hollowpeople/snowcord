@@ -496,3 +496,7 @@ Illegalcord carries 456 plugins: Vencord's, Equicord's and its own.
 | NitroSniper Nighty Ver | It hands your account to a self-bot |
 | Stalker | It watches or profiles other people without their knowing |
 | Surveillance | It watches or profiles other people without their knowing |
+
+## Larpcord
+
+**NameChanger** (partial) — Larpcord local name overrides for supported chat, profile and member rows. Requires the matching Snowcord desktop runtime. Snowcord markup can use the alias in mentions. The Windows x64 port covers supported chat author labels, member rows, and both name fields in profiles. Account controls, tooltips and unsupported layouts keep their original names. The maintainer checked the chat spacing and profile username in Phoenix 2.0.101989.

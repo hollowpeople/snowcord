@@ -255,6 +255,7 @@ fn parse_rendered(
          row: None,
          bare: false,
          gray: false,
+         local_name: None,
          owner: None,
       });
    }
@@ -301,6 +302,7 @@ fn parse_rendered(
          row: None,
          bare: false,
          gray: false,
+         local_name: None,
          owner: None,
       });
    }

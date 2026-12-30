@@ -190,6 +190,8 @@ FEATURES = {
     for name, about in re.findall(r'^        ([A-Z][A-Za-z0-9]+) "((?:[^"\\]|\\.)+)"', open("features/src/catalog.rs", encoding="utf-8").read(), re.M)
 }
 
+# Larpcord is separate from the Illegalcord inventory and its totals.
+larp_name = FEATURES.pop("namechanger")
 rows = {}
 for line in open(sys.argv[1], encoding="utf-8"):
     if "|" not in line:
@@ -229,5 +231,6 @@ for status in MEANS:
         continue
     out += ["", f"## {status}", "", "| Plugin | Notes |", "| --- | --- |"]
     out += [f"| {name} | {note.replace('|', chr(92) + '|')} |" for name, (known, note) in sorted(rows.items(), key=lambda row: row[0].lower()) if known == status]
+out += ["", "## Larpcord", "", f"**NameChanger** (partial) — {larp_name}. Snowcord markup can use the alias in mentions. The Windows x64 port covers supported chat author labels, member rows, and both name fields in profiles. Account controls, tooltips and unsupported layouts keep their original names. The maintainer checked the chat spacing and profile username in Phoenix 2.0.101989."]
 open("PLUGINS.md", "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
 print(counts)

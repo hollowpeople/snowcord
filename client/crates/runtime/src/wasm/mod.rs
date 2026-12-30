@@ -989,6 +989,21 @@ impl Host {
       lock(&self.plugins).get(name).cloned()
    }
 
+   /// Read only the active NameChanger settings, never invoke a plugin
+   /// recursively while formatting markup supplied by another plugin.
+   pub(crate) fn local_names(&self) -> Option<(u64, String, String, bool)> {
+      let plugin = self.plugin("NameChanger")?;
+      let session = plugin.session()?;
+      let user = crate::account::current_user().filter(|id| *id != 0)?;
+      let chosen = lock(&session.shared.chosen);
+      let text = |key: &str| match chosen.get(key) {
+         Some(Chosen::Text(s)) => s.clone(),
+         _ => String::new(),
+      };
+      Some((user, text("NameChanger_username"), text("NameChanger_displayName"),
+         matches!(chosen.get("NameChanger_overrideNicknames"), Some(Chosen::Switch(true)))))
+   }
+
    /// The component the patcher bundled as plugin `name`.
    #[must_use]
    pub fn bundled(&self, name: &str) -> Option<Arc<[u8]>> {

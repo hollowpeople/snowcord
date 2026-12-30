@@ -134,6 +134,8 @@ pub struct State {
     /// Newest messages of each channel, newest last.
     pub recent: HashMap<u64, Vec<Seen>>,
     pub bots: HashMap<u64, bool>,
+    #[cfg(plugin = "NameChanger")]
+    pub nicknames: HashSet<u64>,
     pub names: HashMap<u64, String>,
     pub channels: HashMap<u64, (String, u64)>,
     pub guild_names: HashMap<u64, String>,

@@ -101,3 +101,5 @@ Build: `cargo build --release -p phoenix-loader`
 
 - Visible client headings and notifications use Snow Phoenix. The home card identifies the fork and its upstream credits instead of presenting the upstream donation/community banner as its own.
 - Persisted settings, capability names and installation paths remain compatible. Publishing is on hold.
+
+- NameChanger replaces the text before layout in supported Windows chat headers and profile name fields. The plugin keeps the display name and username separate.

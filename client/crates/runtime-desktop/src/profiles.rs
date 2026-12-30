@@ -44,6 +44,8 @@ static FRIEND: OnceLock<(FriendRow, DivChildFn)> = OnceLock::new();
 
 /// Hooks the profile name and the friend row name.
 pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
+   #[cfg(windows)]
+   labels::install(image, ix);
    match crate::located::PROFILE_NAME.get(ix) {
       Ok(found) => {
          let kept = match found.profile {
@@ -244,3 +246,6 @@ unsafe extern "C" fn friend_detour(
    }
    row
 }
+
+#[cfg(windows)]
+mod labels;

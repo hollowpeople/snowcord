@@ -58,6 +58,7 @@ pub mod js;
 pub mod local;
 pub mod located;
 pub mod markup;
+pub mod name_changer;
 pub mod meter;
 pub mod native;
 pub mod pending_delete;

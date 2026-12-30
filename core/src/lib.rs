@@ -18,3 +18,4 @@ pub mod wording;
 
 pub mod autocomplete;
 pub mod message_log;
+pub mod name_changer;

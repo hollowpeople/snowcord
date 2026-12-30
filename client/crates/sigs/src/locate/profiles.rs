@@ -116,6 +116,62 @@ pub fn profile_name(ix: &Index<'_>, layout: &GpuiLayout, text: &NodeText) -> Fou
    })
 }
 
+/// Only the two visual string conversions, separate from Copy Username,
+/// the profile's account record, and the node that holds trailing badges.
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub struct ProfileLabels {
+   pub display: usize,
+   pub username: usize,
+}
+
+pub fn profile_labels(ix: &Index<'_>, name: &ProfileName) -> Found<ProfileLabels> {
+   let (Isa::X86_64 { win64: true }, ProfileAt::Slot(slot)) = (ix.isa, name.profile) else {
+      return Err("profile labels require a Windows x64 profile slot".into());
+   };
+   let steps = ix.function(name.site).ok_or("no profile render")?.flat_steps();
+   let literal = |step: &Step, key: &[u8]| {
+      rows::loaded(step).and_then(|at| ix.image.read(at, key.len())) == Some(key)
+   };
+   // The username field is also checked for emptiness immediately before
+   // the Copy Username label. Identify its source without touching the button.
+   let fields = steps.windows(4).filter_map(|s| {
+      let (reg, 5, props) = rows::load(&s[0])? else { return None };
+      let Op::CmpMem { base, offset, size: 8, value: 0 } = s[1].op else { return None };
+      (reg == base && literal(&s[3], b"Copy Username")).then_some((props, offset - 16))
+   }).collect::<Vec<_>>();
+   let &[(props, username)] = fields.as_slice() else { return Err("ambiguous profile username".into()) };
+   let end = steps.iter().rposition(|s| literal(s, b"profile-open-name")).ok_or("no profile-open-name")?;
+   // Both names use clone(String field) followed by SmolStr::from(&clone).
+   // The display name occurs last, just before the open-name action.
+   let mut names = Vec::new();
+   for i in 12..end.saturating_sub(5) {
+      let Some(clone) = rows::callee(&steps[i]) else { continue };
+      let Op::Offset { reg: 1, base: 5, offset: tmp } = steps[i-1].op else { continue };
+      if rows::load(&steps[i+2]) != Some((2, 5, tmp+8))
+         || rows::load(&steps[i+3]) != Some((8, 5, tmp+16))
+         || !matches!(steps[i+4].op, Op::Offset { reg: 1, base: 5, .. })
+         || !rows::hookable(ix, &steps[i+5]) { continue; }
+      let Some(convert) = rows::callee(&steps[i+5]) else { continue };
+      let field = steps[i-12..i-1].windows(2).rev().find_map(|s| {
+         let (reg, 5, from) = rows::load(&s[0])? else { return None };
+         let Op::Offset { reg: 2, base, offset } = s[1].op else { return None };
+         (reg == base && from == props).then_some(offset)
+      });
+      if let Some(field) = field {
+         names.push((field, i+5, clone, convert));
+      }
+   }
+   let &[(handle, u, clone, convert), (display, d, clone2, convert2)] = names.as_slice()
+      else { return Err("ambiguous profile label conversions".into()) };
+   let arg = ix.isa.slot_arg(0).ok_or("missing profile argument")?;
+   if handle != username || display + 48 != username || end - d > 48 || clone != clone2 || convert != convert2
+      || [u, d].iter().any(|&i| gpui::argument_spill(ix, &steps, i, 5, arg) != Some(slot))
+   {
+      return Err("profile label layout changed".into());
+   }
+   Ok(ProfileLabels { username: steps[u].at, display: steps[d].at })
+}
+
 /// The first `lea` off the profile pointer past its small fields, where the
 /// render takes its user's id from.
 fn profile_user_offset(isa: Isa, steps: &[Step], profile: Reg) -> Found<usize> {

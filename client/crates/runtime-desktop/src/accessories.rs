@@ -112,9 +112,26 @@ pub enum Header {
    Mark,
 }
 
+/// The two independent profile labels. A server nickname can suppress just the first.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LocalName {
+   pub label: String,
+   pub username: String,
+}
+
+impl LocalName {
+   pub(crate) fn from_pieces(pieces: &[phoenix_runtime::Piece]) -> Box<Self> {
+      // The runtime removes empty pieces but preserves each original index.
+      let field = |i| pieces.iter().find(|p| p.index == i).map(|p| p.text.clone()).unwrap_or_default();
+      Box::new(Self { label: field(0), username: field(1) })
+   }
+}
+
 /// One rendered plugin message accessory line for Desktop GPUI.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RenderedAccessory {
+   /// A self-name is consumed only by supported name rows, never by suffix rendering.
+   pub local_name: Option<Box<LocalName>>,
    pub priority:   i32,
    pub text:       String,
    pub color:      Option<u32>,
@@ -164,9 +181,11 @@ pub enum Side {
 impl RenderedAccessory {
    /// What a wasm decorator drew, with its icons registered for drawing.
    pub fn from_wasm(rendered: &Rendered, side: Side) -> Self {
+      let name = phoenix_runtime::wasm::decorations::is_name_changer(rendered.decorator);
       Self {
+         local_name: name.then(|| LocalName::from_pieces(&rendered.pieces)),
          priority: rendered.priority,
-         text: rendered.text(),
+         text: if name { String::new() } else { rendered.text() },
          color: rendered.color(),
          tint: rendered.tint,
          text_color: None,

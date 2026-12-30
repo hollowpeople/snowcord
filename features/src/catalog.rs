@@ -349,6 +349,7 @@ features! {
         BetterSessions "/sessions lists your devices and saves local names. Native device icons and background checks are unavailable; use session-notifier for alerts" []
         NoServerEmojis "Filters recognized custom-emoji markup in autocomplete. Requires the updated Snowcord client; unrecognized native insert formats stay unchanged" [pick("shownEmojis", "Emojis in autocomplete", &[("onlyUnicode", "Only Unicode emojis"), ("currentServer", "Unicode and current server"), ("all", "All emojis")])]
         MessageLogger "Keeps observed deleted messages red in the open chat. Cached or still available attachments can stay visible. Shows earlier edits inline" [switch("logDeletes", "Log deleted messages", true), switch("logEdits", "Log edited messages", true), switch("ignoreBots", "Ignore bots", true), switch("ignoreSelf", "Ignore your own messages", false), switch("ignoreSelfEdits", "Ignore your own edits", false), lines("ignoreUsers", "User IDs to ignore (comma separated)", ""), lines("ignoreChannels", "Channel IDs to ignore (comma separated)", ""), lines("ignoreGuilds", "Server IDs to ignore (comma separated)", "")]
+        NameChanger "Larpcord local name overrides for supported chat, profile and member rows. Requires the matching Snowcord desktop runtime" [text("displayName", "Display name (32 characters)", ""), text("username", "Username (32 characters)", ""), switch("overrideNicknames", "Override server nicknames", false)]
     }
 }
 

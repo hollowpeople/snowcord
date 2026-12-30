@@ -335,6 +335,14 @@ pub static DM_ROW: Locator<DmRow> = Locator::new("rows::dm_row", |ix| rows::dm_r
 pub static PROFILE_NAME: Locator<ProfileName> = Locator::new("profiles::profile_name", |ix| {
    profiles::profile_name(ix, &GPUI_LAYOUTS.get(ix)?, &HEADER_TEXT.get(ix)?)
 });
+#[cfg(all(x86_desktop, windows))]
+pub static PROFILE_LABELS: Locator<profiles::ProfileLabels> = Locator::new("profiles::profile_labels", |ix| {
+   profiles::profile_labels(ix, &PROFILE_NAME.get(ix)?)
+});
+#[cfg(all(x86_desktop, windows))]
+pub static AUTHOR_TEXT: Locator<usize> = Locator::new("header::author_text", |ix| {
+   locate::header::author_text(ix, &HEADER.get(ix)?)
+});
 #[cfg(x86_desktop)]
 pub static FRIEND_ROW: Locator<FriendRow> = Locator::new("profiles::friend_row", |ix| {
    profiles::friend_row(ix, &DM_ROW.get(ix)?, &GPUI_LAYOUTS.get(ix)?)
@@ -632,6 +640,10 @@ pub fn prefetch(ix: &LazyIndex<'_>) {
       &DM_ROW,
       #[cfg(x86_desktop)]
       &PROFILE_NAME,
+      #[cfg(all(x86_desktop, windows))]
+      &PROFILE_LABELS,
+      #[cfg(all(x86_desktop, windows))]
+      &AUTHOR_TEXT,
       #[cfg(x86_desktop)]
       &FRIEND_ROW,
       &MODAL,

@@ -39,6 +39,13 @@ struct Registration {
    tag:       u32,
 }
 
+static LOCAL_NAMES: AtomicUsize = AtomicUsize::new(0);
+
+/// Fast path for native name rendering when NameChanger is disabled.
+pub fn local_names_active() -> bool {
+   LOCAL_NAMES.load(Ordering::Acquire) != 0
+}
+
 static REGISTRATIONS: Mutex<Vec<Registration>> = Mutex::new(Vec::new());
 /// Registrations per [`Decoration`], read on Discord's render paths without
 /// the lock.
@@ -99,6 +106,9 @@ pub struct Decorator(WasmDecorator);
 impl Drop for Decorator {
    fn drop(&mut self) {
       lock(&REGISTRATIONS).retain(|registration| registration.decorator.id != self.0.id);
+      if self.0.plugin.eq_ignore_ascii_case("NameChanger") {
+         LOCAL_NAMES.fetch_sub(1, Ordering::AcqRel);
+      }
       COUNTS[slot(self.0.decoration)].fetch_sub(1, Ordering::AcqRel);
       if let Some(platform) = crate::platform() {
          platform.decorator_removed(&self.0);
@@ -134,6 +144,9 @@ impl Guest {
          .table
          .push(Decorator(decorator.clone()))
          .map_err(|_| ui::UiError::Failed)?;
+      if decorator.plugin.eq_ignore_ascii_case("NameChanger") {
+         LOCAL_NAMES.fetch_add(1, Ordering::AcqRel);
+      }
       COUNTS[slot(decorator.decoration)].fetch_add(1, Ordering::AcqRel);
       lock(&REGISTRATIONS).push(Registration {
          decorator: decorator.clone(),
@@ -219,6 +232,12 @@ pub(crate) fn owner(decorator: u64) -> Option<(Weak<Session>, u32)> {
       .iter()
       .find(|registration| registration.decorator.id == decorator)
       .map(|registration| (registration.session.clone(), registration.tag))
+}
+
+/// Only the NameChanger plugin can request a local name instead of a suffix.
+pub fn is_name_changer(decorator: u64) -> bool {
+   local_names_active() && owner(decorator).and_then(|(session, _)| session.upgrade())
+      .is_some_and(|session| session.shared.name.eq_ignore_ascii_case("NameChanger"))
 }
 
 /// Non-blocking variant of [`render`]: returns `None` if any active decorator's

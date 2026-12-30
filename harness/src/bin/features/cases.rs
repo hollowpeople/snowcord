@@ -1,7 +1,7 @@
 /// Every plugin started by itself: no warnings, and something to do.
 async fn each(run: &mut Run) -> Result<()> {
     let names = run.names.clone();
-    run.check("202 plugins", names.len() == 202, names.len());
+    run.check("203 plugins", names.len() == 203, names.len());
     for name in names {
         run.only(&[&name]).await?;
         let hooks = run.host().live.len();
@@ -1744,6 +1744,42 @@ async fn apps(run: &mut Run) -> Result<()> {
     let old = run.drawn("ForceOwnerCrown", ANN).await?;
     let new = run.drawn("ForceOwnerCrown", BOB).await?;
     run.check("ForceOwnerCrown ownership changes", before.as_deref() == Some(" 👑") && partial == before && old.is_none() && new == before, (before, partial, old, new));
+
+    run.only(&["NameChanger"]).await?;
+    let blank = run.drawn_in("NameChanger", ME, Some("author-name")).await?;
+    run.set("NameChanger_displayName", typed("Winter")).await?;
+    run.set("NameChanger_username", typed("@local")).await?;
+    run.emit("GUILD_MEMBER_UPDATE", json!({"user":{"id": ME.to_string()}, "guild_id":GUILD.to_string(), "nick":"Real nickname"})).await?;
+    let nick = run.drawn_in("NameChanger", ME, Some("author-name")).await?;
+    let profile_nick = run.drawn_parts("NameChanger", ME, Some("member-name")).await?;
+    run.check("NameChanger: server nickname only suppresses the primary name", profile_nick.as_ref().is_some_and(|(p, _)| p == &["", "local"]), &profile_nick);
+    run.check("NameChanger: respects nickname", nick.is_none(), nick);
+    run.emit("GUILD_MEMBER_UPDATE", json!({"user":{"id": ANN.to_string()}, "guild_id":GUILD.to_string(), "nick":"Other"})).await?;
+    let still_nick = run.drawn_in("NameChanger", ME, Some("author-name")).await?;
+    run.emit("GUILD_MEMBER_UPDATE", json!({"user":{"id": ME.to_string()}, "guild_id":GUILD.to_string(), "nick":null})).await?;
+    let restored = run.drawn_in("NameChanger", ME, Some("author-name")).await?;
+    run.check("NameChanger: nickname cleared", still_nick.is_none() && restored.as_deref() == Some("Winter"), (still_nick, restored));
+    run.emit("GUILD_MEMBER_UPDATE", json!({"user":{"id": ME.to_string()}, "guild_id":GUILD.to_string(), "nick":"Al"})).await?;
+    run.set("NameChanger_overrideNicknames", yes(true)).await?;
+    let chat = run.drawn_in("NameChanger", ME, Some("author-name")).await?;
+    let member = run.drawn_parts("NameChanger", ME, Some("member-name")).await?;
+    run.check("NameChanger: profile keeps display name and username separate", member.as_ref().is_some_and(|(p, _)| p == &["Winter", "local"]), &member);
+    let other = run.drawn("NameChanger", ANN).await?;
+    run.set("NameChanger_displayName", typed("")).await?;
+    let handle = run.drawn_in("NameChanger", ME, Some("author-name")).await?;
+    run.check("NameChanger: username fallback", handle.as_deref() == Some("local"), handle);
+    run.emit("GUILD_MEMBER_UPDATE", json!({"user":{"id": ME.to_string(), "global_name":"Alice"}, "guild_id":GUILD.to_string(), "nick":"Al"})).await?;
+    let global = run.drawn_in("NameChanger", ME, Some("author-name")).await?;
+    run.check("NameChanger: local handle survives global profile update", global.as_deref() == Some("local"), global);
+    run.set("NameChanger_displayName", typed(&"a".repeat(33))).await?;
+    let too_long = run.drawn_in("NameChanger", ME, Some("author-name")).await?;
+    run.check("NameChanger: invalid display name", too_long.is_none(), too_long);
+    run.set("NameChanger_displayName", typed("")).await?;
+    run.set("NameChanger_username", typed("")).await?;
+    let reset = run.drawn_in("NameChanger", ME, Some("author-name")).await?;
+    let profile_reset = run.drawn_parts("NameChanger", ME, Some("member-name")).await?;
+    run.check("NameChanger: clearing both settings restores the profile", profile_reset.is_none(), profile_reset);
+    run.check("NameChanger: self only and reset", blank.is_none() && chat.as_deref() == Some("Winter") && other.is_none() && reset.is_none(), (blank, chat, member, other, reset));
 
     run.only(&["ShowBadgesInChat"]).await?;
     let nitro = "43aa87a32b12a410943ab55ccf290b34";

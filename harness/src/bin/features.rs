@@ -428,6 +428,7 @@ fn sql(host: &Host, query: &str) -> Vec<Vec<Val>> {
         _ if query.contains("JOIN users u") => vec![vec![word(DM.to_string()), word("Ann".to_owned())]],
         _ if query.contains("FROM guilds") => one(json!({"properties": {"name": "Rustaceans", "owner_id": ANN.to_string()}}).to_string()),
         _ if query.starts_with("SELECT k FROM members") => [ME, ANN, CAT].iter().map(|id| vec![word(format!("{GUILD:020}:{id:020}"))]).collect(),
+        _ if query.starts_with("SELECT substr(k,1,20) FROM members WHERE substr(k,22)=") && query.contains(&format!("{ME:020}")) => vec![],
         _ if query.contains("FROM members") && query.contains("avatar") => vec![],
         _ if query.contains("FROM members") => one(json!({"roles": if query.contains(&ME.to_string()) { json!(["9002"]) } else { json!(["9002", "9001"]) }, "joined_at": "2026-01-15T00:00:00+00:00"}).to_string()),
         _ if query.contains("FROM users") && query.contains("$.bot") => one("0".to_owned()),
@@ -1176,6 +1177,10 @@ impl Run {
     }
 
     async fn drawn_in(&mut self, feature: &str, id: u64, place: Option<&str>) -> Result<Option<String>> {
+        Ok(self.drawn_parts(feature, id, place).await?.map(|(parts, tint)| parts.concat() + &tint))
+    }
+
+    async fn drawn_parts(&mut self, feature: &str, id: u64, place: Option<&str>) -> Result<Option<(Vec<String>, String)>> {
         let index = self.index(feature);
         let tag = self.host().decorators.values().find(|(tag, at)| tag % 1000 == index && place.is_none_or(|place| at == place)).map(|(tag, _)| *tag);
         let Some(tag) = tag else { bail!("{feature} draws nowhere") };
@@ -1185,7 +1190,7 @@ impl Run {
         Ok(rendered.map(|rendered| {
             let Val::List(pieces) = field(&rendered, "pieces") else { panic!("pieces") };
             let tint = if let Val::Option(Some(tint)) = field(&rendered, "tint") { format!("tint {tint:?}") } else { String::new() };
-            pieces.iter().map(|piece| string(field(piece, "text"))).collect::<String>() + &tint
+            (pieces.iter().map(|piece| string(field(piece, "text")).to_owned()).collect(), tint)
         }))
     }
 

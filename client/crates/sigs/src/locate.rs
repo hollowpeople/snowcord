@@ -1392,6 +1392,27 @@ pub const LOCATORS: &[Locator] = &[
    },
    #[cfg(desktop_locators)]
    Locator {
+      name:     "local author text",
+      families: DESKTOP,
+      run:      |ix| {
+         if !matches!(ix.isa, Isa::X86_64 { win64: true }) { return Ok("Windows x64 only".into()); }
+         header::author_text(ix, &header::message_header(ix)?).map(|site| format!("{site:#x}"))
+      },
+   },
+   #[cfg(desktop_locators)]
+   Locator {
+      name:     "local profile labels",
+      families: DESKTOP,
+      run:      |ix| {
+         if !matches!(ix.isa, Isa::X86_64 { win64: true }) { return Ok("Windows x64 only".into()); }
+         let layout = gpui_layout::gpui_layouts(ix, &gpui::gpui(ix)?)?;
+         let text = header::node_text(ix, &header::message_header(ix)?)?;
+         let name = profiles::profile_name(ix, &layout, &text)?;
+         profiles::profile_labels(ix, &name).map(|found| format!("{found:x?}"))
+      },
+   },
+   #[cfg(desktop_locators)]
+   Locator {
       name:     "profile name",
       families: DESKTOP,
       run:      |ix| {

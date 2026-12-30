@@ -805,10 +805,8 @@ unsafe extern "C" fn node_add_detour(
    let Some(orig) = ORIG_NODE_ADD.get() else {
       return row;
    };
-   // SAFETY: forwards the add's own arguments.
-   let row = unsafe { orig(row, name) };
    if row.is_null() || frame.is_null() || !MEMBERS.active() {
-      return row;
+      return unsafe { orig(row, name) };
    }
    // SAFETY: the locator found the row keeping the member's user id in this
    // frame slot at the call.
@@ -819,14 +817,15 @@ unsafe extern "C" fn node_add_detour(
          .read_unaligned()
    };
    if user_id < MIN_SNOWFLAKE {
-      return row;
+      return unsafe { orig(row, name) };
    }
-   match std::panic::catch_unwind(|| MEMBERS.lookup(user_id)) {
-      Ok(Some(drawn)) => {
-         crate::headers::append_to_node(row, drawn, ICON_SIZE, crate::headers::NameRow::Member)
-      },
-      _ => row,
-   }
+   let Ok(Some(drawn)) = std::panic::catch_unwind(|| MEMBERS.lookup(user_id)) else {
+      return unsafe { orig(row, name) };
+   };
+   // SAFETY: preserve the original add and its arguments, including non-node variants.
+   let row = unsafe { crate::headers::add_local_name(*orig, row, name, user_id, &drawn) };
+   if row.is_null() { return row; }
+   crate::headers::append_to_node(row, drawn, ICON_SIZE, crate::headers::NameRow::Member)
 }
 
 /// Adds the built name to the row, then the decorations for the user id the
@@ -839,18 +838,17 @@ unsafe extern "C" fn add_name_detour<const SITE: usize>(
    let Some(orig) = ORIG_ADDS[SITE].get() else {
       return row;
    };
-   // SAFETY: forwards the add's own arguments.
-   let row = unsafe { orig(row, parts) };
    let user_id = BUILT_FOR.replace(0);
    if user_id < MIN_SNOWFLAKE || row.is_null() || !MEMBERS.active() {
-      return row;
+      return unsafe { orig(row, parts) };
    }
-   match std::panic::catch_unwind(|| MEMBERS.lookup(user_id)) {
-      Ok(Some(drawn)) => {
-         crate::headers::append_to_node(row, drawn, ICON_SIZE, crate::headers::NameRow::Member)
-      },
-      _ => row,
-   }
+   let Ok(Some(drawn)) = std::panic::catch_unwind(|| MEMBERS.lookup(user_id)) else {
+      return unsafe { orig(row, parts) };
+   };
+   // SAFETY: preserve the original add and its arguments, including non-node variants.
+   let row = unsafe { crate::headers::add_local_name(*orig, row, parts, user_id, &drawn) };
+   if row.is_null() { return row; }
+   crate::headers::append_to_node(row, drawn, ICON_SIZE, crate::headers::NameRow::Member)
 }
 
 /// Notes the user id the member name builder takes for [`add_name_detour`].

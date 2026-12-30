@@ -849,6 +849,8 @@ impl Names {
              json_extract(CAST(v AS TEXT), '$.username') FROM users WHERE k IN ({marks})"
          );
          let keys = users.iter().map(|id| format!("{id:020}")).collect::<Vec<_>>();
+         let local = crate::wasm::host().and_then(|host| host.local_names())
+            .filter(|(id, ..)| users.contains(id));
          for row in rows(database, &sql, &keys) {
             if let Some(id) = text(row.first()).and_then(|key| key.parse().ok())
                && let Some(name) = text(row.get(1)).or_else(|| text(row.get(2)))
@@ -856,6 +858,7 @@ impl Names {
                names.users.insert(id, name);
             }
          }
+         let mut has_nick = false;
          if let Some(guild) = guild {
             let sql = format!(
                "SELECT k, json_extract(CAST(v AS TEXT), '$.nick') FROM members WHERE k IN \
@@ -870,9 +873,16 @@ impl Names {
                   text(row.first()).and_then(|key| key.split_once(':')?.1.parse().ok())
                   && let Some(nick) = text(row.get(1))
                {
+                  has_nick |= local.as_ref().is_some_and(|(me, ..)| *me == id);
                   names.users.insert(id, nick);
                }
             }
+         }
+         if let Some((id, username, display, replace)) = local
+            && let Some(view) = crate::name_changer::NameChanger::from_fields(&username, &display, replace)
+            && let Some(label) = view.label(has_nick)
+         {
+            names.users.insert(id, label.to_owned());
          }
       }
       if let Some(guild) = guild

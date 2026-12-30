@@ -61,7 +61,9 @@ fn main() {
         "" => true,
         other => panic!("what is {other}?"),
     };
-    let template = include_str!("src/plugin.in").replace("{web}", if has(needs::WEB, id) { "http, " } else { "" }).replace("{about}", &plugin.about.escape_debug().to_string());
+    let template = include_str!("src/plugin.in")
+        .replace("{minimum}", if id == F::NameChanger { "2026.12.29.0013" } else { "2026.12.19.2012" })
+        .replace("{web}", if has(needs::WEB, id) { "http, " } else { "" }).replace("{about}", &plugin.about.escape_debug().to_string());
     let mut out = String::new();
     let mut keep = true;
     for line in template.lines() {

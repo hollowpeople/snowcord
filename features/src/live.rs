@@ -135,6 +135,16 @@ pub async fn event(payload: &Payload) {
         "GUILD_MEMBER_UPDATE" | "GUILD_MEMBER_REMOVE" => {
             let json = payload.json();
             if let (Some(guild), Some(user)) = (id(&json, "guild_id"), json.get("user").and_then(|user| id(&user, "id"))) {
+                #[cfg(plugin = "NameChanger")]
+                {
+                    if user != me() { return }
+                    if name == "GUILD_MEMBER_REMOVE" || json.get("nick").is_some() {
+                        let nick = name != "GUILD_MEMBER_REMOVE" && word(&json, "nick").is_some_and(|n| !n.is_empty());
+                        with(|state| if nick { state.nicknames.insert(guild) } else { state.nicknames.remove(&guild) });
+                    }
+                    redraw(F::NameChanger, Some(user));
+                }
+                #[cfg(not(plugin = "NameChanger"))]
                 with(|state| {
                     if name == "GUILD_MEMBER_REMOVE" {
                         state.member_roles.insert((guild, user), Vec::new());

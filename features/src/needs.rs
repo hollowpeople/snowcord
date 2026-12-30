@@ -33,8 +33,8 @@ pub const NEEDS: &[(&str, &[F])] = &[
     ("GUILD_ROLE_CREATE", &[F::ShowRolesInChat, F::MoreUserTags]),
     ("GUILD_ROLE_UPDATE", &[F::ShowRolesInChat, F::MoreUserTags]),
     ("GUILD_ROLE_DELETE", &[F::ShowRolesInChat, F::MoreUserTags]),
-    ("GUILD_MEMBER_UPDATE", &[F::ShowRolesInChat, F::MoreUserTags]),
-    ("GUILD_MEMBER_REMOVE", &[F::ShowRolesInChat, F::MoreUserTags]),
+    ("GUILD_MEMBER_UPDATE", &[F::NameChanger, F::ShowRolesInChat, F::MoreUserTags]),
+    ("GUILD_MEMBER_REMOVE", &[F::NameChanger, F::ShowRolesInChat, F::MoreUserTags]),
     ("GUILD_DELETE", &[F::RelationshipNotifier]),
     ("CHANNEL_DELETE", &[F::RelationshipNotifier]),
     ("RELATIONSHIP_ADD", TIES),
@@ -129,6 +129,8 @@ pub const PLACES: &[(F, &str)] = &[
     (F::ChannelBadges, "channel-end"),
     (F::ShowSongName, "member-name"),
     (F::DontRoundMyTimestamps, "message-content"),
+    (F::NameChanger, "author-name"),
+    (F::NameChanger, "member-name"),
 ];
 
 pub struct Row {

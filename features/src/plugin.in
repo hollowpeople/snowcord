@@ -6,7 +6,7 @@ struct Port;
     version: "0.2.0",
     author: "phoenix-commands",
     platform: ["windows", "linux", "macos"],
-    min_sunbird: "2026.12.19.2012",
+    min_sunbird: "{minimum}",
     enabled: false,
 )]
 impl Plugin for Port {

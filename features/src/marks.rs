@@ -287,6 +287,10 @@ pub fn tag_data(json: &Value) -> Option<(u64, Vec<command_core::allowed::Overwri
 }
 
 fn person(feature: F, user: u64, place: &str) -> Option<Rendered> {
+    #[cfg(plugin = "NameChanger")]
+    if feature == F::NameChanger {
+        return crate::name_changer::render(user, place);
+    }
     #[cfg(plugin = "ShowBadgesInChat")]
     if feature == F::ShowBadgesInChat {
         ask(feature, user, || Job::BadgeUser(user));

@@ -33,13 +33,13 @@ other modification's uninstaller first. Snowcord won't remove it for you.
 
 See the [installation guide](docs/INSTALL.md) and [launcher guide](docs/LAUNCHER.md) for repair, removal and older button labels.
 
-## Snowcord v0.1.7
+## Snowcord v0.1.8
 
 The ice-blue **S** and phoenix-red **C** appear in the launcher, installer and Snowcord settings.
 The running Windows client keeps its ice-blue Discord taskbar icon. The launcher and installer
 open on black for one second before the logo fades in and slides left.
 
-This release includes 202 standalone plugin ports and 59 Sunbird plugins. Friendship ranks no longer
+This release includes 203 Snowcord plugins and 59 Sunbird plugins. Enable **NameChanger** in Plugins to set your own local display name and username. It starts disabled. Clear both fields to restore Discord’s names. Friendship ranks no longer
 appear beside names in chat. The installer removes the old Snowcord copy of FriendshipRanks when you update.
 
 See [plugin coverage](PLUGINS.md) for individual ports, the [source comparison](docs/COMPARISON.md)

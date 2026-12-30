@@ -11,6 +11,8 @@ macro_rules! is {
 }
 
 mod apps;
+#[cfg(plugin = "NameChanger")]
+mod name_changer;
 #[cfg(plugin = "ShowBadgesInChat")]
 mod badges;
 mod calls;
@@ -309,6 +311,8 @@ fn commands(hooks: &mut Vec<Box<dyn Any>>) {
 
 /// Everything a feature needs beyond its hooks once it is on.
 async fn wake() {
+    #[cfg(plugin = "NameChanger")]
+    name_changer::load().await;
     rewire();
     #[cfg(plugin = "NoServerEmojis")]
     emoji::refresh(true).await;

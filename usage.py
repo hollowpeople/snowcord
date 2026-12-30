@@ -206,6 +206,7 @@ def key(name):
 
 for name, text in {
     "FakeMuteAndDeafen": "There is no button. Choose in the options how you look, then join a call, or mute and unmute once.",
+    "NameChanger": "Set a local display name or username in the plugin settings. Clear both to reset. Server nicknames take priority until Override server nicknames is enabled. A local display name takes priority over the local username. Leave Display name blank to show your local username, even with a Discord display name. On Windows x64, supported chat and member rows use the primary name and profiles also show the local username. The account name on Discord stays the same.",
     "MessageLogger": "Enable MessageLogger in Plugins. In the open chat, observed deletions stay red and earlier edits appear above the message. Image previews depend on Discord's cache and attachment availability.",
     "GatewayLogger": "There is no button. The names go to Snowcord's log.",
 }.items():
