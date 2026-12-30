@@ -15578,8 +15578,9 @@ fn reply_timestamp_compacts_only_same_day_loaded_replies() {
         }
         let node = &rows[0].meta["node"];
         let text = node["text"].as_str().unwrap();
-        assert_eq!(text.len() == 7, index == 0, "{text}");
-        assert!(node["tooltip"].as_str().unwrap().contains("2026"));
+        assert_eq!(text.contains('/'), index != 0, "{text}");
+        assert!(text.contains(":30"), "{text}");
+        assert!(node["tooltip"].as_str().unwrap().contains("December 2"));
     }
     rig.disable("ReplyTimestamp");
     state::reset();
@@ -22874,8 +22875,8 @@ fn reply_timestamp_uses_the_original_message_and_skips_deleted_targets() {
     let original = json!({"id":"90","channel_id":"23","timestamp":"2026-01-01T11:12:13"});
     crate::api::state::ingest("MESSAGE_CREATE", &original.to_string());
     for (id, source, time) in [
-        (91, Some(original), "[11:12]"),
-        (92, None, "[11:12]"),
+        (91, Some(original), "[11:12 AM]"),
+        (92, None, "[11:12 AM]"),
         (93, Some(Value::Null), ""),
         (94, Some(json!({"timestamp":"2026-01-01T11:12:13","deleted":true})), ""),
         (95, None, ""),

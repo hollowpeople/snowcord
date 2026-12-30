@@ -8,9 +8,10 @@ use std::sync::{Arc, Mutex, Once, OnceLock, RwLock};
 use iced_x86::{Mnemonic, OpKind, Register};
 
 use super::locate::{functions_referencing, x86_body, x86_entry};
-use super::typing_indicator;
+use super::{better_activities, typing_indicator};
 use crate::api::{SharedString, state, styles};
 use crate::components::gpui::{self, Div, Gpui, Style, surface_hooks};
+use crate::plugin_api::member_list_decorators::rows::with_tooltip;
 use crate::plugin_api::notifications;
 use crate::utils::flow::{self, Holder, Value};
 use crate::utils::hook;
@@ -281,6 +282,7 @@ fn locate_rows(image: &Image) -> Result<Rows, String> {
 struct Badge {
     text: String,
     color: [f32; 4],
+    tip: Option<&'static str>,
 }
 
 impl Badge {
@@ -290,7 +292,7 @@ impl Badge {
             .into_iter()
             .find_map(|key| styles::parse_css_color(value[key].as_str()?))
             .map_or([0.65, 0.86, 0.65, 1.0], |(color, _)| color);
-        Some(Self { text, color })
+        Some(Self { text, color, tip: None })
     }
 }
 
@@ -422,6 +424,8 @@ pub(super) trait Canvas {
     fn text(&self, text: SharedString) -> Self::Div;
     fn avatar(&self, user: u64, name: &str, url: &str) -> Option<Self::Div>;
     fn tooltip(&self, div: Self::Div, id: &'static str, text: &str) -> Self::Div;
+    /// A tooltip that leaves the click to the row, where that is possible.
+    fn hint(&self, div: Self::Div, text: &str) -> Self::Div;
 
     fn line(&self, apply: impl FnOnce(&Style)) -> Self::Div {
         self.style(self.div(), |style| {
@@ -471,6 +475,11 @@ impl Canvas for Gpui {
     fn tooltip(&self, div: Div, id: &'static str, text: &str) -> Div {
         self.child(div, self.cover_button(id, text, 0, |_| {}))
     }
+
+    // The button that shows a tooltip here takes the click, which would keep people from joining the voice channel.
+    fn hint(&self, div: Div, _: &str) -> Div {
+        div
+    }
 }
 
 type RowDiv = *mut c_void;
@@ -502,13 +511,19 @@ impl Canvas for Rows {
         unsafe { transmute::<usize, unsafe extern "C-unwind" fn(RowDiv, *mut SharedString) -> RowDiv>(self.text)(self.div(), &mut text) }
     }
 
-    // Pictures and tooltips are GPUI's elements.
-    fn avatar(&self, _: u64, _: &str, _: &str) -> Option<RowDiv> {
-        None
+    fn avatar(&self, _: u64, _: &str, url: &str) -> Option<RowDiv> {
+        let native = better_activities::native()?;
+        // SAFETY: the Div takes the picture, as the ones in member lists do.
+        Some(unsafe { native.push_picture(self.div() as usize, SharedString::owned(url), 16.0 * native.scale(), true) } as RowDiv)
     }
 
-    fn tooltip(&self, div: RowDiv, _: &'static str, _: &str) -> RowDiv {
-        div
+    fn tooltip(&self, div: RowDiv, _: &'static str, text: &str) -> RowDiv {
+        self.hint(div, text)
+    }
+
+    fn hint(&self, div: RowDiv, text: &str) -> RowDiv {
+        // SAFETY: the native setter takes this Div and returns it with the tooltip.
+        unsafe { with_tooltip(div as usize, text) as RowDiv }
     }
 }
 
@@ -551,7 +566,7 @@ fn badges<C: Canvas>(g: &C, id: u64) -> Option<C::Div> {
             style.put(style.layout.text_overflow, 0u64);
             style.put(style.layout.text_overflow + 8, SharedString::new("\u{2026}"));
         });
-        badges = g.child(badges, g.child(pill, label));
+        badges = g.child(badges, g.hint(g.child(pill, label), badge.tip.unwrap_or(&badge.text)));
     }
     if let Some(indicator) = typing {
         badges = g.child(badges, indicator.render(g));
@@ -688,7 +703,15 @@ pub fn install(image: &Image) -> String {
         let config = args[0].as_object().map(|entries| {
             let badges = entries
                 .iter()
-                .filter_map(|(key, value)| Some((key.clone(), Badge::parse(value)?)))
+                .filter_map(|(key, value)| {
+                    let tip = match key.as_str() {
+                        "locked" => Some("This channel is locked."),
+                        "nsfw" => Some("This channel is marked as NSFW."),
+                        "rules" => Some("This channel is the server rules channel."),
+                        _ => None,
+                    };
+                    Some((key.clone(), Badge { tip, ..Badge::parse(value)? }))
+                })
                 .collect();
             Arc::new(Config {
                 badges,
@@ -773,6 +796,7 @@ fn prioritizes_row_badges_and_requires_the_channel_type() {
                 (
                     key.into(),
                     Badge {
+                        tip: None,
                         text: key.into(),
                         color: [1.0; 4],
                     },
