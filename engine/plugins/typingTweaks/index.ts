@@ -78,6 +78,7 @@ function refresh() {
             color = "#" + value.toString(16).padStart(6, "0");
             highest = role.position;
         }
+        if (showRoleColors) color = equicord.native.getMentionColor?.(user.id, !!guild, !!color) ?? color;
         return {
             id: user.id,
             name: user.name,

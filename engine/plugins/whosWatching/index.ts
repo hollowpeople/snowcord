@@ -8,7 +8,7 @@ import definePlugin, { OptionType } from "@utils/types";
 
 const settings = definePluginSettings({
     showPanel: {
-        description: "Show the spectator count in the user area alongside the viewer list shortcut.",
+        description: "Show spectators under screenshare panel",
         type: OptionType.BOOLEAN,
         default: true,
         onChange: refresh,
@@ -21,6 +21,7 @@ interface Stream {
 }
 
 const button = "stream-viewers";
+let facesShown = false;
 let removeButton: (() => void) | undefined;
 let panel: Equicord.CustomModalHandle | undefined;
 let streamKey = "";
@@ -69,7 +70,47 @@ function openViewers() {
     if (modal.native) panel = modal;
 }
 
+/** The names and faces above the voice panel, up to 12 as on Electron. */
+function faces(): Equicord.UiNode {
+    const users = spectators();
+    const shown = users.slice(0, users.length > 12 ? 11 : 12);
+    const more = viewers.length - shown.length;
+    return {
+        type: "box", column: true, padding: [8], rowGap: 6, children: [
+            { type: "text", text: `Spectators (${viewers.length})`, size: 12, weight: 600 },
+            viewers.length ? {
+                type: "row", gap: 4, wrap: true, align: "center", children: [
+                    ...shown.map(({ id, name }): Equicord.UiNode => ({
+                        type: "row", action: id, hover: true, tooltip: name, children: [{ type: "avatar", userId: id, name, size: 24 }],
+                    })),
+                    ...(more ? [{ type: "row" as const, action: "all", hover: true, children: [{ type: "text" as const, text: "+" + more, color: "muted" }] }] : []),
+                ],
+            } : { type: "text", text: "No spectators", color: "muted" },
+        ],
+    };
+}
+
+function showFaces() {
+    const slot = equicord.ui.userPanel;
+    if (!streamKey || !settings.store.showPanel) {
+        if (facesShown) slot.remove(button);
+        facesShown = false;
+        return;
+    }
+    const meta = {
+        node: faces(),
+        onClick({ action }: { action?: string; }) {
+            if (action === "all") openViewers();
+            else if (action && viewers.includes(action)) openUserProfile?.(action);
+        },
+    };
+    if (facesShown) slot.update(button, meta);
+    else slot.add(button, meta);
+    facesShown = true;
+}
+
 function refresh() {
+    showFaces();
     if (!streamKey) return;
     const names = spectators().map(user => user.name);
     if (names.length < viewers.length) names.push("+" + (viewers.length - names.length));
@@ -86,6 +127,7 @@ function refresh() {
 function clear() {
     streamKey = "";
     viewers = [];
+    showFaces();
     removeButton?.();
     removeButton = undefined;
     panel?.close();

@@ -74,7 +74,7 @@ function remember(message: LoggedMessage) {
 }
 
 function hasCurrentUserMention(message: LoggedMessage) {
-    const currentUserId = UserStore.getCurrentUser().id;
+    const currentUserId = UserStore.getCurrentUser()?.id;
     return message.mention_everyone || message.mentions.some(mention => mention.id === currentUserId);
 }
 

@@ -22,6 +22,12 @@ LEFT_OUT = {
     "StereoInstaller": "It replaces the voice files of the Electron client",
     "DontLimitMe": "It lifts the limit that keeps people from spamming, and says itself that it gets accounts banned",
 }
+# Equicord-2 lists these so that they can be found, but what they work on isn't in Phoenix.
+IMPOSSIBLE = {
+    "F8Break": "It pauses the web client in the browser's DevTools, which Phoenix doesn't have",
+    "NoDevtoolsWarning": "It hides a warning in the web client's console, which Phoenix doesn't have",
+    "ReactErrorDecoder": "It explains React's error codes. Phoenix isn't built with React",
+}
 DECLINED = ["Stalker", "Surveillance", "MassMention", "NitroSniper", "NitroSniper Nighty Ver", "GhostSelfbot"]
 
 
@@ -49,7 +55,7 @@ def states():
     Its parity.md is older than its code, so whether a plugin does nothing is read from the code."""
     text = (ENGINE / "docs/parity.md").read_text(encoding="utf-8")
     unfinished = {name.lower() for name in re.findall(r"^\| (\w+) \|", text.split("### Partial")[1].split("### No upstream")[0], re.M)}
-    engine = "".join(file.read_text(encoding="utf-8") for file in (ENGINE / "crates").rglob("*.rs") if "test" not in file.name)
+    engine = "".join(file.read_text(encoding="utf-8") for kind in ("*.rs", "*.js") for file in (ENGINE / "crates").rglob(kind) if "test" not in file.name)
     told = {"name", "description", "tags", "authors", "isVencord", "isModified", "settings", "required", "enabledByDefault", "searchTerms", "requiresRestart", "dependencies", "stop"}
     empty = set()
     for file in (ENGINE / "plugins").glob("*/index.ts"):
@@ -58,7 +64,7 @@ def states():
             continue
         keys = set(re.findall(r"^    (?:async )?(\w+)(?=[:(,<])", plugin, re.M))
         name = re.search(r'name: "(\w+)"', plugin)[1]
-        if keys <= told and not re.search(rf'["./:]{name}["./]', engine):
+        if name not in IMPOSSIBLE and keys <= told and not re.search(rf'["./:]{name}["./]', engine):
             empty.add(name.lower())
     return unfinished, empty
 
@@ -71,6 +77,8 @@ count = {origin: sum(row[1] == origin for row in rows) for origin in sorted({row
 def state(name, origin):
     if origin in ("Snowcord", "Larpcord", "The engine"):
         return ""
+    if name in IMPOSSIBLE:
+        return "can't work"
     return "not working yet" if name.lower() in stubs else "partly" if name.lower() in partial else ""
 
 
@@ -84,10 +92,14 @@ out = [
     "`engine/plugins/illegalcord/_runtime`. NameChanger is a",
     "port of [Larpcord's](https://github.com/aquaxs1/Larpcord), GPL-3.0-or-later. What a plugin did by patching Discord's web page can't happen in Phoenix, so some have less than the original.",
     "They were tested with made-up data, not on a real account.", "",
-    f"Equicord-2 is not finished either. **{len(empty)} of its plugins are marked `not working yet`**: they are listed and may have settings, but do nothing",
-    "in Phoenix yet. The ones marked `partly` have something missing. [Equicord-2's own list](engine/docs/parity.md) says what, though its code has moved on since.", "",
+    *([f"Equicord-2 is not finished either. **{len(empty)} of its plugins are marked `not working yet`**: they are listed and may have settings, but do nothing",
+       "in Phoenix yet."] if empty else []),
+    f"{len(IMPOSSIBLE)} are marked `can't work`, and [the reasons](#plugins-that-cant-work-in-phoenix) are below the table.",
+    "The ones marked `partly` have something missing. [Equicord-2's own list](engine/docs/parity.md) says what, though its code has moved on since.", "",
     "| Plugin | From | State | What it does |", "| --- | --- | --- | --- |",
     *(f"| {name} | {origin} | {state(name, origin)} | {cell(text)} |" for name, origin, text in rows), "",
+    "## Plugins that can't work in Phoenix", "", "They are listed so that you can find them, and turning them on does nothing.", "", "| Plugin | Why |", "| --- | --- |",
+    *(f"| {name} | {why} |" for name, why in IMPOSSIBLE.items()), "",
     "## Illegalcord's plugins that aren't here", "", "| Plugin | Why |", "| --- | --- |",
     *(f"| {name} | {why} |" for name, why in sorted(LEFT_OUT.items(), key=lambda item: item[0].lower())),
     f"| {', '.join(DECLINED)} | Declined: they spam, spy on people or take over an account |",

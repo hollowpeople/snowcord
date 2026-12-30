@@ -3453,6 +3453,7 @@ fn typing_tweaks_group_names_and_follow_the_active_composer() {
     use crate::api::state;
     use crate::plugin_api::{extensions, typing_tweaks};
     plugins::natives::register_os();
+    plugins::natives::register("getMentionColor", |args| Ok(if args[0] == "102" { json!("#123456") } else { Value::Null }));
     let mut rig = Rig::new();
     state::reset();
     state::ingest(
@@ -3477,6 +3478,7 @@ fn typing_tweaks_group_names_and_follow_the_active_composer() {
     assert_eq!(current.users.len(), 4);
     assert_eq!(current.users[0].id, 101);
     assert_eq!(current.users[0].role_color.as_deref(), Some("#0000ff"));
+    assert_eq!(current.users[1].role_color.as_deref(), Some("#123456"));
     assert!(
         current.users[0]
             .avatar_url
@@ -9576,7 +9578,19 @@ fn whos_watching_ignores_other_streams_in_the_user_area() {
     state::ingest("RELATIONSHIP_UPDATE", friend);
     rig.after("RELATIONSHIP_UPDATE", friend);
     assert_eq!(panel().unwrap()["tooltip"], "Spectators (2)\nAl\n+1");
-    rig.click("user_area", plugin, "stream-viewers", json!({}));
+    let faces = || all_entries().into_iter().find(|e| e.owner == plugin && e.slot == "user_panel").map(|e| e.meta["node"].clone());
+    let shown = faces().unwrap();
+    assert_valid_ui_node(&shown, plugin);
+    assert_eq!(shown["children"][0]["text"], "Spectators (2)");
+    assert_eq!(shown["children"][1]["children"][0]["tooltip"], "Al");
+    assert_eq!(shown["children"][1]["children"][1]["children"][0]["text"], "+1");
+    settings_model::set("plugins.WhosWatching.showPanel", false);
+    rig.engine.handle(Task::Setting("plugins.WhosWatching.showPanel".into()));
+    assert!(faces().is_none());
+    settings_model::remove("plugins.WhosWatching.showPanel");
+    rig.engine.handle(Task::Setting("plugins.WhosWatching.showPanel".into()));
+    assert!(faces().is_some());
+    rig.click("user_panel", plugin, "stream-viewers", json!({"action":"all"}));
     let node = crate::components::plugin_modal::OPENED
         .lock()
         .unwrap()
@@ -9588,8 +9602,10 @@ fn whos_watching_ignores_other_streams_in_the_user_area() {
     assert_eq!(node["children"][2]["text"], "+1");
     rig.after("STREAM_UPDATE", r#"{"stream_key":"guild:g1:v:100","viewer_ids":[]}"#);
     assert_eq!(panel().unwrap()["tooltip"], "No spectators");
+    assert_eq!(faces().unwrap()["children"][1]["text"], "No spectators");
     rig.after("STREAM_DELETE", r#"{"stream_key":"guild:g1:v:100"}"#);
     assert!(panel().is_none());
+    assert!(faces().is_none());
     rig.disable(plugin);
     state::reset();
 }
