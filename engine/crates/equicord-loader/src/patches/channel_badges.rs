@@ -211,9 +211,8 @@ struct Rows {
     set_id: usize,
     child_call: usize,
     child: usize,
+    text: usize,
     new_div: usize,
-    interior: usize,
-    push: usize,
     style: usize,
 }
 
@@ -255,16 +254,15 @@ fn locate_rows(image: &Image) -> Result<Rows, String> {
         } else if let (Value::Returned(Some(_)), Value::Returned(Some(text))) = (state.argument(0), state.argument(1))
             && texts.contains(&text)
         {
-            return ControlFlow::Break((ins.at, target));
+            return ControlFlow::Break((ins.at, target, text));
         }
         ControlFlow::Continue(())
     });
     let (id_call, set_id) = set_id.ok_or("missing new category ID")?;
-    let (child_call, child) = child.ok_or("missing new category name")?;
-    let [interior, push] = image.callees(child, Callees::CALLS)[..] else {
-        return Err("unknown new div child".into());
-    };
-    if first(style) != Some(interior) {
+    let (child_call, child, text) = child.ok_or("missing new category name")?;
+    // Both borrow the inside of the Div, as the style does, and put an element into it.
+    let inner = image.callees(child, Callees::CALLS);
+    if inner.len() != 2 || inner != image.callees(text, Callees::CALLS) || first(style) != inner.first().copied() {
         return Err("new div layouts disagree".into());
     }
     Ok(Rows {
@@ -274,9 +272,8 @@ fn locate_rows(image: &Image) -> Result<Rows, String> {
         set_id: x86_entry(image, set_id, 4)?,
         child_call,
         child: x86_entry(image, child, 2)?,
+        text: x86_entry(image, text, 2)?,
         new_div,
-        interior,
-        push: x86_entry(image, push, 2)?,
         style,
     })
 }
@@ -416,8 +413,107 @@ unsafe fn channel_id(element: *const u8) -> Option<u64> {
     }
 }
 
+/// What badges are built with. The older rows hold GPUI's elements and the newer ones leyline's, and neither can hold the other's.
+pub(super) trait Canvas {
+    type Div;
+    fn div(&self) -> Self::Div;
+    fn style(&self, div: Self::Div, apply: impl FnOnce(Style)) -> Self::Div;
+    fn child(&self, parent: Self::Div, child: Self::Div) -> Self::Div;
+    fn text(&self, text: SharedString) -> Self::Div;
+    fn avatar(&self, user: u64, name: &str, url: &str) -> Option<Self::Div>;
+    fn tooltip(&self, div: Self::Div, id: &'static str, text: &str) -> Self::Div;
+
+    fn line(&self, apply: impl FnOnce(&Style)) -> Self::Div {
+        self.style(self.div(), |style| {
+            style.put(style.layout.display, 1u8);
+            style.put(style.layout.align_items, 4u8);
+            apply(&style);
+        })
+    }
+
+    fn label(&self, text: SharedString, apply: impl FnOnce(&Style)) -> Self::Div {
+        self.style(self.text(text), |style| {
+            style.px::<1>(style.layout.font_size, 12.0);
+            style.put(style.layout.font_weight, 1u32);
+            style.put(style.layout.font_weight + 4, 700.0f32);
+            style.put(style.layout.text_color, 1u32);
+            style.put(style.layout.text_color + 4, [0.0f32, 0.0, 1.0, 1.0]);
+            apply(&style);
+        })
+    }
+}
+
+impl Canvas for Gpui {
+    type Div = Div;
+
+    fn div(&self) -> Div {
+        self.div()
+    }
+
+    fn style(&self, div: Div, apply: impl FnOnce(Style)) -> Div {
+        self.style(div, apply)
+    }
+
+    fn child(&self, parent: Div, child: Div) -> Div {
+        self.child(parent, child)
+    }
+
+    fn text(&self, text: SharedString) -> Div {
+        self.text_shared(text, 12.0, 700.0, [0.0, 0.0, 1.0, 1.0])
+    }
+
+    fn avatar(&self, user: u64, name: &str, url: &str) -> Option<Div> {
+        notifications::loaded_image(url)
+            .map(|(asset, _)| self.rounded_image(asset, 16.0))
+            .or_else(|| self.native_avatar(user, name, 0))
+    }
+
+    fn tooltip(&self, div: Div, id: &'static str, text: &str) -> Div {
+        self.child(div, self.cover_button(id, text, 0, |_| {}))
+    }
+}
+
+type RowDiv = *mut c_void;
+
+impl Canvas for Rows {
+    type Div = RowDiv;
+
+    fn div(&self) -> RowDiv {
+        // SAFETY: the native function takes nothing and returns a new Div.
+        unsafe { transmute::<usize, unsafe extern "C-unwind" fn() -> RowDiv>(self.new_div)() }
+    }
+
+    fn style(&self, mut div: RowDiv, apply: impl FnOnce(Style)) -> RowDiv {
+        // SAFETY: the native accessor returns the live refinement of this Div, which has GPUI's own layout. It may move the Div.
+        let style = unsafe { transmute::<usize, unsafe extern "C-unwind" fn(*mut RowDiv) -> *mut u8>(self.style)(&mut div) };
+        if let Some(style) = Gpui::style_at(style) {
+            apply(style);
+        }
+        div
+    }
+
+    fn child(&self, parent: RowDiv, child: RowDiv) -> RowDiv {
+        // SAFETY: the parent takes the child, which nothing else holds.
+        unsafe { transmute::<usize, unsafe extern "C-unwind" fn(RowDiv, RowDiv) -> RowDiv>(self.child)(parent, child) }
+    }
+
+    fn text(&self, mut text: SharedString) -> RowDiv {
+        // SAFETY: the new Div takes the string.
+        unsafe { transmute::<usize, unsafe extern "C-unwind" fn(RowDiv, *mut SharedString) -> RowDiv>(self.text)(self.div(), &mut text) }
+    }
+
+    // Pictures and tooltips are GPUI's elements.
+    fn avatar(&self, _: u64, _: &str, _: &str) -> Option<RowDiv> {
+        None
+    }
+
+    fn tooltip(&self, div: RowDiv, _: &'static str, _: &str) -> RowDiv {
+        div
+    }
+}
+
 /// What goes after a channel's name, if anything does.
-fn badges(id: u64) -> Option<Div> {
+fn badges<C: Canvas>(g: &C, id: u64) -> Option<C::Div> {
     remember_view(id);
     let config = CONFIG.read().ok().and_then(|v| v.clone());
     let items = config.as_ref().map(|cfg| cfg.for_channel(id)).unwrap_or_default();
@@ -426,9 +522,7 @@ fn badges(id: u64) -> Option<Div> {
     if items.is_empty() && typing.is_none() && unread.is_none() {
         return None;
     }
-    let g = Gpui;
-    let mut badges = g.style(g.flex(g.div()), |style| {
-        style.put(style.layout.align_items, 4u8);
+    let mut badges = g.line(|style| {
         style.px::<2>(style.layout.gap, 4.8);
         if items.is_empty() {
             style.flex_shrink(0.0);
@@ -438,8 +532,7 @@ fn badges(id: u64) -> Option<Div> {
         }
     });
     for badge in items {
-        let pill = g.style(g.flex(g.div()), |style| {
-            style.put(style.layout.align_items, 4u8);
+        let pill = g.line(|style| {
             style.px::<1>(style.layout.padding, 2.0);
             style.px::<1>(style.layout.padding + 16, 2.0);
             style.px::<1>(style.layout.padding + 8, 8.0);
@@ -450,7 +543,7 @@ fn badges(id: u64) -> Option<Div> {
             style.flex_shrink(1.0);
             style.put(style.layout.overflow, [2u8; 2]);
         });
-        let label = g.style(g.text(&badge.text, 12.0, 700.0, [0.0, 0.0, 1.0, 1.0]), |style| {
+        let label = g.label(SharedString::owned(&badge.text), |style| {
             style.px::<1>(style.layout.min_size, 0.0);
             style.flex_shrink(1.0);
             style.put(style.layout.overflow, [2u8; 2]);
@@ -461,12 +554,11 @@ fn badges(id: u64) -> Option<Div> {
         badges = g.child(badges, g.child(pill, label));
     }
     if let Some(indicator) = typing {
-        badges = g.child(badges, indicator.render(&g));
+        badges = g.child(badges, indicator.render(g));
     }
     if let Some(count) = unread {
-        let color = g.theme_color("brand-500").unwrap_or([0.653, 0.86, 0.65, 1.0]);
-        let badge = g.style(g.flex(g.div()), |style| {
-            style.put(style.layout.align_items, 4u8);
+        let color = Gpui.theme_color("brand-500").unwrap_or([0.653, 0.86, 0.65, 1.0]);
+        let badge = g.line(|style| {
             style.put(style.layout.justify_content, 4u8);
             style.px::<1>(style.layout.min_size, 16.0);
             style.px::<1>(style.layout.size + 8, 16.0);
@@ -476,8 +568,7 @@ fn badges(id: u64) -> Option<Div> {
             style.background(color);
             style.flex_shrink(0.0);
         });
-        let number = g.text_shared(SharedString::owned(&count), 12.0, 700.0, [0.0, 0.0, 1.0, 1.0]);
-        badges = g.child(badges, g.child(badge, number));
+        badges = g.child(badges, g.child(badge, g.label(SharedString::owned(&count), |_| {})));
     }
     Some(badges)
 }
@@ -494,8 +585,8 @@ unsafe extern "C-unwind" fn convert_name(out: *mut [u64; 4], tooltip: *mut u8, l
         return result;
     };
     let _ = std::panic::catch_unwind(|| {
-        let Some(badges) = badges(id) else { return };
         let g = Gpui;
+        let Some(badges) = badges(&g, id) else { return };
         let line = g.style(g.flex(g.div()), |style| {
             style.put(style.layout.align_items, 4u8);
             style.px::<1>(style.layout.min_size, 0.0);
@@ -506,28 +597,6 @@ unsafe extern "C-unwind" fn convert_name(out: *mut [u64; 4], tooltip: *mut u8, l
         g.into_any(g.child(line, badges), out.cast());
     });
     result
-}
-
-type RowDiv = *mut c_void;
-
-/// Adds the badges to a leyline Div.
-fn push_badges(rows: &Rows, mut div: RowDiv, badges: Div) {
-    let mut element = [0u64; 4];
-    Gpui.into_any(badges, element.as_mut_ptr().cast());
-    // SAFETY: this is what the native child function does: it borrows the Div's inside and moves the element into it.
-    unsafe {
-        let interior: unsafe extern "C-unwind" fn(*mut RowDiv) -> *mut c_void = transmute(rows.interior);
-        let push: unsafe extern "C-unwind" fn(*mut c_void, *mut [u64; 4]) = transmute(rows.push);
-        push(interior(&mut div), &mut element);
-    }
-}
-
-fn row_style(rows: &Rows, mut div: RowDiv, apply: impl FnOnce(Style)) {
-    // SAFETY: the native accessor returns the live refinement of this Div, which has GPUI's own layout.
-    let style = unsafe { transmute::<usize, unsafe extern "C-unwind" fn(*mut RowDiv) -> *mut u8>(rows.style)(&mut div) };
-    if let Some(style) = Gpui::style_at(style) {
-        apply(style);
-    }
 }
 
 /// A channel's name in the newer rows. The row lets what this returns grow, so the name and the badges share a line of their own.
@@ -541,17 +610,10 @@ unsafe extern "C-unwind" fn row_name(id: u64, text: *mut u8, font: u16, limited:
         return name;
     }
     std::panic::catch_unwind(|| {
-        let badges = badges(id)?;
-        // SAFETY: a new Div takes the name, which nothing else holds yet.
-        let line = unsafe { transmute::<usize, unsafe extern "C-unwind" fn() -> RowDiv>(rows.new_div)() };
-        row_style(rows, line, |style| {
-            style.put(style.layout.display, 1u8);
-            style.put(style.layout.align_items, 4u8);
-            style.px::<2>(style.layout.gap, 6.4);
-        });
-        row_style(rows, name, |style| style.px::<1>(style.layout.min_size, 0.0));
-        let line = unsafe { transmute::<usize, unsafe extern "C-unwind" fn(RowDiv, RowDiv) -> RowDiv>(rows.child)(line, name) };
-        push_badges(rows, line, badges);
+        let badges = badges(rows, id)?;
+        let line = rows.line(|style| style.px::<2>(style.layout.gap, 6.4));
+        let name = rows.style(name, |style| style.px::<1>(style.layout.min_size, 0.0));
+        let line = rows.child(rows.child(line, name), badges);
         static FIRST: Once = Once::new();
         FIRST.call_once(|| crate::log("ChannelBadges: drew on a newer channel row"));
         Some(line)
@@ -570,19 +632,20 @@ unsafe extern "C-unwind" fn category_id(div: RowDiv, label: *const u8, len: usiz
 /// Puts a category's name in its line, which the arrow follows.
 unsafe extern "C-unwind" fn category_name(line: RowDiv, name: RowDiv) -> RowDiv {
     let rows = ROWS.get().unwrap();
-    // SAFETY: the arguments go on as they came.
-    let line = unsafe { transmute::<usize, unsafe extern "C-unwind" fn(RowDiv, RowDiv) -> RowDiv>(rows.child)(line, name) };
+    let line = rows.child(line, name);
     let id = CATEGORY.take();
-    if gpui::is_ready() && id != 0 {
-        let _ = std::panic::catch_unwind(|| {
-            if let Some(badges) = badges(id) {
-                push_badges(rows, line, badges);
-                static FIRST: Once = Once::new();
-                FIRST.call_once(|| crate::log("ChannelBadges: drew on a newer category row"));
-            }
-        });
+    if !gpui::is_ready() || id == 0 {
+        return line;
     }
-    line
+    std::panic::catch_unwind(|| {
+        let line = rows.child(line, badges(rows, id)?);
+        static FIRST: Once = Once::new();
+        FIRST.call_once(|| crate::log("ChannelBadges: drew on a newer category row"));
+        Some(line)
+    })
+    .ok()
+    .flatten()
+    .unwrap_or(line)
 }
 
 fn install_rows(image: &Image) -> Result<(), String> {
@@ -766,8 +829,7 @@ fn locates_channel_names() {
         ("rows.child_call", rows.child_call),
         ("rows.child", rows.child),
         ("rows.new_div", rows.new_div),
-        ("rows.interior", rows.interior),
-        ("rows.push", rows.push),
+        ("rows.text", rows.text),
         ("rows.style", rows.style),
     ] {
         pins.pin(key, Address(at - image.base));

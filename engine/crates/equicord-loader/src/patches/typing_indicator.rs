@@ -4,8 +4,8 @@ use std::time::Instant;
 
 use serde_json::Value;
 
-use crate::components::gpui::{Div, Gpui, surface_hooks};
-use crate::plugin_api::notifications;
+use super::channel_badges::Canvas;
+use crate::components::gpui::{Gpui, surface_hooks};
 
 static CHANNELS: RwLock<Option<BTreeMap<u64, Arc<Indicator>>>> = RwLock::new(None);
 
@@ -73,41 +73,38 @@ fn dot_opacities(elapsed: Option<u128>) -> [f32; 3] {
 }
 
 impl Indicator {
-    pub(super) fn render(&self, g: &Gpui) -> Div {
-        let mut row = g.style(g.flex(g.div()), |style| {
-            style.put(style.layout.align_items, 4u8);
+    pub(super) fn render<C: Canvas>(&self, g: &C) -> C::Div {
+        let mut row = g.line(|style| {
             style.px::<1>(style.layout.size + 8, 20.0);
             style.flex_shrink(0.0);
         });
-        for (index, (user, name, url)) in self.avatars.iter().enumerate() {
-            let avatar = notifications::loaded_image(url)
-                .map(|(asset, _)| g.rounded_image(asset, 16.0))
-                .or_else(|| g.native_avatar(*user, name, 0));
-            if let Some(avatar) = avatar {
-                let avatar = g.style(avatar, |style| {
-                    if index > 0
-                        && let Some(margin) = style.layout.margin
-                    {
-                        style.px::<1>(margin + 24, -4.0);
-                    }
-                    style.flex_shrink(0.0);
-                });
-                row = g.child(row, avatar);
-            }
+        let mut pictures = 0;
+        for (user, name, url) in &self.avatars {
+            let Some(avatar) = g.avatar(*user, name, url) else { continue };
+            let avatar = g.style(avatar, |style| {
+                if pictures > 0
+                    && let Some(margin) = style.layout.margin
+                {
+                    style.px::<1>(margin + 24, -4.0);
+                }
+                style.flex_shrink(0.0);
+            });
+            pictures += 1;
+            row = g.child(row, avatar);
         }
-        if self.dots {
+        // Without a picture, dots still say that somebody is typing.
+        if self.dots || pictures == 0 {
             static START: OnceLock<Instant> = OnceLock::new();
             let elapsed =
                 surface_hooks::animation_frame().map(|now| now.duration_since(*START.get_or_init(|| now)).as_millis());
-            let mut dots = g.style(g.flex(g.div()), |style| {
-                style.put(style.layout.align_items, 4u8);
+            let mut dots = g.line(|style| {
                 style.px::<2>(style.layout.gap, 2.0);
                 style.px::<1>(style.layout.size + 8, 16.0);
-                if !self.avatars.is_empty() {
+                if pictures > 0 {
                     style.px::<1>(style.layout.padding + 24, 6.0);
                 }
             });
-            let color = g.theme_color("text-default").unwrap_or([0.0, 0.0, 0.8, 1.0]);
+            let color = Gpui.theme_color("text-default").unwrap_or([0.0, 0.0, 0.8, 1.0]);
             for opacity in dot_opacities(elapsed) {
                 let dot = g.style(g.div(), |style| {
                     style.px::<2>(style.layout.size, 6.0);
@@ -120,7 +117,7 @@ impl Indicator {
             }
             row = g.child(row, dots);
         }
-        g.child(row, g.cover_button("channel-typing", &self.tooltip, 0, |_| {}))
+        g.tooltip(row, "channel-typing", &self.tooltip)
     }
 }
 
