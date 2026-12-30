@@ -2,7 +2,7 @@
 
 
 Keep one copy of **Snowcord Launcher.exe** somewhere permanent, such as a folder on your desktop.
-Launcher 0.6.0 and the matching installer use the approved dark split layout, a larger centered ice-blue icon, a serif headline, raised buttons, ambient glow and falling snow. Preferences let you turn off snowfall, glow, interface animations and automatic update checks. Preferences are saved locally; manual update checks remain available. The system headline font is loaded at runtime and is not redistributed.
+Since 0.6.0 the launcher and the matching installer use the approved dark split layout, a larger centered ice-blue icon, a serif headline, raised buttons, ambient glow and falling snow. Preferences let you turn off snowfall, glow, interface animations and automatic update checks. Preferences are saved locally; manual update checks remain available. The system headline font is loaded at runtime and is not redistributed.
 It is a portable Windows launcher. Starting with 0.5.0, it can replace itself after you choose Update launcher; keep it in a writable folder.
 Discord Phoenix must already be installed.
 
