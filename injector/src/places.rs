@@ -170,6 +170,12 @@ impl Places {
         let mut gone = false;
         for file in fs::read_dir(&home).into_iter().flatten().flatten() {
             let name = file.file_name().to_string_lossy().into_owned();
+            // The first Snowcord's own launcher. It takes the shortcuts back whenever it is opened, but while it is open
+            // Windows keeps it, and a later install takes it out.
+            if name.starts_with("legalcord.exe") {
+                let _ = fs::remove_file(file.path());
+                continue;
+            }
             if name == "phoenix.dll" || name.starts_with("phoenix.old") || ["source.tar.gz", "snowcord.ico", "legalcord.ico"].contains(&name.as_str()) {
                 fs::remove_file(file.path()).map_err(|err| format!("Snowcord is in, but the old {name} couldn't be removed: {err}"))?;
                 gone |= name == "phoenix.dll";
@@ -189,7 +195,7 @@ impl Places {
 
     /// Makes the shortcut Snowcord, in the Start menu and on the desktop, or with `make` off removes it. It starts
     /// Discord, which has a fixed place only in Phoenix's own folder. Shortcuts, pins and the start with Windows that
-    /// went through Sunbird's launcher to the old Snowcord then start Discord itself. `folder` stands in for the real
+    /// went to the old Snowcord, through its own launcher or Sunbird's, then start Discord itself. `folder` stands in for the real
     /// folders in tests.
     #[cfg(windows)]
     fn make_shortcuts(&self, make: bool, folder: &str, run: &str) -> io::Result<()> {
@@ -202,11 +208,11 @@ $places = if ($env:SC_FOLDER) { @($env:SC_FOLDER) } else { @([Environment]::GetF
 $pins = if ($env:SC_FOLDER) { @() } else { @(Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar') }
 foreach ($folder in $places) {
     if (-not $folder -or -not (Test-Path -LiteralPath $folder)) { continue }
-    foreach ($name in 'Legalcord', 'Snow Phoenix', 'Snowcord') {
+    foreach ($name in 'Legalcord', 'Legalcord (no plugins)', 'Legalcord (access gate only)', 'Snow Phoenix', 'Snowcord') {
         $file = Join-Path $folder ($name + '.lnk')
         if (-not (Test-Path -LiteralPath $file)) { continue }
         $target = $shell.CreateShortcut($file).TargetPath
-        if ($target -eq $env:SC_LAUNCHER -or $target -eq $env:SC_EXE) { Remove-Item -LiteralPath $file }
+        if ($target -in $env:SC_LAUNCHER, $env:SC_FIRST, $env:SC_EXE) { Remove-Item -LiteralPath $file }
     }
     if ($env:SC_MAKE) {
         $link = $shell.CreateShortcut((Join-Path $folder 'Snowcord.lnk'))
@@ -220,20 +226,23 @@ foreach ($folder in $places + $pins) {
     if (-not $folder -or -not (Test-Path -LiteralPath $folder)) { continue }
     foreach ($file in Get-ChildItem -LiteralPath $folder -Filter '*.lnk') {
         $link = $shell.CreateShortcut($file.FullName)
-        if ($link.TargetPath -ne $env:SC_LAUNCHER -or -not $link.Arguments.Contains($env:SC_OLD)) { continue }
+        $first = $link.TargetPath -eq $env:SC_FIRST
+        if (-not $first -and ($link.TargetPath -ne $env:SC_LAUNCHER -or -not $link.Arguments.Contains($env:SC_OLD))) { continue }
+        if ($link.IconLocation.StartsWith($env:SC_FIRST, 'OrdinalIgnoreCase')) { $link.IconLocation = $env:SC_EXE + ',0' }
         $link.TargetPath = $env:SC_EXE
         $link.Arguments = ''
         $link.WorkingDirectory = Split-Path $env:SC_EXE
         $link.Save()
     }
 }
-$old = (Get-ItemProperty -LiteralPath $env:SC_RUN -ErrorAction SilentlyContinue).Sunbird
-$start = '"' + $env:SC_LAUNCHER + '" "' + $env:SC_OLD + '"'
-if ($old -and $old.StartsWith($start, 'OrdinalIgnoreCase')) {
-    $rest = $old.Substring($start.Length).Trim()
+$starts = @{ Sunbird = '"' + $env:SC_LAUNCHER + '" "' + $env:SC_OLD + '"'; Legalcord = '"' + $env:SC_FIRST + '"'; Snowcord = '"' + $env:SC_FIRST + '"' }
+foreach ($name in $starts.Keys) {
+    $old = (Get-ItemProperty -LiteralPath $env:SC_RUN -ErrorAction SilentlyContinue).$name
+    if (-not $old -or -not $old.StartsWith($starts[$name], 'OrdinalIgnoreCase')) { continue }
+    $rest = $old.Substring($starts[$name].Length).Trim()
     if ($rest.StartsWith('-- ')) { $rest = $rest.Substring(3).Trim() }
     $new = (@(('"' + $env:SC_EXE + '"'), $rest) | Where-Object { $_ }) -join ' '
-    Set-ItemProperty -LiteralPath $env:SC_RUN -Name Sunbird -Value $new
+    Set-ItemProperty -LiteralPath $env:SC_RUN -Name $name -Value $new
 }"#;
         let fixed = self.app() == self.discord.join("app");
         let done = Command::new("powershell.exe")
@@ -242,6 +251,7 @@ if ($old -and $old.StartsWith($start, 'OrdinalIgnoreCase')) {
             .env("SC_EXE", self.exe())
             .env("SC_ICON", format!("{},0", self.home().join("snowcord.ico").display()))
             .env("SC_LAUNCHER", self.launcher())
+            .env("SC_FIRST", self.local.join("Legalcord").join("legalcord.exe"))
             .env("SC_OLD", self.local.join("Legalcord").join("phoenix.dll"))
             .env("SC_FOLDER", folder)
             .env("SC_RUN", run)
@@ -518,11 +528,12 @@ mod tests {
             fs::create_dir_all(folder).unwrap();
         }
         fs::write(home.join("phoenix.dll"), "old").unwrap();
+        fs::write(home.join("legalcord.exe"), "old").unwrap();
         fs::write(home.join("notes.txt"), "the user's").unwrap();
         fs::write(plugins.join("Ours.wasm"), OLD_MARK).unwrap();
         fs::write(plugins.join("Theirs.wasm"), "someone else's").unwrap();
         assert!(places.install(false).unwrap().contains("needed Sunbird is gone"));
-        assert!(!home.join("phoenix.dll").exists() && !plugins.join("Ours.wasm").exists());
+        assert!(!home.join("phoenix.dll").exists() && !home.join("legalcord.exe").exists() && !plugins.join("Ours.wasm").exists());
         assert!(home.join("notes.txt").exists() && plugins.join("Theirs.wasm").exists());
         assert!(!places.install(false).unwrap().contains("Sunbird"));
     }
@@ -576,6 +587,20 @@ mod tests {
         places.make_shortcuts(true, &place, &run).unwrap();
         assert!(shell(&places, &folder, &run, look).ends_with(&format!("run=\"{}\" -- --start-minimized", places.launcher().display())));
         shell(&places, &folder, &run, "Remove-Item $env:T_RUN");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn moves_the_first_launchers_starts_over() {
+        let (sandbox, places) = Sandbox::new("first");
+        let folder = sandbox.0.join("links");
+        fs::create_dir_all(&folder).unwrap();
+        let run = format!(r"HKCU:\Software\SnowcordTestFirst-{}", std::process::id());
+        shell(&places, &folder, &run, "$first = Join-Path (Split-Path $env:T_OLD) 'legalcord.exe'; $s = New-Object -ComObject WScript.Shell; foreach ($n in 'Snowcord', 'Discord Phoenix', 'Legalcord (no plugins)') { $l = $s.CreateShortcut(\"$env:T_FOLDER\\$n.lnk\"); $l.TargetPath = $first; $l.IconLocation = \"$first,0\"; if ($n -like 'Legalcord*') { $l.Arguments = '--no-runtime' }; $l.Save() }; $null = New-Item $env:T_RUN -Force; Set-ItemProperty $env:T_RUN Legalcord ('\"' + $first + '\" -- --start-minimized')");
+        places.make_shortcuts(true, &folder.display().to_string(), &run).unwrap();
+        let look = "$s = New-Object -ComObject WScript.Shell; foreach ($f in Get-ChildItem \"$env:T_FOLDER\\*.lnk\" | Sort-Object Name) { $l = $s.CreateShortcut($f.FullName); $f.BaseName + '=' + (Split-Path $l.TargetPath -Leaf) + $l.Arguments + '|' + (Split-Path $l.IconLocation -Leaf) }; 'run=' + (Get-ItemProperty $env:T_RUN).Legalcord; Remove-Item $env:T_RUN";
+        let want = format!("Discord Phoenix=Discord.exe|Discord.exe,0\nSnowcord=Discord.exe|snowcord.ico,0\nrun=\"{}\" --start-minimized", places.exe().display());
+        assert_eq!(shell(&places, &folder, &run, look), want);
     }
 
     #[cfg(windows)]
