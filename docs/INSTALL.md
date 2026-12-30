@@ -2,7 +2,7 @@
 
 ## Stable v0.1.8
 
-For [v1.0.4 prerelease](#v104-prerelease), use the separate downloads below. These steps cover stable Windows x64. If you already have the stable launcher, skip to **Later updates**.
+For [v1.0.5 prerelease](#v105-prerelease), use the separate downloads below. These steps cover stable Windows x64. If you already have the stable launcher, skip to **Later updates**.
 
 ### First installation - run the installer once
 
@@ -46,13 +46,13 @@ Email: snowcord.inquiry@gmail.com
 
 Use Preferences for snowfall, ambient glow, interface animations and automatic update checks. Manual **Check for updates** remains available when automatic checks are off. These appearance choices are saved locally and shared by the installer and launcher.
 
-## v1.0.4 prerelease
+## v1.0.5 prerelease
 
 Back up your settings first. The stable launcher skips prereleases, so get the installer from the prerelease page.
 
 1. Close Discord Phoenix. Snowcord needs no other program.
 2. Download **Snowcord.Installer.exe** from the
-   [v1.0.4 prerelease](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.4).
+   [v1.0.5 prerelease](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.5).
 3. Run **Snowcord.Installer.exe**, check your Discord Phoenix folder and click **Install Snowcord**.
 4. Start Discord as you always do. **Snowcord Launcher** in the Start menu is there for updates and repairs.
 5. In Discord, open **User Settings → Snowcord Settings → Plugins** and enable only the
