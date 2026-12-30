@@ -768,6 +768,13 @@ fn is_crash_reporter() -> bool {
     std::env::var_os("DISCORD_DESKTOP_CRASH_REPORTER").is_some()
 }
 
+/// Phoenix restarts through a short-lived copy of itself, which looks at the closing Phoenix, waits for it to exit and
+/// starts the next one. Attaching takes seconds: the closing one is gone by then, and the copy quits without starting any.
+#[cfg(any(windows, test))]
+fn is_restart_helper(mut args: impl Iterator<Item = std::ffi::OsString>) -> bool {
+    args.nth(1).is_some_and(|arg| arg == "--phoenix-relaunch")
+}
+
 #[cfg(windows)]
 #[unsafe(no_mangle)]
 pub extern "system" fn DllMain(_module: *mut std::ffi::c_void, reason: u32, _reserved: *mut std::ffi::c_void) -> i32 {
@@ -775,10 +782,15 @@ pub extern "system" fn DllMain(_module: *mut std::ffi::c_void, reason: u32, _res
     const DLL_PROCESS_ATTACH: u32 = 1;
     if reason == DLL_PROCESS_DETACH {
         api::datastore::flush();
-        crash_guard::closed();
+        // The helper exits after the next Phoenix started, and would clear that one's count.
+        if !is_restart_helper(std::env::args_os()) {
+            crash_guard::closed();
+        }
     } else if reason == DLL_PROCESS_ATTACH {
         if is_crash_reporter() {
             std::thread::spawn(|| log(CRASH_REPORTER_IDLE));
+        } else if is_restart_helper(std::env::args_os()) {
+            std::thread::spawn(|| log("this process is Phoenix's restart helper, the loader stays idle"));
         } else if started_by("sunbird.exe") {
             std::thread::spawn(|| log("Sunbird started Phoenix with its own plugins, Snowcord stays idle"));
         } else if first_loader_in_this_process() {
@@ -1116,6 +1128,21 @@ mod startup_timing_tests {
         assert!(matches!(timings.steps.as_slice(), [_, (StartupStep::HookSelfTest, _)]));
         let log = std::fs::read_to_string(home.join("equicord.log")).unwrap_or_default();
         assert!(log.contains("[loader] startup step `hook::self_test` panicked: self test failed (pid "));
+    }
+}
+
+#[cfg(test)]
+mod restart_helper_tests {
+    fn helper(args: &[&str]) -> bool {
+        super::is_restart_helper(args.iter().map(|&arg| arg.into()))
+    }
+
+    #[test]
+    fn only_the_copy_that_restarts_phoenix_is_the_helper() {
+        assert!(helper(&["Discord.exe", "--phoenix-relaunch", "372", "1234"]));
+        assert!(!helper(&["Discord.exe"]));
+        assert!(!helper(&["Discord.exe", "--start-minimized"]));
+        assert!(!helper(&["Discord.exe", "--url", "--phoenix-relaunch"]));
     }
 }
 
