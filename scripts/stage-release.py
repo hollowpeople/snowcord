@@ -60,7 +60,7 @@ def stage(args):
         "assets": [{"name": path.name, "bytes": path.stat().st_size, "sha256": sha(path)} for path in assets],
     }
     (output / "release-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    (output / "SHA256SUMS.txt").write_text("".join(f"{sha(path)}  {path.name}\n" for path in assets), encoding="utf-8")
+    (output / "SHA256SUMS.txt").write_text("".join(f"{sha(path)}  {path.name}\n" for path in assets), encoding="utf-8", newline="\n")
     print(json.dumps(manifest, indent=2))
 
 
