@@ -8,7 +8,7 @@ Plugins, themes and client settings for **Discord Phoenix**, Discord's native Wi
 - **Themes and QuickCSS**, from a link or a file.
 - **One installer and nothing else to set up.** Snowcord 2.0 doesn't use Sunbird.
 - **Bring your plugins with you.** [Import Plugins](docs/INSTALL.md#bring-your-plugins-from-another-client) turns on what you had in Equicord, Illegalcord, Vencord, Nightcord, BetterDiscord and others.
-- **Updates itself.** Snowcord looks for a new version after Discord starts, and uses it from the next start.
+- **Updates itself.** Snowcord looks for a new version after Discord starts, and uses it from the next start. 2.0.0 and 2.1.0 can't: [update those once with the launcher or the installer](docs/INSTALL.md#later-updates).
 - **Crash protection.** If Discord closes within a minute twice in a row, the plugins you added last are turned off.
 
 > [!NOTE]

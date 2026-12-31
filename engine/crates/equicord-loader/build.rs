@@ -74,26 +74,26 @@ fn main() {
         println!("cargo:rustc-env=STARDUST_WORKER={}", worker.display());
     }
 
-    let git_dir = std::process::Command::new("git")
-        .args(["rev-parse", "--git-dir"])
+    // In a linked worktree HEAD is in a folder of its own, and the branches are in the shared one.
+    let git_dirs = std::process::Command::new("git")
+        .args(["rev-parse", "--git-dir", "--git-common-dir"])
         .current_dir(&root)
         .output()
         .ok()
         .filter(|output| output.status.success())
         .map(|output| {
-            let raw = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-            let path = Path::new(&raw);
-            if path.is_absolute() {
-                path.to_path_buf()
-            } else {
-                Path::new(&root).join(path)
-            }
+            String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .map(|line| Path::new(&root).join(line.trim()))
+                .collect::<std::collections::BTreeSet<_>>()
         })
-        .unwrap_or_else(|| Path::new(&root).join("../../.git"));
-    for path in ["HEAD", "refs/heads", "packed-refs"] {
-        // A path that is not there would run this again on every build.
-        if git_dir.join(path).exists() {
-            println!("cargo:rerun-if-changed={}", git_dir.join(path).display());
+        .unwrap_or_else(|| [Path::new(&root).join("../../.git")].into());
+    for git_dir in git_dirs {
+        for path in ["HEAD", "refs/heads", "packed-refs"] {
+            // A path that is not there would run this again on every build.
+            if git_dir.join(path).exists() {
+                println!("cargo:rerun-if-changed={}", git_dir.join(path).display());
+            }
         }
     }
     println!("cargo:rerun-if-env-changed=EQUICORD_GIT_HASH");

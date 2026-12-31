@@ -3177,6 +3177,79 @@
     };
     if (typeof Intl === "undefined") defineLazy("Intl", buildIntl);
 
+    // On Windows, QuickJS gives every date today's offset, so a summer date read in winter comes out an hour early.
+    const EngineDate = Date;
+    const buildDate = () => {
+        const proto = EngineDate.prototype;
+        const { getTime, setTime, getTimezoneOffset } = proto;
+        const SLOT = 900000, DAY = 86400000;
+        const offsets = new Map();
+        const engineOffset = ms => -getTimezoneOffset.call(new EngineDate(ms)) * 60000;
+        const offsetAt = ms => {
+            const slot = Math.floor(ms / SLOT);
+            let offset = offsets.get(slot);
+            if (offset === undefined) {
+                try {
+                    offset = resolveTz(null, slot * SLOT).offsetSeconds * 1000;
+                } catch {
+                    offset = engineOffset(ms);
+                }
+                if (offsets.size >= 1000) offsets.clear();
+                offsets.set(slot, offset);
+            }
+            return offset;
+        };
+        // A time that the clock skips or shows twice counts with the offset from before the change.
+        const toUtc = local => {
+            const before = offsetAt(local - DAY);
+            const after = offsetAt(local + DAY);
+            return offsetAt(local - before) !== before && offsetAt(local - after) === after ? local - after : local - before;
+        };
+        // Of a time that the engine worked out from local parts.
+        const corrected = ms => Number.isNaN(ms) ? ms : toUtc(ms + engineOffset(ms));
+        const replace = (name, method) => Object.defineProperty(proto, name, { value: method, writable: true, configurable: true, enumerable: false });
+        const wrap = (names, then) => names.forEach(name => {
+            const real = proto[name];
+            replace(name, function (...args) {
+                const ms = getTime.call(this);
+                if (Number.isNaN(ms)) return real.apply(this, args);
+                const moved = new EngineDate(ms + offsetAt(ms) - engineOffset(ms));
+                return then(real.apply(moved, args), this, moved, ms);
+            });
+        });
+        wrap(["getFullYear", "getYear", "getMonth", "getDate", "getDay", "getHours", "getMinutes", "getSeconds",
+            "toDateString", "toLocaleString", "toLocaleDateString", "toLocaleTimeString"], value => value);
+        wrap(["toString", "toTimeString"], (text, date, moved, ms) => {
+            const minutes = Math.abs(offsetAt(ms) / 60000);
+            const digits = String(Math.floor(minutes / 60) * 100 + Math.floor(minutes % 60)).padStart(4, "0");
+            return text.replace(/GMT[+-]\d{4}/, `GMT${offsetAt(ms) < 0 ? "-" : "+"}${digits}`);
+        });
+        wrap(["setFullYear", "setYear", "setMonth", "setDate", "setHours", "setMinutes", "setSeconds", "setMilliseconds"],
+            (value, date, moved) => setTime.call(date, corrected(getTime.call(moved))));
+        replace("getTimezoneOffset", function () {
+            const ms = getTime.call(this);
+            return Number.isNaN(ms) ? ms : -offsetAt(ms) / 60000;
+        });
+        const hasZone = /(?:Z|UTC|GMT|[ECMP][SD]T|(?:GMT|:\d\d(?:\.\d+)?)\s*[+-]\d\d:?\d\d)(?:\s*\([^)]*\))?$/i;
+        const onlyDate = /^[+-]?\d{4,6}(?:-\d\d){0,2}$/;
+        const parse = text => {
+            const trimmed = String(text).trim();
+            const ms = EngineDate.parse(trimmed);
+            return hasZone.test(trimmed) || onlyDate.test(trimmed) ? ms : corrected(ms);
+        };
+        const LocalDate = new Proxy(EngineDate, {
+            construct(target, args, newTarget) {
+                if (args.length > 1) args = [corrected(getTime.call(new EngineDate(...args)))];
+                else if (typeof args[0] === "string") args = [parse(args[0])];
+                return Reflect.construct(target, args, newTarget);
+            },
+            get: (target, key, receiver) => key === "parse" ? parse : Reflect.get(target, key, receiver),
+        });
+        replace("constructor", LocalDate);
+        return LocalDate;
+    };
+    defineLazy("Date", buildDate);
+
     return {
         toolboxRows() {
             const { toolboxActions: source } = plugin ?? {};

@@ -25,6 +25,8 @@ Updating is optional. To stay on v0.1.8, don't choose **Update launcher**, **Upd
 
 Open **Snowcord Launcher** and choose **Check for updates**, or use **User Settings → Snowcord Settings → Updater** in Discord. Your settings stay. If you have a 1.0 preview, update the same way.
 
+**2.0.0 and 2.1.0 can't update from inside Discord.** Their updater stops at 10 MB, and Snowcord is larger. Use Snowcord Launcher or the new installer once. Later versions update themselves again.
+
 ## Bring your plugins from another client
 
 In Discord's settings open **Plugins** and press **Import Plugins**. Snowcord looks for Equicord, Illegalcord, Vencord, Vesktop,

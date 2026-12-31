@@ -58,6 +58,8 @@ pub(crate) fn origin(url: &str) -> Result<String> {
 pub(crate) enum Mode {
     External,
     Download,
+    /// Snowcord's own library, which is far larger than anything a plugin fetches.
+    Update,
     #[cfg(not(feature = "quickjs"))]
     Plugin,
 }
@@ -93,6 +95,7 @@ pub(crate) fn send(request: &Value, body: Option<(Vec<u8>, &'static str)>, mode:
     let (timeout, limit) = match mode {
         #[cfg(not(feature = "quickjs"))]
         Mode::Plugin => (Duration::from_millis(1500), 2 << 20),
+        Mode::Update => (Duration::from_secs(600), 256 << 20),
         _ => (Duration::from_secs(15), 10 << 20),
     };
     let follow = matches!(mode, Mode::Download)
@@ -132,7 +135,10 @@ pub(crate) fn send(request: &Value, body: Option<(Vec<u8>, &'static str)>, mode:
     Ok(Response {
         status,
         headers,
-        text: String::from_utf8_lossy(&bytes).into_owned(),
+        text: match mode {
+            Mode::Update => String::new(),
+            _ => String::from_utf8_lossy(&bytes).into_owned(),
+        },
         bytes,
     })
 }
@@ -156,6 +162,22 @@ mod tests {
         ] {
             assert!(origin(url).is_err(), "{url}");
         }
+    }
+
+    #[test]
+    fn an_update_may_be_larger_than_what_plugins_fetch() {
+        const SIZE: usize = 90 << 20;
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let input = json!({"path":format!("http://{}/snowcord.dll", server.server_addr())});
+        let fixture = std::thread::spawn(move || {
+            for _ in 0..2 {
+                let req = server.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
+                let _ = req.respond(tiny_http::Response::from_data(vec![7; SIZE]));
+            }
+        });
+        assert_eq!(send(&input, None, Mode::Update).unwrap().bytes.len(), SIZE);
+        assert!(send(&input, None, Mode::External).is_err());
+        fixture.join().unwrap();
     }
 
     #[test]
