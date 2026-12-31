@@ -45,6 +45,10 @@ pub fn clear_active_channel() {
     LAST_GUILD_ID.store(0, Ordering::Relaxed);
 }
 
+pub fn active_guild() -> u64 {
+    LAST_GUILD_ID.load(Ordering::Relaxed)
+}
+
 #[allow(dead_code)]
 pub fn record_active_guild(guild_id: u64) {
     if is_snowflake(guild_id) {

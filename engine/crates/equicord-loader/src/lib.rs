@@ -378,6 +378,8 @@ fn on_attach() {
         {
             status.push(patches::quick_switcher::install(host));
             checkpoint("quick_switcher");
+            status.push(patches::role_colors::install(host));
+            checkpoint("role_colors");
         }
         #[cfg(any(target_os = "macos", target_arch = "aarch64"))]
         {

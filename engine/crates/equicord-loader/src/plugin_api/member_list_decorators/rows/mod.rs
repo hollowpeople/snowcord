@@ -511,6 +511,8 @@ pub fn install(image: &Image) -> String {
         describe("DM names", install_dm(image)),
         #[cfg(all(windows, target_arch = "x86_64"))]
         describe("voice users", voice::install(image)),
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        describe("voice names", voice::names()),
     ];
     format!("member_list_decorators: {}", installed.join(", "))
 }

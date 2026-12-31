@@ -1154,6 +1154,8 @@ declare namespace Equicord {
         openGoLive?(channelId: string): boolean;
         /** Opens Discord's own quick switcher, or closes it when it is open. */
         openQuickSwitcher?(): boolean;
+        /** Set when mentions in messages take role colors by themselves. */
+        roleColorMentions?(): boolean;
         selfVoiceState?(): { mute: boolean; deaf: boolean } | null;
         /** Toggles self mute or self deafen the way Phoenix's keybinds do. False when it can't. */
         toggleSelfMute?(): boolean;

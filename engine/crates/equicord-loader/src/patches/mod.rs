@@ -86,6 +86,8 @@ pub mod image_filename;
 pub mod instant_screenshare;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub mod quick_switcher;
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub mod role_colors;
 #[cfg(windows)]
 pub mod krisp;
 pub(crate) mod leyline;

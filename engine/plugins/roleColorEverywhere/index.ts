@@ -58,7 +58,8 @@ definePlugin({
     settings,
 
     start() {
-        addMentionAccessory("RoleColorEverywhere");
+        // Phoenix's own mentions take the color, and only an older one needs the names again below the message.
+        if (!equicord.native.roleColorMentions) addMentionAccessory("RoleColorEverywhere");
         refreshMessageAccessories();
     },
 

@@ -187,7 +187,7 @@ The ones marked `partly` have something missing. [Equicord-2's own list](engine/
 | IgnoreCalls | Equicord | partly | Allows you to ignore calls from specific users or dm groups. |
 | IGP | Snowcord |  | Snowcord PGP encryption. |
 | ILoveSpam | Vencord | partly | Do not hide messages from 'likely spammers' |
-| ImageFilename | Vencord | partly | Show image filenames and GIF links in the message hover menu. |
+| ImageFilename | Vencord | partly | Display the file name of images & GIFs as a tooltip when hovering over them |
 | ImageLink | Vencord | partly | Never hide image links in messages, even if it's the only content |
 | ImageZoom | Vencord | partly | Inspect images and GIF frames with a movable magnifying lens. |
 | ImplicitRelationships | Vencord | partly | Shows people you interact with who are outside your friends list. |
@@ -306,7 +306,7 @@ The ones marked `partly` have something missing. [Equicord-2's own list](engine/
 | ReplaceGoogleSearch | Vencord | partly | Replaces the Google search with different Engine(s) |
 | ReplyPingControl | Equicord |  | Control whether to always or never get pinged on message replies, with whitelist and blacklist features |
 | ReplyTimestamp | Vencord | partly | Shows a timestamp on replied-message previews |
-| RevealAllSpoilers | Vencord | partly | Ctrl-click a message to reveal its text spoilers. Hold Shift to include loaded messages. |
+| RevealAllSpoilers | Vencord | partly | Reveal all spoilers in a message by Ctrl-clicking it, or in the chat with Ctrl+Shift-click. Text only: covered pictures stay covered. Another Ctrl-click covers them again. |
 | ReverseImageSearch | Vencord | partly | Adds ImageSearch to image context menus |
 | ReviewDB | Vencord, changed by Equicord | partly | Review other users (Adds a new settings to profiles) |
 | RichMagnetLinks | Equicord | partly | Renders magnet links like message links |

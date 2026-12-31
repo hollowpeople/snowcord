@@ -231,7 +231,11 @@ extern "C-unwind" fn role_header_detour(
         usize,
         usize,
     ) -> usize = unsafe { std::mem::transmute(ROLE_HEADER_TRAMP.load(Ordering::Acquire)) };
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    super::role_colors::HEADER.set((a, b));
     let header = original(a, b, c, d, e, f, g, h, i, j, k, l);
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    super::role_colors::HEADER.set((0, 0));
     let Some(native) = better_activities::native().filter(|_| hides_headers()) else {
         return header;
     };
@@ -254,6 +258,10 @@ pub fn install(image: &Image) -> String {
         return refusal;
     }
     let _ = ACTIVITY.set(targets.activity);
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    let colors = super::role_colors::install_headers(image, targets.header_builder, native.push_element);
+    #[cfg(not(all(windows, target_arch = "x86_64")))]
+    let colors = "role headers not colored";
     // SAFETY: `hookable` matched the argument counts of both detours and the builder's return value.
     match unsafe {
         Hook::install_all(&[
@@ -270,7 +278,7 @@ pub fn install(image: &Image) -> String {
         ])
     } {
         Ok(()) => format!(
-            "NoRoleHeaders: hooked header_height at {:#x} and header_builder at {:#x}",
+            "NoRoleHeaders: hooked header_height at {:#x} and header_builder at {:#x}, {colors}",
             targets.height_fn - image.base,
             targets.header_builder - image.base,
         ),

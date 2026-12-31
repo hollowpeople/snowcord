@@ -192,6 +192,14 @@ fn edit_color(author: &str, has_role_color: bool) -> Option<[f32; 4]> {
     .then_some(entry.color)
 }
 
+/// The color of a user's name where Discord shows none, given that of their highest role.
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(crate) fn name_color(user: &str, in_guild: bool, role: Option<u32>) -> Option<u32> {
+    let custom = COLORS.read().unwrap_or_else(|err| err.into_inner()).get(user).copied();
+    let custom = custom.or_else(|| in_guild.then(|| edit_color(user, role.is_some())).flatten());
+    custom.map(|[h, s, l, _]| crate::components::theme_engine::hsl_to_rgba_u32(h * 360.0, s, l, 255) >> 8).or(role)
+}
+
 fn mention_color(args: &serde_json::Value) -> Result<serde_json::Value, String> {
     let user = args[0].as_str().ok_or("getMentionColor expects a user ID")?;
     let custom = COLORS.read().unwrap_or_else(|err| err.into_inner()).get(user).copied();
