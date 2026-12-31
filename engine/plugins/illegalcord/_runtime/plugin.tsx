@@ -28,7 +28,12 @@ const surface = (make, changed) => {
 /** A component drawn in the settings: one surface for as long as the plugin runs. */
 export function settingsSurface(make) {
     let made;
-    const get = () => made && live.has(made) ? made : made = surface(make(), () => equicord.refreshSettingsTab());
+    const get = () => {
+        if (made && live.has(made)) return made;
+        made = surface(make(), () => equicord.refreshSettingsTab());
+        made.page = true;
+        return made;
+    };
     return { render: () => get().render(), onAction: (action, value) => get().action(action, value), };
 }
 
@@ -343,7 +348,7 @@ export function decoration(output) {
     const walk = host => {
         for (const child of host.children) {
             if (typeof child === "string") found.push({ text: child });
-            else if (child.tag === "svg") found.push({ icon: iconPath(() => React.createElement("svg", { ...child.props })), size: Math.min(24, Math.max(8, Number(child.props.width) || 16)), color: child.props.fill && !/current/i.test(child.props.fill) ? child.props.fill : undefined, tooltip: child.props["aria-label"] ?? host.props.title });
+            else if (child.tag === "svg") found.push({ icon: iconPath(React.createElement("svg", { ...child.props })), size: Math.min(24, Math.max(8, Number(child.props.width) || 16)), color: child.props.fill && !/current/i.test(child.props.fill) ? child.props.fill : undefined, tooltip: child.props["aria-label"] ?? host.props.title });
             else if (child.tag === "img") found.push({ icon: child.props.src, size: Math.min(24, Math.max(8, Number(child.props.width) || 16)), tooltip: child.props.title ?? child.props.alt });
             else walk(child);
         }

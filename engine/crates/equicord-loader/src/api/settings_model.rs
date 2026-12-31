@@ -465,6 +465,7 @@ pub fn write_quiet(key: &str, value: Option<Value>) {
     let text = text_of(&values);
     drop(values);
     save_logged(&text);
+    crate::bridge::ui_cache::setting_changed();
 }
 
 pub fn on_change(listener: fn(&str)) {
@@ -478,6 +479,7 @@ fn notify(key: &str) {
     for listener in listeners {
         listener(key);
     }
+    crate::bridge::ui_cache::setting_changed();
 }
 
 // Equicord's isSafeObject.

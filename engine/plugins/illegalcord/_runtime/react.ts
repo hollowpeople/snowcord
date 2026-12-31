@@ -132,10 +132,10 @@ export function usePolled(get: () => any, equal = Object.is, deps?: any[], store
     };
     useEffect(() => {
         const poll = () => cell.poll();
-        owner.polls.add(poll);
+        owner.watch(poll);
         stores.forEach(store => store?.addChangeListener?.(poll));
         return () => {
-            owner.polls.delete(poll);
+            owner.unwatch(poll);
             stores.forEach(store => store?.removeChangeListener?.(poll));
         };
     }, []);
@@ -224,14 +224,31 @@ function unmount(instance: Instance) {
     instance.object?.componentWillUnmount?.();
 }
 
+/** The roots with something to poll. They share one timer, and there is none while nothing needs it. */
+const polling = new Set<Root>();
+let poller: number | undefined;
+function keepPolling() {
+    if (polling.size) poller ??= setInterval(() => [...polling].forEach(one => one.poll()), 500);
+    else if (poller !== undefined) {
+        clearInterval(poller);
+        poller = undefined;
+    }
+}
+/** Drawn at least this often to see that it is still open. Phoenix does not tell when a page closes. */
+const CHECK_OPEN = 10_000;
+const GONE = 2_000;
+
 export class Root {
     effects: (() => void)[] = [];
-    polls = new Set<() => void>();
+    /** Whether it is on a page that can close without a word. */
+    page = false;
+    private polls = new Set<() => void>();
+    private drawnAt = 0;
+    private askedAt = 0;
     private top = new Instance(null);
     private pass = 0;
     private queued = false;
     private closed = false;
-    private poller?: number;
     private readonly start = `${(++roots).toString(36)}`;
 
     constructor(public element: any, private readonly changed: () => void) { }
@@ -241,11 +258,48 @@ export class Root {
         this.queued = true;
         setTimeout(() => {
             this.queued = false;
-            if (!this.closed) this.changed();
+            this.ask();
         }, 0);
     }
 
+    private ask() {
+        if (this.closed) return;
+        this.askedAt ||= Date.now();
+        this.changed();
+    }
+
+    watch(poll: () => void) {
+        this.polls.add(poll);
+        polling.add(this);
+        keepPolling();
+    }
+
+    unwatch(poll: () => void) {
+        this.polls.delete(poll);
+        if (!this.polls.size) this.rest();
+    }
+
+    private rest() {
+        polling.delete(this);
+        keepPolling();
+    }
+
+    poll() {
+        const now = Date.now();
+        // It asked to be drawn and was not, so nobody sees it. Drawing it again wakes it.
+        if (this.askedAt && now - this.askedAt > GONE) return this.rest();
+        this.polls.forEach(poll => poll());
+        if (this.page && !this.askedAt && now - this.drawnAt > CHECK_OPEN) this.ask();
+    }
+
     render(): Host {
+        if (this.polls.size && !polling.has(this)) {
+            this.polls.forEach(poll => poll());
+            polling.add(this);
+            keepPolling();
+        }
+        this.askedAt = 0;
+        this.drawnAt = Date.now();
         const host: Host = { tag: "div", props: {}, children: [], path: "" };
         const outer = root;
         root = this;
@@ -263,15 +317,15 @@ export class Root {
                 try { effect(); } catch (err) { console.error(err); }
             }
         }, 0);
-        if (this.poller === undefined) this.poller = setInterval(() => this.polls.forEach(poll => poll()), 500);
         return host;
     }
 
     close() {
         if (this.closed) return;
         this.closed = true;
-        clearInterval(this.poller);
         unmount(this.top);
+        this.polls.clear();
+        this.rest();
     }
 
     private sweep(instance: Instance) {

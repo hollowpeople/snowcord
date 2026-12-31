@@ -60,7 +60,7 @@ const settings = definePluginSettings({
 // ─── State ────────────────────────────────────────────────────────────
 
 let overlay: LockState | null = null;
-let animation: ReturnType<typeof setInterval> | null = null;
+let animation: ReturnType<typeof setTimeout> | null = null;
 let inactiveTimer: ReturnType<typeof setTimeout> | null = null;
 
 // tracks what's already been unlocked this session
@@ -110,6 +110,7 @@ function unlock() {
 
     if (overlay) {
         overlay.leftAt = Date.now();
+        stir();
         setTimeout(() => {
             removeOverlay();
             onActivity();
@@ -185,16 +186,33 @@ function createOverlay() {
     };
     attempts = 0;
     lockUntil = 0;
-    animation ??= setInterval(draw, 16);
     draw(true);
+    stir();
 }
 
 function removeOverlay() {
     overlay = null;
-    if (animation) { clearInterval(animation); animation = null; }
+    if (animation) { clearTimeout(animation); animation = null; }
     equicord.ui.overlay.draw([]);
 }
 
+/** Draws at the speed of a screen for a second after something happened. Then only the caret blinks, every 530 ms. */
+function stir() {
+    movedAt = Date.now();
+    animate();
+}
+
+function animate() {
+    if (animation) clearTimeout(animation);
+    animation = setTimeout(() => {
+        animation = null;
+        if (!overlay) return;
+        draw();
+        animate();
+    }, Date.now() - movedAt < 1500 ? 16 : 106);
+}
+
+let movedAt = 0;
 let view = { width: 0, height: 0 };
 let drawn = "";
 
@@ -220,6 +238,7 @@ function showError(msg: string) {
     const shown = overlay;
     shown.error = msg;
     const at = shown.errorAt = Date.now();
+    stir();
     setTimeout(() => {
         if (shown.errorAt !== at) return;
         shown.error = "";
@@ -252,12 +271,14 @@ function typeKey({ key, keyChar, ctrl, meta, alt }: Equicord.KeyEvent) {
     else if (key === "v" && ctrl) overlay.value += equicord.native.readClipboard?.()?.replace(/[\r\n]/g, "") ?? "";
     else if (keyChar && (!ctrl && !meta || alt) && keyChar >= " ") overlay.value += keyChar;
     overlay.value = overlay.value.slice(0, 256);
+    stir();
 }
 
 function onPointer({ type, x, y }: Equicord.OverlayPointer) {
     if (!overlay) return;
     const { arrow } = lockScreen.areas(overlay, view);
     const over = type !== "leave" && x >= arrow.x && x < arrow.x + arrow.width && y >= arrow.y && y < arrow.y + arrow.height;
+    if (overlay.hovered !== over) stir();
     overlay.hovered = over;
     if (over && type === "down") tryUnlock();
 }

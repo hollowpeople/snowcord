@@ -5,6 +5,7 @@ pub(crate) use scene::vector;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -174,6 +175,25 @@ pub(crate) fn update(owner: &str, frame: &str) -> String {
     answer
 }
 
+/// Each picture makes Discord draw its whole window again, so one that repeats does that once a second at most.
+fn same_as_drawn(owner: &str, frame: &str) -> bool {
+    static DRAWN: Mutex<BTreeMap<String, (String, Instant)>> = Mutex::new(BTreeMap::new());
+    let mut drawn = DRAWN.lock().unwrap_or_else(|e| e.into_inner());
+    if drawn.get(owner).is_some_and(|(last, at)| last == frame && at.elapsed() < Duration::from_secs(1)) {
+        return true;
+    }
+    drawn.insert(owner.to_owned(), (frame.to_owned(), Instant::now()));
+    false
+}
+
+#[test]
+fn a_picture_that_repeats_is_not_drawn_again_at_once() {
+    assert!(!same_as_drawn("OverlayTest", "[1]"));
+    assert!(same_as_drawn("OverlayTest", "[1]"));
+    assert!(!same_as_drawn("OverlayTest", "[2]"));
+    assert!(!same_as_drawn("AnotherTest", "[2]"));
+}
+
 fn accept(owner: &str, frame: &str) -> String {
     #[cfg(test)]
     if let (true, Some([width, height])) = (frame.is_empty(), *tests::VIEWPORT.lock().unwrap()) {
@@ -221,7 +241,10 @@ fn accept(owner: &str, frame: &str) -> String {
                 return "true".into();
             }
         } else {
-            frames.insert(owner.to_owned(), Arc::new(items));
+            let known = frames.insert(owner.to_owned(), Arc::new(items)).is_some();
+            if same_as_drawn(owner, frame) && known {
+                return "true".into();
+            }
         }
     }
     if VIEW.load(Ordering::Acquire) != 0 && !QUEUED.swap(true, Ordering::AcqRel) {

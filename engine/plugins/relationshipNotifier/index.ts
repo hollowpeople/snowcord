@@ -312,7 +312,7 @@ definePlugin({
             if (!settings.store.roles || !previous || name == null) return;
             const removed = previous.filter(id => !roles.includes(id) && !selfRemovedRoles.delete(`${guild_id}:${id}`));
             if (!removed.length) return;
-            const guildRolesList: { id: string; name: string; }[] = GuildStore.getGuild(guild_id)?.roles ?? [];
+            const guildRolesList: { id: string; name: string; }[] = GuildStore.getGuildField(guild_id, "roles") ?? [];
             const names = removed.map(id => `"${guildRolesList.find(r => r.id === id)?.name ?? id}"`);
             notify(`You lost the role(s) ${names.join(", ")} in ${name}`, undefined, guildIcons.get(guild_id));
         },

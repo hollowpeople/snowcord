@@ -71,10 +71,13 @@
         }
     };
 
+    const TAKES_NOTHING = /^(?:async\s*)?(?:function\s*)?(?!async\b|function\b|get\b|set\b|static\b)[\w$]*\s*\(\s*\)\s*(?:=>|\{(?!\s*\[native code\]))/;
     const listen = kind => (event, handler) => {
         if (typeof event !== "string" || typeof handler !== "function") throw new TypeError("expected an event name and a function");
         const map = handlers[kind];
-        const entry = { handler, warned: false };
+        // A handler that takes nothing needs no copy of the data. One with rest or default parameters is not seen as such.
+        const plain = kind === "after" && handler.length === 0 && TAKES_NOTHING.test(handler) && !String(handler).includes("arguments");
+        const entry = { handler, warned: false, plain };
         if (!map.has(event)) {
             map.set(event, new Set());
             host.subscribe(kind, event);
@@ -697,6 +700,8 @@
         user: id => queryStore("user", String(id)),
         guild: id => queryStore("guild", String(id)),
         guilds: () => queryStore("guilds") ?? [],
+        guildIds: () => queryStore("guildIds") ?? [],
+        guildField: (id, field) => queryStore("guildField", id, field),
         guildSettings: () => queryStore("guildSettings") ?? [],
         channel: id => queryStore("channel", String(id)),
         channels: guildId => queryStore("channels", guildId ? String(guildId) : "") ?? [],
@@ -707,6 +712,7 @@
         windowFocused: () => queryStore("windowFocused") ?? true,
         relationship: userId => queryStore("relationship", String(userId)),
         friends: () => queryStore("relationships", "1") ?? [],
+        onlineFriends: () => queryStore("onlineFriends") ?? [],
         blocked: () => queryStore("relationships", "2") ?? [],
         pendingRequests: () => [...(queryStore("relationships", "3") ?? []), ...(queryStore("relationships", "4") ?? [])],
         voiceState: userId => queryStore("voiceState", String(userId)),
@@ -3466,7 +3472,7 @@
                 ? (event === "equicord:out:*" ? [] : handlers.after.get("equicord:out:*") ?? [])
                 : (event.startsWith("equicord:") ? [] : handlers.after.get("*") ?? []);
             const listed = [...handlers.after.get(event) ?? [], ...wildcard];
-            for (const { handler } of listed) guard(event, () => handler(JSON.parse(json), event));
+            for (const { handler, plain } of listed) guard(event, () => plain ? handler() : handler(JSON.parse(json), event));
         },
         timer(id) {
             const timer = timers.get(id);

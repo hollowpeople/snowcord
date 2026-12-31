@@ -1943,6 +1943,9 @@ declare const equicord: {
         user(id: string): Record<string, any> | undefined;
         guild(id: string): Record<string, any> | undefined;
         guilds(): Record<string, any>[];
+        guildIds(): string[];
+        /** One field of a server, without reading the rest, which can be megabytes. */
+        guildField(id: string, field: string): any;
         guildSettings(): Record<string, any>[];
         channel(id: string): Record<string, any> | undefined;
         channels(guildId?: string): Record<string, any>[];
@@ -1955,6 +1958,7 @@ declare const equicord: {
         windowFocused(): boolean;
         relationship(userId: string): Record<string, any> | undefined;
         friends(): Record<string, any>[];
+        onlineFriends(): string[];
         blocked(): Record<string, any>[];
         pendingRequests(): Record<string, any>[];
         voiceState(userId: string): Record<string, any> | undefined;

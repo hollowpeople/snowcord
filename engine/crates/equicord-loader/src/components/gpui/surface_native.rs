@@ -550,14 +550,11 @@ mod runtime {
                         crate::plugin_api::badges::row::append_directory(div.cast(), app, id, key);
                     }
                     let scope = track.then(|| {
-                        surface_css::enter(inter as usize, id, drawable as usize, &[], || {
-                            sites
-                                .children
-                                .map(|field| {
-                                    let div = drawable.add(ancestry.interactivity - sites.div_interactivity);
-                                    super::super::surface_layers::child_positions(div.cast(), field)
-                                })
-                                .unwrap_or_default()
+                        surface_css::enter(inter as usize, id, drawable as usize, &[], |into| {
+                            if let Some(field) = sites.children {
+                                let div = drawable.add(ancestry.interactivity - sites.div_interactivity);
+                                super::super::surface_layers::child_drawables(div.cast(), field, into);
+                            }
                         })
                     });
                     if surface_css::has_child_rules()

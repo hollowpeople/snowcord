@@ -1,6 +1,7 @@
-use std::cell::RefCell;
-use std::collections::BTreeMap;
-use std::sync::RwLock;
+use std::cell::{Cell, OnceCell, RefCell};
+use std::collections::{BTreeMap, HashMap};
+use std::rc::Rc;
+use std::sync::{Arc, LazyLock, RwLock};
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
 
 use cssparser::{
@@ -12,13 +13,11 @@ use super::surface_style::{self as style, PropertyValue, SurfaceStyle};
 use super::surface_transition::{self, Property, Timing};
 use crate::api::styles::resolve_css_vars;
 
+#[cfg(test)]
+mod perf;
+
 static REVISION: AtomicU64 = AtomicU64::new(0);
-static STYLESHEET: RwLock<Stylesheet> = RwLock::new(Stylesheet {
-    rules: Vec::new(),
-    variables: Vec::new(),
-    root: BTreeMap::new(),
-    styles_ids: false,
-});
+static STYLESHEET: LazyLock<RwLock<Stylesheet>> = LazyLock::new(Default::default);
 static NEEDS_ANCESTRY: AtomicBool = AtomicBool::new(false);
 static NEEDS_POSITION: AtomicBool = AtomicBool::new(false);
 static NEEDS_HOVER: AtomicBool = AtomicBool::new(false);
@@ -37,17 +36,55 @@ static AVATAR_VARIABLES: AtomicBool = AtomicBool::new(false);
 static HAS_COMPONENTS: AtomicBool = AtomicBool::new(false);
 static ACTIVE_PARTS: AtomicU16 = AtomicU16::new(0);
 static HAS_PICTURES: AtomicBool = AtomicBool::new(false);
+static READS_ABSOLUTE: AtomicBool = AtomicBool::new(false);
+static READS_HOVER_CONTENT: AtomicBool = AtomicBool::new(false);
 const MAX_SELECTOR_DEPTH: usize = 32;
 const MAX_PSEUDO_DEPTH: usize = 8;
 const MAX_ANCESTORS: usize = 256;
 
 thread_local! {
     static ANCESTORS: RefCell<Vec<Element>> = const { RefCell::new(Vec::new()) };
+    // Every element of a frame is entered a few times, so its two buffers are used again.
+    static SPARE: RefCell<Vec<(String, Vec<usize>)>> = const { RefCell::new(Vec::new()) };
+    static WORKED_OUT: RefCell<WorkedOut> = RefCell::default();
+}
+
+/// What the last frames worked out with variables, as the next one asks the same for the same elements.
+#[derive(Default)]
+struct WorkedOut {
+    /// The stylesheet it is from.
+    sheet: u64,
+    /// By the inherited variables and what the element sets itself. Those a key names by address are kept, so that nothing else gets it.
+    inherited: FastMap<(usize, Variables), [Arc<Variables>; 2]>,
+    /// How many variables those are together.
+    held: usize,
+    /// By the declaration and the variables it was read with.
+    values: FastMap<(usize, usize), (Arc<Variables>, Rc<Option<PropertyValue>>)>,
+}
+
+type FastMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<twox_hash::XxHash64>>;
+const MAX_INHERITED: usize = 1024;
+/// About 10 MB.
+const MAX_HELD: usize = 1 << 16;
+const MAX_VALUES: usize = 8192;
+
+impl WorkedOut {
+    fn with<T>(sheet: &Stylesheet, work: impl FnOnce(&mut Self) -> T) -> T {
+        WORKED_OUT.with_borrow_mut(|known| {
+            let full = known.inherited.len() >= MAX_INHERITED || known.held >= MAX_HELD || known.values.len() >= MAX_VALUES;
+            if known.sheet != sheet.serial || full {
+                *known = Self { sheet: sheet.serial, ..Self::default() };
+            }
+            work(known)
+        })
+    }
 }
 
 #[derive(Default)]
 struct Element {
-    children: BTreeMap<usize, (usize, usize)>,
+    children: Vec<usize>,
+    /// Where the search for the next child starts, as children are entered in order.
+    next_child: Cell<usize>,
     identity: usize,
     id: String,
     attributes: Variables,
@@ -58,6 +95,34 @@ struct Element {
     last_child_hover: bool,
     pointer_events: Option<bool>,
     own: bool,
+    /// This element or one around it is a plugin's own.
+    within_own: bool,
+    /// What an element inside this one inherits, worked out when first asked for.
+    variables: OnceCell<Arc<Variables>>,
+}
+
+impl Element {
+    /// The place of a child among its siblings, from the start and from the end.
+    fn position(&self, drawable: usize) -> Option<(usize, usize)> {
+        if drawable == 0 {
+            return None;
+        }
+        let count = self.children.len();
+        let from = self.next_child.get();
+        let index = (from..count).chain(0..from.min(count)).find(|&index| self.children[index] == drawable)?;
+        self.next_child.set(index + 1);
+        Some((index + 1, count - index))
+    }
+}
+
+fn leave(path: &mut Vec<Element>, depth: usize) {
+    SPARE.with_borrow_mut(|spare| {
+        for element in path.drain(depth..) {
+            if spare.len() < MAX_ANCESTORS {
+                spare.push((element.id, element.children));
+            }
+        }
+    });
 }
 
 // Stateful Divs can resolve again during paint without their layout ancestors.
@@ -115,7 +180,7 @@ impl Drop for ElementScope {
             PAINT_CACHE.set(None);
             ANCESTORS.with_borrow_mut(|ancestors| {
                 let hover = ancestors.last().is_some_and(|child| child.id == "mana-tracked-hover");
-                ancestors.truncate(depth);
+                leave(ancestors, depth);
                 if let Some(parent) = ancestors.last_mut() {
                     parent.last_child_hover = hover;
                 }
@@ -221,7 +286,7 @@ impl Part {
     }
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq)]
 pub(super) struct State {
     pub(super) native_key: Option<u64>,
     pub(super) part: Part,
@@ -271,7 +336,7 @@ pub(super) fn enter(
     id: &str,
     drawable: usize,
     components: &[&str],
-    children: impl FnOnce() -> BTreeMap<usize, (usize, usize)>,
+    children: impl FnOnce(&mut Vec<usize>),
 ) -> ElementScope {
     if ANCESTORS.with_borrow(|ancestors| ancestors.last().is_some_and(|last| last.identity == identity)) {
         return ElementScope(None);
@@ -285,7 +350,9 @@ pub(super) fn enter(
         let depth = ancestors.len();
         let position = ancestors
             .last()
-            .and_then(|parent| parent.children.get(&drawable).copied());
+            .and_then(|parent| parent.position(drawable));
+        let within_own = ancestors.last().is_some_and(|parent| parent.within_own);
+        let own = super::surface_refs::is_own(identity);
         if !components.is_empty() {
             let seen = ancestors.iter().filter(|node| node.state.component).count();
             for name in components.iter().skip(seen) {
@@ -295,18 +362,23 @@ pub(super) fn enter(
                         component: true,
                         ..State::default()
                     },
+                    within_own,
                     ..Element::default()
                 });
             }
         }
+        let (mut name, mut inside) = SPARE.with_borrow_mut(Vec::pop).unwrap_or_default();
+        name.clear();
+        name.push_str(id);
+        inside.clear();
+        if NEEDS_POSITION.load(Ordering::Acquire) {
+            children(&mut inside);
+        }
         ancestors.push(Element {
-            children: if NEEDS_POSITION.load(Ordering::Acquire) {
-                children()
-            } else {
-                BTreeMap::new()
-            },
+            children: inside,
+            next_child: Cell::new(0),
             identity,
-            id: id.to_owned(),
+            id: name,
             attributes,
             inline,
             state: State {
@@ -317,7 +389,9 @@ pub(super) fn enter(
             profile_width: None,
             last_child_hover: false,
             pointer_events: None,
-            own: super::surface_refs::is_own(identity),
+            own,
+            within_own: within_own || own,
+            variables: OnceCell::new(),
         });
         depth
     });
@@ -548,6 +622,12 @@ impl Selector {
                 Relation::Descendant => ancestors.iter().rev().any(matches),
             };
         }
+        // Most elements already fail at the one right around them.
+        if let Some((parent, Relation::Child)) = self.ancestors.last()
+            && !ancestors.last().is_some_and(|element| parent.matches(&element.id, &element.attributes, element.state))
+        {
+            return false;
+        }
         // Each slot records a match ending at that actual GPUI ancestor. Keeping
         // every candidate matters when a nearer ancestor fails a child relation.
         let mut matches = [false; MAX_ANCESTORS];
@@ -732,10 +812,56 @@ fn apply_theme_attributes(identity: usize, _id: &str, attributes: &mut Variables
 
 #[derive(Default)]
 struct Stylesheet {
+    serial: u64,
     rules: Vec<Rule>,
     variables: Vec<Rule>,
-    root: Variables,
+    rules_by_id: ById,
+    variables_by_id: ById,
+    root: Arc<Variables>,
     styles_ids: bool,
+    has_important: bool,
+}
+
+/// Which rules can match an element, by its id. Most elements match none, so this keeps a frame from trying every rule on each.
+#[derive(Default)]
+struct ById {
+    named: FastMap<String, Vec<u32>>,
+    /// Rules for a pattern, a pseudo-class or any element, with what the id has to start with.
+    other: Vec<(u32, String)>,
+}
+
+impl ById {
+    fn new(rules: &[Rule]) -> Self {
+        let mut found = Self::default();
+        for (index, rule) in (0..).zip(rules) {
+            match rule.selector.target.id.as_deref() {
+                Some(id) if !id.contains('*') => found.named.entry(id.to_owned()).or_default().push(index),
+                id => found.other.push((index, id.and_then(|id| id.split('*').next()).unwrap_or_default().to_owned())),
+            }
+        }
+        found
+    }
+
+    fn is_empty(&self) -> bool {
+        self.named.is_empty() && self.other.is_empty()
+    }
+
+    /// In the order of the cascade.
+    fn of<'a>(&'a self, rules: &'a [Rule], id: &str) -> impl Iterator<Item = &'a Rule> + Clone {
+        let named = if id.is_empty() { None } else { self.named.get(id) };
+        let mut named = named.map_or(&[][..], Vec::as_slice);
+        let mut other = self.other.iter().filter(move |(_, start)| id.as_bytes().starts_with(start.as_bytes())).map(|(index, _)| *index).peekable();
+        std::iter::from_fn(move || {
+            let index = match (named.first(), other.peek()) {
+                (Some(&first), next) if next.is_none_or(|next| first < *next) => {
+                    named = &named[1..];
+                    first
+                }
+                _ => other.next()?,
+            };
+            Some(&rules[index as usize])
+        })
+    }
 }
 
 enum RuleSelector {
@@ -1249,7 +1375,9 @@ fn compile_mode(css: &str, light: bool) -> Stylesheet {
         rules: Vec::new(),
     };
     for _ in StyleSheetParser::new(&mut tokens, &mut body) {}
-    let mut sheet = Stylesheet::default();
+    static SERIAL: AtomicU64 = AtomicU64::new(1);
+    let mut sheet = Stylesheet { serial: SERIAL.fetch_add(1, Ordering::Relaxed), ..Stylesheet::default() };
+    let mut root = Variables::new();
     let mut root_important = Variables::new();
     for (selectors, declarations) in body.rules {
         for selector in selectors {
@@ -1263,7 +1391,7 @@ fn compile_mode(css: &str, light: bool) -> Stylesheet {
                         let root = if declaration.important {
                             &mut root_important
                         } else {
-                            &mut sheet.root
+                            &mut root
                         };
                         root.insert(declaration.property.clone(), value.clone());
                     }
@@ -1283,11 +1411,15 @@ fn compile_mode(css: &str, light: bool) -> Stylesheet {
             }
         }
     }
-    sheet.root.extend(root_important);
-    let root = std::mem::take(&mut sheet.root);
-    inherit_variables(&mut sheet.root, root);
+    root.extend(root_important);
+    let mut resolved = Variables::new();
+    inherit_variables(&mut resolved, root);
+    sheet.root = Arc::new(resolved);
     sheet.rules.sort_by_key(|rule| rule.selector.specificity);
     sheet.variables.sort_by_key(|rule| rule.selector.specificity);
+    sheet.rules_by_id = ById::new(&sheet.rules);
+    sheet.variables_by_id = ById::new(&sheet.variables);
+    sheet.has_important = sheet.rules.iter().any(|rule| rule.importance[1]);
     sheet.styles_ids = sheet.rules.iter().any(|rule| !rule.selector.has_data);
     sheet
 }
@@ -1333,73 +1465,77 @@ fn inline_variables(styles: &[&SurfaceStyle]) -> Variables {
 }
 
 impl Stylesheet {
-    fn variables_for(&self, target: &StyleMatch<'_>) -> Variables {
-        let mut variables = self.root.clone();
-        let mut cascade = |id: &str, attributes: &Variables, state, ancestors: &[Element], inline: &Variables| {
-            let mut local = Variables::new();
-            for important in [false, true] {
-                if important {
-                    local.extend(inline.clone());
-                }
-                for rule in &self.variables {
-                    if rule.importance[usize::from(important)]
-                        && rule.selector.matches(id, attributes, state, ancestors)
-                    {
-                        for declaration in rule.at_importance(important) {
-                            if let DeclarationValue::Custom(value) = &declaration.value {
-                                local.insert(declaration.property.clone(), value.clone());
-                            }
+    fn variables_for(&self, target: &StyleMatch<'_>) -> Arc<Variables> {
+        // Elements share what they inherit, so a window full of them reads one map.
+        let first = target.ancestors.iter().rposition(|ancestor| ancestor.variables.get().is_some()).map_or(0, |index| index + 1);
+        let mut variables = match first.checked_sub(1).and_then(|index| target.ancestors[index].variables.get()) {
+            Some(known) => Arc::clone(known),
+            None => Arc::clone(&self.root),
+        };
+        for (index, ancestor) in target.ancestors.iter().enumerate().skip(first) {
+            variables = self.inherit(variables, &ancestor.id, &ancestor.attributes, ancestor.state, &target.ancestors[..index], &ancestor.inline);
+            let _ = ancestor.variables.set(Arc::clone(&variables));
+        }
+        if !matches!(target.state.part, Part::Container | Part::Svg | Part::Node) {
+            let state = State {
+                part: Part::Container,
+                ..target.state
+            };
+            variables = self.inherit(variables, target.id, target.attributes, state, target.ancestors, target.inline);
+        }
+        self.inherit(variables, target.id, target.attributes, target.state, target.ancestors, target.inline)
+    }
+
+    fn inherit(&self, mut variables: Arc<Variables>, id: &str, attributes: &Variables, state: State, ancestors: &[Element], inline: &Variables) -> Arc<Variables> {
+        if self.variables_by_id.is_empty() && inline.is_empty() {
+            return variables;
+        }
+        let mut local = Variables::new();
+        let rules = self.variables_by_id.of(&self.variables, id);
+        for important in [false, true] {
+            if important && !inline.is_empty() {
+                local.extend(inline.clone());
+            }
+            for rule in rules.clone() {
+                if rule.importance[usize::from(important)] && rule.selector.matches(id, attributes, state, ancestors) {
+                    for declaration in rule.at_importance(important) {
+                        if let DeclarationValue::Custom(value) = &declaration.value {
+                            local.insert(declaration.property.clone(), value.clone());
                         }
                     }
                 }
             }
-            inherit_variables(&mut variables, local);
-        };
-
-        for (index, ancestor) in target.ancestors.iter().enumerate() {
-            cascade(
-                &ancestor.id,
-                &ancestor.attributes,
-                ancestor.state,
-                &target.ancestors[..index],
-                &ancestor.inline,
-            );
         }
-        if !matches!(target.state.part, Part::Container | Part::Svg | Part::Node) {
-            cascade(
-                target.id,
-                target.attributes,
-                State {
-                    part: Part::Container,
-                    ..target.state
-                },
-                target.ancestors,
-                target.inline,
-            );
+        if local.is_empty() {
+            return variables;
         }
-        cascade(
-            target.id,
-            target.attributes,
-            target.state,
-            target.ancestors,
-            target.inline,
-        );
-        variables
+        WorkedOut::with(self, |known| {
+            let key = (Arc::as_ptr(&variables) as usize, local);
+            if let Some([_, own]) = known.inherited.get(&key) {
+                return Arc::clone(own);
+            }
+            let parent = Arc::clone(&variables);
+            inherit_variables(Arc::make_mut(&mut variables), key.1.clone());
+            known.held += variables.len();
+            known.inherited.insert(key, [parent, Arc::clone(&variables)]);
+            variables
+        })
     }
 
     fn matching_rules<'a>(
         &'a self,
         target: &StyleMatch<'_>,
         important: bool,
-        mut apply: impl FnMut(&'a str, &'a PropertyValue, bool),
+        mut apply: impl FnMut(&'a str, &'a PropertyValue, Origin),
     ) {
-        if !self.styles_ids
+        if important && !self.has_important
+            || !self.styles_ids
             && target.attributes.is_empty()
             && !target.ancestors.iter().any(|element| !element.attributes.is_empty())
         {
             return;
         }
-        for rule in &self.rules {
+        for rule in self.rules_by_id.of(&self.rules, target.id) {
             if rule.importance[usize::from(important)]
                 && rule
                     .selector
@@ -1407,7 +1543,7 @@ impl Stylesheet {
             {
                 for declaration in rule.at_importance(important) {
                     if let DeclarationValue::Property(value) = &declaration.value {
-                        apply(&declaration.property, value, !rule.selector.has_data);
+                        apply(&declaration.property, value, Origin::Sheet { scale: !rule.selector.has_data });
                     }
                 }
             }
@@ -1491,6 +1627,8 @@ pub(crate) fn refresh(revision: u64) {
         _ => false,
     });
     let styles_ids = sheet.styles_ids || message_attributes;
+    let reads_absolute = css.contains("data-native-absolute");
+    let reads_hover_content = css.contains("data-native-hover-content");
     let variables_hover = sheet.variables.iter().any(hovers);
     let translation_hover = sheet.rules.iter().filter(|rule| hovers(rule)).any(|rule| {
         rule.declarations.iter().any(|declaration| {
@@ -1515,25 +1653,44 @@ pub(crate) fn refresh(revision: u64) {
     HAS_PICTURES.store(has_pictures, Ordering::Release);
     AVATAR_VARIABLES.store(avatar_variables, Ordering::Release);
     MESSAGE_ATTRIBUTES.store(message_attributes, Ordering::Release);
+    READS_ABSOLUTE.store(reads_absolute, Ordering::Release);
+    READS_HOVER_CONTENT.store(reads_hover_content, Ordering::Release);
     STYLES_IDS.store(styles_ids, Ordering::Release);
     if was_active || styles_ids {
         crate::plugin_api::surface_classes::redraw();
     }
 }
 
+/// Where a declaration is from.
+#[derive(Clone, Copy)]
+enum Origin {
+    /// `scale`: its pixels follow Phoenix's zoom.
+    Sheet { scale: bool },
+    Inline,
+}
+
 fn property_resolver<'a>(
     sheet: &'a Stylesheet,
     target: &'a StyleMatch<'_>,
     mut apply: impl FnMut(&str, style::Value) + 'a,
-) -> impl FnMut(&str, &PropertyValue, bool) + 'a {
+) -> impl FnMut(&str, &PropertyValue, Origin) + 'a {
     let mut variables = None;
     let mut zoom = None;
-    move |name, value, scale| {
+    move |name, value, origin| {
+        let scale = matches!(origin, Origin::Sheet { scale: true });
         let resolved;
-        let value = if let PropertyValue::Deferred(value) = value {
+        let value = if let PropertyValue::Deferred(text) = value {
             let variables = variables.get_or_insert_with(|| sheet.variables_for(target));
-            resolved = PropertyValue::resolve(name, resolve_css_vars(variables, value, 16).trim());
-            let Some(resolved) = &resolved else { return };
+            let resolve = || Rc::new(PropertyValue::resolve(name, resolve_css_vars(variables, text, 16).trim()));
+            // The addresses stand for the declaration and the variables. Both stay as they are for as long as the sheet does.
+            let kept = matches!(origin, Origin::Sheet { .. });
+            resolved = if kept {
+                let key = (std::ptr::from_ref(value) as usize, Arc::as_ptr(variables) as usize);
+                WorkedOut::with(sheet, |known| Rc::clone(&known.values.entry(key).or_insert_with(|| (Arc::clone(variables), resolve())).1))
+            } else {
+                resolve()
+            };
+            let Some(resolved) = &*resolved else { return };
             resolved
         } else {
             value
@@ -1570,7 +1727,7 @@ fn apply_cascade(
     sheet.matching_rules(target, false, &mut resolve);
     for style in inline {
         for (name, value) in &style.properties {
-            resolve(name, value, false);
+            resolve(name, value, Origin::Inline);
         }
     }
     sheet.matching_rules(target, true, resolve);
@@ -1852,7 +2009,7 @@ pub(super) fn child_style(identity: usize, part: Part) -> Option<GeneratedStyle>
     }
     ANCESTORS.with_borrow(|path| {
         let (node, ancestors) = path.split_last()?;
-        if node.identity != identity || path.iter().any(|element| element.own) {
+        if node.identity != identity || node.within_own {
             return None;
         }
         let empty = Variables::new();
@@ -1901,6 +2058,7 @@ fn apply_style(identity: usize, id: &str, state: State, absolute: bool, mut appl
         apply_theme_attributes(identity, id, &mut attributes, &mut inline);
         // Mana renders a hover target and its visible content as adjacent siblings.
         if id == "el"
+            && READS_HOVER_CONTENT.load(Ordering::Acquire)
             && ANCESTORS.with_borrow(|path| {
                 path.iter()
                     .rev()
@@ -1910,7 +2068,7 @@ fn apply_style(identity: usize, id: &str, state: State, absolute: bool, mut appl
         {
             attributes.insert("data-native-hover-content".into(), String::new());
         }
-        if absolute {
+        if absolute && READS_ABSOLUTE.load(Ordering::Acquire) {
             attributes.insert("data-native-absolute".into(), String::new());
         }
         let attributes = if account_reopens_sidebar(&attributes) {
@@ -2061,24 +2219,26 @@ fn apply_style(identity: usize, id: &str, state: State, absolute: bool, mut appl
             (attributes, inline)
         };
         ANCESTORS.with_borrow_mut(|path| {
-            if path.iter().any(|element| element.own) {
+            if path.last().is_some_and(|element| element.within_own) {
                 return;
             }
             let current = path.iter().rposition(|element| element.identity == identity);
             let state = current.map_or(state, |index| {
                 let element = &mut path[index];
-                if element.attributes != attributes {
-                    element.attributes.clone_from(&attributes);
-                }
-                if element.inline != inline {
-                    element.inline.clone_from(&inline);
-                }
-                element.state = State {
+                let state = State {
                     position: element.state.position,
                     hovered: element.prepaint_hover.unwrap_or(state.hovered),
                     ..state
                 };
-                element.state
+                let changed = element.state != state || element.attributes != attributes || element.inline != inline;
+                if changed {
+                    element.attributes.clone_from(&attributes);
+                    element.inline.clone_from(&inline);
+                    element.state = state;
+                    // What the elements from here on inherit was worked out from the old values.
+                    path[index..].iter_mut().for_each(|element| drop(element.variables.take()));
+                }
+                state
             });
             let ancestors = &path[..current.unwrap_or(path.len())];
             if styles.is_empty()
@@ -2333,7 +2493,7 @@ fn theme_attributes_follow_the_message_author_for_one_frame() {
             (2, 22, 0.75, "embed/avatars/2.png"),
         ] {
             surface_refs::register_theme(identity, ThemeAttributes::for_row(31, message).unwrap());
-            let _row = enter(identity, "", 0, &[], BTreeMap::new);
+            let _row = enter(identity, "", 0, &[], |_| ());
             let mut alpha = None;
             apply(identity, "", State::default(), |name, value| {
                 if name == "opacity" {
@@ -2352,7 +2512,7 @@ fn theme_attributes_follow_the_message_author_for_one_frame() {
         #[cfg(all(windows, target_arch = "x86_64"))]
         for (identity, user, path) in [(4, 11, "avatars/11/a_abc.gif"), (5, 12, "embed/avatars/2.png")] {
             surface_refs::register_theme(identity, ThemeAttributes::for_profile(user).unwrap());
-            let _profile = enter(identity, "profile", 0, &[], BTreeMap::new);
+            let _profile = enter(identity, "profile", 0, &[], |_| ());
             for (id, expected) in [
                 (
                     "profile-avatar-face",
@@ -2360,7 +2520,7 @@ fn theme_attributes_follow_the_message_author_for_one_frame() {
                 ),
                 ("profile-banner", None),
             ] {
-                let _child = enter(6, id, 0, &[], BTreeMap::new);
+                let _child = enter(6, id, 0, &[], |_| ());
                 let mut url = None;
                 apply(6, id, State::default(), |_, value| {
                     if let style::Value::Picture(Some(picture)) = value {
@@ -2521,15 +2681,15 @@ fn svg_selectors_match_children_without_styling_the_parent() {
 #[test]
 fn layout_closure_preserves_stateful_parents_and_deduplicates_plain_divs() {
     let sheet = compile(r#"#account-trigger div:not([id]) > #mana-node { content: "sample" }"#);
-    let _trigger = enter(1, "account-trigger", 0, &[], BTreeMap::new);
+    let _trigger = enter(1, "account-trigger", 0, &[], |_| ());
     for depth in [0, 3] {
         let mut parents = Vec::new();
         for index in 0..depth {
-            parents.push(enter(index + 10, "el", 0, &[], BTreeMap::new));
+            parents.push(enter(index + 10, "el", 0, &[], |_| ()));
         }
         for (wrapper, expected) in [("avatar", false), ("", true)] {
-            let _drawable = enter(2, wrapper, 0, &[], BTreeMap::new);
-            let _closure = enter(2, wrapper, 0, &[], BTreeMap::new);
+            let _drawable = enter(2, wrapper, 0, &[], |_| ());
+            let _closure = enter(2, wrapper, 0, &[], |_| ());
             ANCESTORS.with_borrow(|path| {
                 assert_eq!(path.len(), depth + 2);
                 assert_eq!(
@@ -2547,9 +2707,9 @@ fn layout_closure_preserves_stateful_parents_and_deduplicates_plain_divs() {
 
 #[test]
 fn components_match_by_type_and_separate_direct_children() {
-    let _outer = enter(1, "outer", 0, &[], BTreeMap::new);
+    let _outer = enter(1, "outer", 0, &[], |_| ());
     {
-        let _inner = enter(2, "inner", 0, &["example::Avatar"], BTreeMap::new);
+        let _inner = enter(2, "inner", 0, &["example::Avatar"], |_| ());
         ANCESTORS.with_borrow(|path| {
             for (name, expected) in [
                 ("Avatar", true),
@@ -2649,12 +2809,12 @@ fn div_selectors_distinguish_named_and_anonymous_children() {
 #[test]
 fn declutter_profile_overlay_only_matches_wider_children_of_the_current_card() {
     // Full profile ancestry from the Canary layout trace.
-    let _modal = enter(1, "profile-modal", 1, &[], BTreeMap::new);
-    let _body = enter(2, "", 2, &[], BTreeMap::new);
-    let _container = enter(3, "", 3, &[], BTreeMap::new);
-    let _content = enter(4, "", 4, &[], BTreeMap::new);
-    let _header = enter(5, "el", 5, &[], BTreeMap::new);
-    let _frame = enter(6, "el", 6, &[], BTreeMap::new);
+    let _modal = enter(1, "profile-modal", 1, &[], |_| ());
+    let _body = enter(2, "", 2, &[], |_| ());
+    let _container = enter(3, "", 3, &[], |_| ());
+    let _content = enter(4, "", 4, &[], |_| ());
+    let _header = enter(5, "el", 5, &[], |_| ());
+    let _frame = enter(6, "el", 6, &[], |_| ());
     for (card_width, child_width, expected) in [
         (Some(300.0), Some(316.0), true),
         (Some(300.0), Some(300.0), false),
@@ -2663,22 +2823,22 @@ fn declutter_profile_overlay_only_matches_wider_children_of_the_current_card() {
         (None, Some(316.0), false),
         (Some(300.0), None, false),
     ] {
-        let _card = enter(7, "el", 7, &[], BTreeMap::new);
+        let _card = enter(7, "el", 7, &[], |_| ());
         assert!(!profile_overlay(|| card_width));
-        let _layer = enter(8, "el", 8, &[], BTreeMap::new);
+        let _layer = enter(8, "el", 8, &[], |_| ());
         assert_eq!(profile_overlay(|| child_width), expected);
-        let _nested = enter(9, "el", 9, &[], BTreeMap::new);
+        let _nested = enter(9, "el", 9, &[], |_| ());
         assert!(!profile_overlay(|| Some(500.0)));
     }
 }
 
 #[test]
 fn child_positions_count_from_either_end_and_survive_state_updates() {
-    let _parent = enter(10, "list", 100, &[], BTreeMap::new);
+    let _parent = enter(10, "list", 100, &[], |_| ());
     ANCESTORS.with_borrow_mut(|path| {
-        path[0].children.insert(200, (2, 3));
+        path[0].children = vec![199, 200, 201, 202];
     });
-    let _child = enter(20, "", 200, &[], BTreeMap::new);
+    let _child = enter(20, "", 200, &[], |_| ());
     apply(20, "", true.into(), |_, _| {});
     for (selector, expected) in [
         ("#list > div:nth-child(2)", true),
@@ -2726,10 +2886,11 @@ fn selector_ancestry_keeps_child_boundaries_and_considers_farther_matches() {
         state: State::default(),
         prepaint_hover: None,
         profile_width: None,
-        children: BTreeMap::new(),
+        children: Vec::new(),
         last_child_hover: false,
         pointer_events: None,
         own: false,
+        ..Element::default()
     };
     let outer = node("workspace", BTreeMap::from([("data-layout".into(), "compact".into())]));
     let rail = node("rail-nav", BTreeMap::new());
@@ -2789,10 +2950,11 @@ fn hover_rules_require_native_hover_on_the_selected_element() {
         state: State::default(),
         prepaint_hover: None,
         profile_width: None,
-        children: BTreeMap::new(),
+        children: Vec::new(),
         last_child_hover: false,
         pointer_events: None,
         own: false,
+        ..Element::default()
     }];
     let data = BTreeMap::from([("data-hover".into(), "".into())]);
     let mut applied = Vec::new();
@@ -2812,7 +2974,7 @@ fn hover_rules_require_native_hover_on_the_selected_element() {
     });
     assert_eq!(applied, [style::Value::Scalar(1, 0.25)]);
 
-    let _scope = enter(1, "workspace", 0, &[], BTreeMap::new);
+    let _scope = enter(1, "workspace", 0, &[], |_| ());
     ANCESTORS.with_borrow_mut(|path| path[0].prepaint_hover = Some(true));
     apply(1, "workspace", State::default(), |_, _| {});
     ANCESTORS.with_borrow(|path| assert!(path[0].state.hovered));
@@ -2849,14 +3011,16 @@ fn surface_css_custom_properties_follow_their_declaring_surface() {
         state: State::default(),
         prepaint_hover: None,
         profile_width: None,
-        children: BTreeMap::new(),
+        children: Vec::new(),
         last_child_hover: false,
         pointer_events: None,
         own: false,
+        ..Element::default()
     }];
     let mut values = BTreeMap::new();
     for (hovered, expected_width) in [(false, "32px"), (true, "40px")] {
         parent[0].state.hovered = hovered;
+        parent[0].variables = OnceCell::new();
         values.clear();
         visit_rules(
             &sheet,
@@ -2902,7 +3066,7 @@ fn collapsible_account_foreground_does_not_slide_its_buttons() {
         last_child_hover: false,
         pointer_events: None,
         own: false,
-        children: BTreeMap::new(),
+        ..Element::default()
     }];
     let transform = |parent: &[Element]| {
         let mut transform = None;
@@ -2936,10 +3100,11 @@ fn surface_css_focus_within_composes_with_hover_and_selector_lists() {
         state: State::default(),
         prepaint_hover: None,
         profile_width: None,
-        children: BTreeMap::new(),
+        children: Vec::new(),
         last_child_hover: false,
         pointer_events: None,
         own: false,
+        ..Element::default()
     }];
     let focus = State {
         focus_within: true,
@@ -3019,10 +3184,11 @@ fn surface_css_inline_custom_properties_cascade_across_providers_and_children() 
             state: State::default(),
             prepaint_hover: None,
             profile_width: None,
-            children: BTreeMap::new(),
+            children: Vec::new(),
             last_child_hover: false,
             pointer_events: None,
             own: false,
+            ..Element::default()
         }];
         let mut widths = Vec::new();
         visit_rules(
@@ -3164,10 +3330,11 @@ fn surface_pointer_events_inherit_and_explicit_auto_restores_hit_testing() {
         state: State::default(),
         prepaint_hover: None,
         profile_width: None,
-        children: BTreeMap::new(),
+        children: Vec::new(),
         last_child_hover: false,
         pointer_events: None,
         own: false,
+        ..Element::default()
     };
     let mut panel = element(1, "channel-header", hidden);
     let mut pointer_events = None;
@@ -3269,10 +3436,11 @@ fn surface_css_names_elements_by_id_without_plugin_attributes() {
         state: State::default(),
         prepaint_hover: None,
         profile_width: None,
-        children: BTreeMap::new(),
+        children: Vec::new(),
         last_child_hover: false,
         pointer_events: None,
         own: false,
+        ..Element::default()
     }];
     assert_eq!(styled("rail-home", &[]), ["opacity", "background-image"]);
     assert_eq!(styled("", &pane), ["background"]);
@@ -3300,13 +3468,13 @@ pub(super) fn profile_tag_row() -> bool {
 #[cfg(all(test, windows, target_arch = "x86_64"))]
 #[test]
 fn declutter_limits_tag_rows_to_the_profile_modal() {
-    let _other = enter(10, "el", 100, &[], BTreeMap::new);
-    let _row = enter(20, "", 200, &[], BTreeMap::new);
+    let _other = enter(10, "el", 100, &[], |_| ());
+    let _row = enter(20, "", 200, &[], |_| ());
     assert!(!profile_tag_row());
-    let _profile = enter(30, "profile-modal", 300, &[], BTreeMap::new);
-    let _group = enter(40, "el", 400, &[], BTreeMap::new);
+    let _profile = enter(30, "profile-modal", 300, &[], |_| ());
+    let _group = enter(40, "el", 400, &[], |_| ());
     assert!(!profile_tag_row());
-    let _identity = enter(50, "", 500, &[], BTreeMap::new);
+    let _identity = enter(50, "", 500, &[], |_| ());
     assert!(profile_tag_row());
 }
 
@@ -3325,17 +3493,17 @@ pub(super) fn composer_actions() -> bool {
 #[cfg(all(test, windows, target_arch = "x86_64"))]
 #[test]
 fn declutter_gift_only_matches_the_composer_action_row() {
-    let _scroller = enter(10, "composer-scroller", 100, &[], BTreeMap::new);
-    let _parent = enter(20, "", 200, &[], BTreeMap::new);
+    let _scroller = enter(10, "composer-scroller", 100, &[], |_| ());
+    let _parent = enter(20, "", 200, &[], |_| ());
     ANCESTORS.with_borrow_mut(|path| {
-        path[1].children.extend([(300, (2, 2)), (400, (3, 1))]);
+        path[1].children.extend([1, 300, 400]);
     });
     {
-        let _input = enter(30, "", 300, &[], BTreeMap::new);
+        let _input = enter(30, "", 300, &[], |_| ());
         assert!(!composer_actions());
     }
-    let _actions = enter(40, "", 400, &[], BTreeMap::new);
+    let _actions = enter(40, "", 400, &[], |_| ());
     assert!(composer_actions());
-    let duplicate = enter(40, "", 400, &[], BTreeMap::new);
+    let duplicate = enter(40, "", 400, &[], |_| ());
     assert!(!duplicate.entered());
 }

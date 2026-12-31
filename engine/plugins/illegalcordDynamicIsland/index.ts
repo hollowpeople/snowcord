@@ -142,10 +142,14 @@ let frame: Frame | null = null;
 let view = { width: 0, height: 0 };
 let theme: Record<string, string> = {};
 let dirty = true;
+let running = false;
 let drawnAt = 0;
 let checkedAt = 0;
 
-const update = () => { dirty = true; };
+const update = () => {
+    dirty = true;
+    wake(0);
+};
 
 function savedPosition(): IslandPosition | null {
     const [x, y] = String(settings.store.position || "").split(",").map(Number);
@@ -360,6 +364,23 @@ function readState() {
     return null;
 }
 
+let timer: number | undefined;
+let wakesAt = 0;
+/** Runs `tick` in `ms` at the latest. */
+function wake(ms: number) {
+    const at = Date.now() + ms;
+    if (!running || timer !== undefined && wakesAt <= at) return;
+    clearTimeout(timer);
+    wakesAt = at;
+    timer = setTimeout(() => {
+        timer = undefined;
+        tick();
+        // Only what moves is drawn at the speed of a screen.
+        const { moving } = frame ?? {};
+        wake(dirty || moving && moving !== "no" ? moving === "loop" ? LOOP_FRAME : 16 : 100);
+    }, ms);
+}
+
 function tick() {
     const now = Date.now();
     if (now - checkedAt >= 500) {
@@ -421,10 +442,14 @@ definePlugin({
                 update();
             }),
         );
-        setInterval(tick, 16);
+        running = true;
+        wake(0);
     },
 
     stop() {
+        running = false;
+        clearTimeout(timer);
+        timer = undefined;
         equicord.native.webNowPlaying?.(false, "island");
         for (const cleanup of cleanups.splice(0)) cleanup();
         setIslandNotification(null);
@@ -463,7 +488,7 @@ definePlugin({
             const guildId = message.guild_id ?? channel.guild_id;
             if (guildId && !message.mentions?.some((mention: string | { id: string; }) => (typeof mention === "string" ? mention : mention.id) === me.id)
                 && !message.mention_everyone) {
-                const members: any[] = GuildStore.getGuild(guildId)?.members ?? [];
+                const members: any[] = GuildStore.getGuildField(guildId, "members") ?? [];
                 const roles: string[] | undefined = members.find(m => (m?.user?.id ?? m?.user_id) === me.id)?.roles;
                 if (!roles || !message.mention_roles?.some((roleId: string) => roles.includes(roleId))) return;
             }

@@ -87,8 +87,10 @@ export function openModal(render, options = {}) {
         void onClose;
     };
     const describe = () => {
-        surface.render(WIDTHS[shell.size]);
-        const body = surface.render(WIDTHS[shell.size]);
+        // The size is known once the content was drawn.
+        const { size } = shell;
+        let body = surface.render(WIDTHS[size]);
+        if (shell.size !== size) body = surface.render(WIDTHS[shell.size]);
         return {
             title: shell.title || " ", size: shell.size, body,
             footer: shell.actions.map((action, i) => ({ id: `footer-${i}`, action: `footer-${i}`, label: plain(action.text ?? action.label ?? action.children), disabled: !!action.disabled, variant: ({ primary: "primary", "critical-primary": "danger", dangerPrimary: "danger", danger: "danger", "critical-secondary": "danger_secondary", dangerSecondary: "danger_secondary", positive: "positive", expressive: "primary" })[action.variant] ?? (action.variant ? "secondary" : "primary") })),

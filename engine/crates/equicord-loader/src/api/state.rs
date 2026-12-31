@@ -7,7 +7,7 @@
 // rather than `serde_json::Value` BTreeMap trees (~8-12x lower memory footprint on large
 // signed-in accounts, and zero re-serialization overhead on JS store queries).
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
@@ -149,6 +149,8 @@ struct ClientState {
     member_roles: HashMap<(u64, u64), Box<[u64]>>,
     /// The position and color of each role that has one, by guild. Read from `guilds` when first asked for.
     role_colors: HashMap<u64, HashMap<u64, (i64, u32)>>,
+    /// The rules channel of each server, read the same way.
+    rules_channels: HashMap<String, Option<String>>,
     channels: HashMap<String, (Option<String>, Box<str>)>,
     read_states: ReadStates,
     relationships: HashMap<String, (Option<u64>, Box<str>)>,
@@ -223,6 +225,7 @@ impl Default for ClientState {
             member_avatars: HashMap::new(),
             member_roles: HashMap::new(),
             role_colors: HashMap::new(),
+            rules_channels: HashMap::new(),
             channels: HashMap::new(),
             read_states: ReadStates::default(),
             relationships: HashMap::new(),
@@ -1073,6 +1076,46 @@ fn apply_reaction(event: &str, data: &Value, message: &mut Value, own: bool) -> 
     true
 }
 
+/// Changes one field of a stored object. A server's data can be megabytes, so the rest stays text.
+fn edit_field(raw: &mut Box<str>, name: &str, edit: impl FnOnce(&mut Value) -> bool) {
+    let edited = || {
+        let mut fields: BTreeMap<&str, &serde_json::value::RawValue> = serde_json::from_str(raw).ok()?;
+        let mut value: Value = serde_json::from_str(fields.get(name)?.get()).ok()?;
+        if !edit(&mut value) {
+            return None;
+        }
+        let value = serde_json::value::to_raw_value(&value).ok()?;
+        fields.insert(name, &value);
+        serde_json::to_string(&fields).ok()
+    };
+    if let Some(edited) = edited() {
+        *raw = edited.into_boxed_str();
+    }
+}
+
+/// Whether a stored server lists a channel. A quote inside a name is escaped, so the text can be searched.
+fn lists_channel(raw: &str, channel: &str) -> bool {
+    let list = raw.split_once(r#""channel_ids":["#).and_then(|(_, rest)| rest.split_once(']'));
+    list.is_some_and(|(list, _)| list.split(',').any(|id| id.trim_matches('"') == channel))
+}
+
+#[test]
+fn a_change_to_a_stored_server_leaves_the_rest_as_it_was() {
+    let guild = json!({ "id": "1", "name": "a \"channel_ids\":[\"5\"] b", "channel_ids": ["2", "3"], "roles": [{ "id": "4" }], "owner_id": null });
+    let mut raw = compact(&guild);
+    assert!(lists_channel(&raw, "3") && !lists_channel(&raw, "5") && !lists_channel(&raw, "4"));
+    edit_field(&mut raw, "roles", |_| false);
+    edit_field(&mut raw, "missing", |_| true);
+    assert_eq!(raw, compact(&guild));
+    edit_field(&mut raw, "roles", |roles| {
+        roles[0]["name"] = "new".into();
+        true
+    });
+    let mut expected = guild;
+    expected["roles"][0]["name"] = "new".into();
+    assert_eq!(raw, compact(&expected));
+}
+
 /// Applies an inbound post-hook Gateway event payload to the shared Rust client state.
 pub fn ingest(event: &str, data_json: &str) {
     if !interested(event) {
@@ -1095,6 +1138,7 @@ pub fn ingest(event: &str, data_json: &str) {
     with_state_mut(|state| {
         if changes_roles {
             state.role_colors.clear();
+            state.rules_channels.clear();
         }
     });
     with_state_mut(|state| match event {
@@ -1229,25 +1273,27 @@ pub fn ingest(event: &str, data_json: &str) {
             if let Some(gid) = data["guild_id"].as_str()
                 && data["emojis"].is_array()
                 && let Some(raw) = state.guilds.get_mut(gid)
-                && let Ok(mut guild) = serde_json::from_str::<Value>(raw)
             {
-                guild["emojis"] = data["emojis"].clone();
-                *raw = compact(&guild);
+                edit_field(raw, "emojis", |emojis| {
+                    *emojis = data["emojis"].clone();
+                    true
+                });
             }
         }
         "GUILD_ROLE_CREATE" | "GUILD_ROLE_UPDATE" => {
             if let (Some(gid), Some(role)) = (data.get("guild_id").and_then(Value::as_str), data.get("role"))
                 && let Some(raw) = state.guilds.get_mut(gid)
-                && let Ok(mut g) = serde_json::from_str::<Value>(raw)
-                && let Some(roles) = g.get_mut("roles").and_then(Value::as_array_mut)
             {
-                let rid = role.get("id").and_then(Value::as_str);
-                if let Some(existing) = roles.iter_mut().find(|r| r.get("id").and_then(Value::as_str) == rid) {
-                    *existing = role.clone();
-                } else {
-                    roles.push(role.clone());
-                }
-                *raw = compact(&g);
+                edit_field(raw, "roles", |roles| {
+                    let Some(roles) = roles.as_array_mut() else { return false };
+                    let rid = role.get("id").and_then(Value::as_str);
+                    if let Some(existing) = roles.iter_mut().find(|r| r.get("id").and_then(Value::as_str) == rid) {
+                        *existing = role.clone();
+                    } else {
+                        roles.push(role.clone());
+                    }
+                    true
+                });
             }
         }
         "GUILD_ROLE_DELETE" => {
@@ -1255,11 +1301,12 @@ pub fn ingest(event: &str, data_json: &str) {
                 data.get("guild_id").and_then(Value::as_str),
                 data.get("role_id").and_then(Value::as_str),
             ) && let Some(raw) = state.guilds.get_mut(gid)
-                && let Ok(mut g) = serde_json::from_str::<Value>(raw)
-                && let Some(roles) = g.get_mut("roles").and_then(Value::as_array_mut)
             {
-                roles.retain(|r| r.get("id").and_then(Value::as_str) != Some(rid));
-                *raw = compact(&g);
+                edit_field(raw, "roles", |roles| {
+                    let Some(roles) = roles.as_array_mut() else { return false };
+                    roles.retain(|r| r.get("id").and_then(Value::as_str) != Some(rid));
+                    true
+                });
             }
         }
         "GUILD_MEMBERS_CHUNK" => {
@@ -1272,22 +1319,25 @@ pub fn ingest(event: &str, data_json: &str) {
                 }
                 if let Some(gid) = data.get("guild_id").and_then(Value::as_str)
                     && let Some(raw) = state.guilds.get_mut(gid)
-                    && let Ok(mut g) = serde_json::from_str::<Value>(raw)
-                    && let Some(existing) = g.get_mut("members").and_then(Value::as_array_mut)
                 {
-                    for m in members {
-                        if existing.len() >= MAX_GUILD_MEMBERS {
-                            break;
-                        }
-                        if let Some(uid) = member_user_id(m) {
-                            if let Some(slot) = existing.iter_mut().find(|e| member_user_id(e) == Some(uid)) {
-                                *slot = m.clone();
-                            } else {
-                                existing.push(m.clone());
+                    edit_field(raw, "members", |existing| {
+                        let Some(existing) = existing.as_array_mut().filter(|existing| existing.len() < MAX_GUILD_MEMBERS) else {
+                            return false;
+                        };
+                        for m in members {
+                            if existing.len() >= MAX_GUILD_MEMBERS {
+                                break;
+                            }
+                            if let Some(uid) = member_user_id(m) {
+                                if let Some(slot) = existing.iter_mut().find(|e| member_user_id(e) == Some(uid)) {
+                                    *slot = m.clone();
+                                } else {
+                                    existing.push(m.clone());
+                                }
                             }
                         }
-                    }
-                    *raw = compact(&g);
+                        true
+                    });
                 }
             }
         }
@@ -1306,16 +1356,17 @@ pub fn ingest(event: &str, data_json: &str) {
                 && uid == state.me_id.as_deref()
                 && let Some(gid) = data.get("guild_id").and_then(Value::as_str)
                 && let Some(raw) = state.guilds.get_mut(gid)
-                && let Ok(mut g) = serde_json::from_str::<Value>(raw)
-                && let Some(members) = g.get_mut("members").and_then(Value::as_array_mut)
             {
-                let mut me = data.clone();
-                if let Some(fields) = me.as_object_mut() {
-                    fields.remove("guild_id");
-                }
-                record_own_nickname(&mut state.own_nicknames, gid, &me);
-                put_self_member(members, me);
-                *raw = compact(&g);
+                edit_field(raw, "members", |members| {
+                    let Some(members) = members.as_array_mut() else { return false };
+                    let mut me = data.clone();
+                    if let Some(fields) = me.as_object_mut() {
+                        fields.remove("guild_id");
+                    }
+                    record_own_nickname(&mut state.own_nicknames, gid, &me);
+                    put_self_member(members, me);
+                    true
+                });
             }
         }
         "USER_UPDATE" => {
@@ -1397,12 +1448,15 @@ pub fn ingest(event: &str, data_json: &str) {
                 data.get("id").and_then(Value::as_str),
                 data.get("guild_id").and_then(Value::as_str),
             ) && let Some(raw) = state.guilds.get_mut(gid)
-                && let Ok(mut g) = serde_json::from_str::<Value>(raw)
-                && let Some(cids) = g.get_mut("channel_ids").and_then(Value::as_array_mut)
-                && !cids.iter().any(|v| v.as_str() == Some(cid))
+                && !lists_channel(raw, cid)
             {
-                cids.push(Value::String(cid.to_owned()));
-                *raw = compact(&g);
+                edit_field(raw, "channel_ids", |cids| {
+                    let Some(cids) = cids.as_array_mut().filter(|cids| !cids.iter().any(|v| v.as_str() == Some(cid))) else {
+                        return false;
+                    };
+                    cids.push(Value::String(cid.to_owned()));
+                    true
+                });
             }
         }
         "CHANNEL_DELETE" | "THREAD_DELETE" => {
@@ -1417,14 +1471,13 @@ pub fn ingest(event: &str, data_json: &str) {
                     .or(cached_gid);
                 if let Some(gid) = gid
                     && let Some(raw) = state.guilds.get_mut(&gid)
-                    && let Ok(mut g) = serde_json::from_str::<Value>(raw)
-                    && let Some(cids) = g.get_mut("channel_ids").and_then(Value::as_array_mut)
+                    && lists_channel(raw, id)
                 {
-                    let before = cids.len();
-                    cids.retain(|v| v.as_str() != Some(id));
-                    if cids.len() != before {
-                        *raw = compact(&g);
-                    }
+                    edit_field(raw, "channel_ids", |cids| {
+                        let Some(cids) = cids.as_array_mut() else { return false };
+                        cids.retain(|v| v.as_str() != Some(id));
+                        true
+                    });
                 }
             }
         }
@@ -1629,6 +1682,23 @@ pub fn query_json(op: &str, arg1: &str, arg2: &str) -> String {
             .unwrap_or_else(|| "null".to_owned()),
         "guildSettings" => with_state(|s| join_json_array(s.guild_settings.values().map(|v| v.as_ref())))
             .unwrap_or_else(|| "[]".to_owned()),
+        "guildField" => with_state(|s| {
+            let fields: BTreeMap<&str, &serde_json::value::RawValue> = serde_json::from_str(s.guilds.get(arg1)?).ok()?;
+            Some(fields.get(arg2)?.get().to_owned())
+        })
+        .flatten()
+        .unwrap_or_else(|| "null".to_owned()),
+        "guildIds" => with_state(|s| Value::from(s.guilds.keys().map(String::as_str).collect::<Vec<_>>()).to_string())
+            .unwrap_or_else(|| "[]".to_owned()),
+        "onlineFriends" => with_state(|s| {
+            let online = |id: &str| {
+                let status = s.presences.get(id).and_then(|raw| text_field(raw, "status"));
+                status.is_some_and(|status| !matches!(status.as_str(), "" | "offline" | "invisible"))
+            };
+            let friends = s.relationships.iter().filter(|(id, (kind, _))| *kind == Some(1) && online(id));
+            Value::from(friends.map(|(id, _)| id.as_str()).collect::<Vec<_>>()).to_string()
+        })
+        .unwrap_or_else(|| "[]".to_owned()),
         "guilds" => {
             with_state(|s| join_json_array(s.guilds.values().map(|v| v.as_ref()))).unwrap_or_else(|| "[]".to_owned())
         }
@@ -2049,6 +2119,29 @@ fn with_role_colors<R>(guild: u64, read: impl FnOnce(&HashMap<u64, (i64, u32)>, 
         s.role_colors.insert(guild, colors);
     });
     result
+}
+
+/// One text of an object, without building the rest of it.
+fn text_field(raw: &str, name: &str) -> Option<String> {
+    let fields: BTreeMap<&str, &serde_json::value::RawValue> = serde_json::from_str(raw).ok()?;
+    serde_json::from_str(fields.get(name)?.get()).ok()
+}
+
+/// Channel rows ask for this each time they are drawn, and a server's data can be megabytes.
+pub fn is_rules_channel(guild: &str, channel: &str) -> bool {
+    let is = |rules: &Option<String>| rules.as_deref() == Some(channel);
+    if let Some(known) = with_state(|s| s.rules_channels.get(guild).map(is)).flatten() {
+        return known;
+    }
+    let mut found = false;
+    with_state_mut(|s| {
+        if let Some(raw) = s.guilds.get(guild) {
+            let rules = text_field(raw, "rules_channel_id");
+            found = is(&rules);
+            s.rules_channels.insert(guild.to_owned(), rules);
+        }
+    });
+    found
 }
 
 pub fn role_color(guild: u64, role: u64) -> Option<u32> {

@@ -6,6 +6,7 @@ mod engine;
 mod host;
 #[cfg(feature = "quickjs")]
 mod prelude_bytecode;
+pub(crate) mod ui_cache;
 #[cfg(not(feature = "quickjs"))]
 pub(crate) use engine::fetch_public;
 
@@ -617,7 +618,8 @@ fn ask(event: &str, data: &str) -> Verdict {
     })
 }
 
-fn ask_settings(plugin: &str, check: Option<(String, String)>) -> Option<String> {
+/// None when the plugin thread gave no answer in time.
+fn ask_settings(plugin: &str, check: Option<(String, String)>) -> Option<Option<String>> {
     if STALLED.load(Ordering::Relaxed) {
         return None;
     }
@@ -631,22 +633,24 @@ fn ask_settings(plugin: &str, check: Option<(String, String)>) -> Option<String>
     }) {
         return None;
     }
-    answer.recv_timeout(BEFORE_LIMIT).ok()?
+    answer.recv_timeout(BEFORE_LIMIT).ok()
 }
 
 // { key: { hidden, disabled, placeholder, multiline, password } } for a plugin with a setting that has one of those or a check.
-pub fn setting_states(plugin: &str) -> Value {
-    ask_settings(plugin, None)
-        .and_then(|json| serde_json::from_str(&json).ok())
-        .unwrap_or_default()
+pub fn setting_states(plugin: &str) -> Arc<Value> {
+    ui_cache::read(plugin, None, || ask_settings(plugin, None).map(|json| serde_json::from_str(&json?).ok())).unwrap_or_default()
 }
 
 // Why the plugin does not take the value the user entered.
 pub fn setting_error(plugin: &str, key: &str, value: &Value) -> Option<String> {
-    ask_settings(plugin, Some((key.to_owned(), value.to_string())))
+    ask_settings(plugin, Some((key.to_owned(), value.to_string()))).flatten()
 }
 
-pub fn render_ui(plugin: &str, key: &str) -> Option<Value> {
+pub fn render_ui(plugin: &str, key: &str) -> Option<Arc<Value>> {
+    ui_cache::read(plugin, Some(key), || ask_ui(plugin, key))
+}
+
+fn ask_ui(plugin: &str, key: &str) -> Option<Option<Value>> {
     if STALLED.load(Ordering::Relaxed) {
         return None;
     }
@@ -660,8 +664,8 @@ pub fn render_ui(plugin: &str, key: &str) -> Option<Value> {
     }) {
         return None;
     }
-    let json = answer.recv_timeout(BEFORE_LIMIT).ok()??;
-    serde_json::from_str(&json).ok()
+    let json = answer.recv_timeout(BEFORE_LIMIT).ok()?;
+    Some(json.and_then(|json| serde_json::from_str(&json).ok()))
 }
 
 pub fn ui_action(plugin: &str, key: &str, action: &str, value: Option<String>) {
@@ -1052,6 +1056,8 @@ pub fn start() {
     }
 }
 
+#[cfg(all(test, windows, feature = "quickjs"))]
+mod perf;
 #[cfg(all(test, feature = "quickjs"))]
 mod simulator;
 #[cfg(all(test, feature = "quickjs"))]
