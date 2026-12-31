@@ -25,6 +25,16 @@ Updating is optional. To stay on v0.1.8, don't choose **Update launcher**, **Upd
 
 Open **Snowcord Launcher** and choose **Check for updates**, or use **User Settings → Snowcord Settings → Updater** in Discord. Your settings stay. If you have a 1.0 preview, update the same way.
 
+## Bring your plugins from another client
+
+In Discord's settings open **Plugins** and press **Import Plugins**. Snowcord looks for Equicord, Illegalcord, Vencord, Vesktop,
+Equibop, Nightcord, Testcord, BetterDiscord and other clients built on Vencord, and turns on the plugins you had on there, with their settings.
+For a client it doesn't find, export a settings backup there and press **Choose File**.
+
+- It turns nothing off, and a plugin that is on already keeps its settings. The other client's files aren't changed.
+- BetterDiscord's plugins are different code. Only those that have a counterpart here are turned on, without their settings.
+- DiscordLock and PlatformSpoofer stay off, and the result names every plugin that Snowcord doesn't have.
+
 ## Repair or remove Snowcord
 
 Close Discord, open **Preferences** in the launcher or installer, check the folder and choose **Repair** or **Uninstall**.

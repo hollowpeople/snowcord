@@ -223,7 +223,7 @@ const RENAMED: [(&str, &str); 5] = [
     ("IllegalcordTutorial", "SnowcordTutorial"),
 ];
 
-fn renamed(mut values: BTreeMap<String, Value>) -> BTreeMap<String, Value> {
+pub(super) fn renamed(mut values: BTreeMap<String, Value>) -> BTreeMap<String, Value> {
     for (old, new) in RENAMED {
         let prefix = format!("plugins.{old}.");
         let keys: Vec<_> = values.keys().filter(|key| key.starts_with(&prefix)).cloned().collect();
@@ -281,6 +281,23 @@ fn merge_message_logger(values: &mut BTreeMap<String, Value>) {
     }
 }
 
+// Plugins that are part of another one now, with what was saved for them.
+pub(super) fn merge_old_plugins(values: &mut BTreeMap<String, Value>) {
+    merge_message_logger(values);
+    if !values.keys().any(|key| key.starts_with("plugins.BetterYouTubeEmbeds."))
+        && ["plugins.FixYoutubeEmbeds.enabled", "plugins.YoutubeAdblock.enabled"]
+            .iter()
+            .any(|key| values.get(*key) == Some(&Value::Bool(true)))
+    {
+        let descriptions = values.get("plugins.FixYoutubeEmbeds.youtubeDescription") == Some(&Value::Bool(true));
+        values.insert("plugins.BetterYouTubeEmbeds.enabled".into(), Value::Bool(true));
+        values.insert(
+            "plugins.BetterYouTubeEmbeds.youtubeDescription".into(),
+            Value::Bool(descriptions),
+        );
+    }
+}
+
 fn load() -> BTreeMap<String, Value> {
     for (old, new) in RENAMED {
         let data = |name: &str| dir().join("plugins-data").join(format!("{name}.json"));
@@ -297,20 +314,7 @@ fn read() -> BTreeMap<String, Value> {
     match fs::read(dir().join("settings.json")) {
         Ok(bytes) => match serde_json::from_slice(&bytes) {
             Ok(mut values) => {
-                merge_message_logger(&mut values);
-                if !values.keys().any(|key| key.starts_with("plugins.BetterYouTubeEmbeds."))
-                    && ["plugins.FixYoutubeEmbeds.enabled", "plugins.YoutubeAdblock.enabled"]
-                        .iter()
-                        .any(|key| values.get(*key) == Some(&Value::Bool(true)))
-                {
-                    let descriptions =
-                        values.get("plugins.FixYoutubeEmbeds.youtubeDescription") == Some(&Value::Bool(true));
-                    values.insert("plugins.BetterYouTubeEmbeds.enabled".into(), Value::Bool(true));
-                    values.insert(
-                        "plugins.BetterYouTubeEmbeds.youtubeDescription".into(),
-                        Value::Bool(descriptions),
-                    );
-                }
+                merge_old_plugins(&mut values);
                 return values;
             }
             Err(err) => {

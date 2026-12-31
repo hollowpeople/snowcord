@@ -1,3 +1,4 @@
+pub(crate) mod client_import;
 pub mod datastore;
 pub(crate) mod fetch;
 pub mod gateway;

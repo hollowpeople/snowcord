@@ -2,6 +2,7 @@ pub mod backup_restore;
 pub mod changelog;
 pub mod cloud;
 pub mod equicord;
+mod import_plugins;
 pub mod plugins;
 mod quick_css;
 pub mod startup_timings;

@@ -25,19 +25,19 @@ use crate::patches::relaunch;
 use crate::plugin_api::badges::recognition;
 use crate::plugins::{self, Plugin};
 
-const SURFACE: [f32; 4] = [0.65, 0.08, 0.52, 0.05];
-const TEXT: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
-const MUTED: [f32; 4] = [0.0, 0.0, 0.86, 1.0];
+pub(super) const SURFACE: [f32; 4] = [0.65, 0.08, 0.52, 0.05];
+pub(super) const TEXT: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+pub(super) const MUTED: [f32; 4] = [0.0, 0.0, 0.86, 1.0];
 pub(super) const ICON: [f32; 4] = [0.0, 0.0, 0.73, 1.0];
 const LINK: [f32; 4] = [0.6, 0.85, 0.62, 1.0];
 const RED: [f32; 4] = [0.0, 0.8, 0.65, 1.0];
 const YELLOW: [f32; 4] = [0.11, 0.9, 0.55, 1.0];
 
 // GPUI AlignItems / JustifyContent discriminants.
-const START: u8 = 0;
+pub(super) const START: u8 = 0;
 const FLEX_END: u8 = 3;
 const CENTER: u8 = 4;
-const SPACE_BETWEEN: u8 = 6;
+pub(super) const SPACE_BETWEEN: u8 = 6;
 const SPACE_EVENLY: u8 = 7;
 
 // Mana button variants and sizes.
@@ -66,8 +66,8 @@ const DISABLE_ALL_ASK: Ask = Ask {
     action: disable_all,
 };
 
-// What a button for all plugins must not turn on: a lock the user may have no password for, and a ban risk.
-const ONE_BY_ONE: [&str; 2] = ["DiscordLock", "PlatformSpoofer"];
+// What a button for many plugins must not turn on: a lock the user may have no password for, and a ban risk.
+pub(super) const ONE_BY_ONE: [&str; 2] = ["DiscordLock", "PlatformSpoofer"];
 
 const ENABLE_ALL_ASK: Ask = Ask {
     title: "Enable All Plugins",
@@ -126,7 +126,7 @@ const STATUSES: [Choice; 8] = [
     },
 ];
 
-static RESTART: AtomicBool = AtomicBool::new(false);
+pub(super) static RESTART: AtomicBool = AtomicBool::new(false);
 static ARMED_DISABLE: AtomicBool = AtomicBool::new(false);
 static ARMED_ENABLE: AtomicBool = AtomicBool::new(false);
 static MODAL_PLUGIN: Mutex<Option<&'static str>> = Mutex::new(None);
@@ -523,7 +523,7 @@ fn info(name: &'static str) -> (&'static str, &'static str) {
     (name, interned(&message).unwrap_or(plugin.description))
 }
 
-fn row(g: &Gpui, gap: f32, justify: u8) -> Div {
+pub(super) fn row(g: &Gpui, gap: f32, justify: u8) -> Div {
     g.style(g.flex(g.div()), |style| {
         style.px::<2>(style.layout.gap, gap);
         style.put(style.layout.align_items, CENTER);
@@ -695,7 +695,7 @@ const ROW_STRIDE: f32 = CARD_HEIGHT + ROW_GAP;
 // Generous overscan (8 rows = 864px above and below the viewport) prevents any pop-in
 // during fast macOS trackpad flicks while keeping mounted cards ~10x lower than 364.
 const OVERSCAN_ROWS: usize = 8;
-const PLUGINS_HEADER_ESTIMATE: f32 = 440.0;
+const PLUGINS_HEADER_ESTIMATE: f32 = 520.0;
 const VIRTUALIZE_THRESHOLD_ROWS: usize = 24;
 const ICON_COLUMNS: usize = 9;
 const ICON_ROW_STRIDE: f32 = 84.0;
@@ -3053,6 +3053,7 @@ pub fn render(g: &Gpui) -> Div {
         user_tile,
     );
     let page = g.child(page, stats);
+    let page = g.child(page, super::import_plugins::card(g));
     let page = g.child(page, ui_elements_button(g));
     let search = SEARCH.lock().unwrap_or_else(|err| err.into_inner()).clone();
     let status = *STATUS.lock().unwrap_or_else(|err| err.into_inner());
