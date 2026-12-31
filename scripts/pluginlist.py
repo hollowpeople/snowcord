@@ -28,7 +28,7 @@ IMPOSSIBLE = {
     "NoDevtoolsWarning": "It hides a warning in the web client's console, which Phoenix doesn't have",
     "ReactErrorDecoder": "It explains React's error codes. Phoenix isn't built with React",
 }
-DECLINED = ["Stalker", "Surveillance", "MassMention", "NitroSniper", "NitroSniper Nighty Ver", "GhostSelfbot"]
+DECLINED = ["Stalker", "Surveillance", "MassMention", "NitroSniper Nighty Ver", "GhostSelfbot"]
 
 
 def bundles():

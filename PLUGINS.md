@@ -1,6 +1,6 @@
 # Plugins
 
-427 plugins: 206 from Equicord, 1 from Larpcord, 59 from Snowcord, 6 from the engine, 126 from Vencord, 29 from Vencord, changed by Equicord.
+428 plugins: 206 from Equicord, 1 from Larpcord, 60 from Snowcord, 6 from the engine, 126 from Vencord, 29 from Vencord, changed by Equicord.
 `scripts/pluginlist.py` writes this file. Don't change it by hand.
 
 Equicord's and Vencord's plugins are Equicord-2's own code for Phoenix. Snowcord's are [Illegalcord](https://github.com/ImHisako/Illegalcord)'s, GPL-3.0-or-later, and run from their original source on the layer in
@@ -241,6 +241,7 @@ The ones marked `partly` have something missing. [Equicord-2's own list](engine/
 | NeverPausePreviews | Equicord |  | Prevents in-call/PiP previews (screenshare, streams, etc) from pausing even if the client loses focus |
 | NewGuildSettings | Vencord, changed by Equicord | partly | Automatically mute new servers and change various other settings upon joining |
 | NewPluginsManager | Equicord | partly | Utility that notifies you when new plugins are added to Equicord |
+| NitroSniper | Snowcord |  | Automatically redeems Nitro gift links sent in chat. This breaks Discord's rules and can get your account banned. It doesn't solve CAPTCHAs, and was only tested with made-up codes. |
 | NoAccountGate | Equicord |  | Skip the "No Access" screen that says this client isn't available for your account or is only for select users. |
 | NoBlockedMessages | Vencord, changed by Equicord | partly | Hide all blocked/ignored messages from chat completely. |
 | NoBuildExpiry | The engine |  | Keep using this Discord build after it expires. |
@@ -469,5 +470,5 @@ They are listed so that you can find them, and turning them on does nothing.
 | StereoInstaller | It replaces the voice files of the Electron client |
 | StereoScreenshareAudio | It changes the browser's WebRTC. Phoenix has its own voice engine |
 | WebRTCLeakPrevent | It wraps the browser's WebRTC. Phoenix has its own voice engine |
-| Stalker, Surveillance, MassMention, NitroSniper, NitroSniper Nighty Ver, GhostSelfbot | Declined: they spam, spy on people or take over an account |
+| Stalker, Surveillance, MassMention, NitroSniper Nighty Ver, GhostSelfbot | Declined: they spam, spy on people or take over an account |
 | AutoModBypass, FakeMuteAndDeafen, FriendshipRanks, MutualScanner, PlatformIndicatorsSpoofer | Removed at the maintainer's request, see docs/REMOVED_PLUGINS.md |

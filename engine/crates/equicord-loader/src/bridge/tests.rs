@@ -35286,6 +35286,35 @@ fn converted_plugins_run_on_the_real_bridge() {
 }
 
 #[test]
+fn nitro_sniper_listens_only_while_it_is_on() {
+    const OWNER: &str = "NitroSniper";
+    plugins::nitro_sniper::register();
+    let mut rig = Rig::new();
+    let _rest = rig.record_rest();
+    let before = crate::api::gateway::registered("MESSAGE_CREATE");
+    rig.builtin(OWNER);
+    rig.pump();
+    assert_eq!(crate::api::gateway::registered("MESSAGE_CREATE"), before + 1);
+    let plugin = plugins::all().into_iter().find(|plugin| plugin.name == OWNER).unwrap();
+    assert!(!plugin.enabled_by_default);
+    let defaults: Vec<_> = plugin.settings.iter().map(|setting| (setting.key, setting.default.value())).collect();
+    assert_eq!(
+        defaults,
+        [
+            ("plugins.NitroSniper.preCheckGiftCodes", json!(true)),
+            ("plugins.NitroSniper.ignoreOwnGiftLinks", json!(false)),
+            ("plugins.NitroSniper.webhookUrl", json!("")),
+            ("plugins.NitroSniper.testWebhook", Value::Null),
+        ]
+    );
+    let button = rig.render_ui(OWNER, "testWebhook").unwrap().to_string();
+    assert!(button.contains("Send Test Webhook"), "{button}");
+    rig.disable(OWNER);
+    rig.pump();
+    assert_eq!(crate::api::gateway::registered("MESSAGE_CREATE"), before);
+}
+
+#[test]
 fn the_dynamic_island_shows_in_a_call() {
     use crate::plugin_api::overlay::{has_frame, tests::{REFUSED, VIEWPORT}};
     const OWNER: &str = "SnowcordDynamicIsland";

@@ -25,3 +25,13 @@ export function MessageLoggerLegalWarning() {
         </Notice.Warning>
     );
 }
+
+export function SniperLegalWarning() {
+    return (
+        <Notice.Warning className={Margins.bottom8}>
+            <strong>Automated redemption and external-service warning.</strong>
+            <p>You are responsible for ensuring that every redemption attempt is authorized and complies with Discord&apos;s rules. Do not use automation, third-party CAPTCHA services, proxies, or webhooks to claim codes unfairly, evade safeguards, misuse another account, or expose personal data and credentials.</p>
+            <p>Nothing in this notice excludes liability that cannot be excluded under applicable law.</p>
+        </Notice.Warning>
+    );
+}
