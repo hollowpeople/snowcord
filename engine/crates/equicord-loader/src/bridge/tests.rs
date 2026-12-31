@@ -7796,7 +7796,20 @@ fn crash_handler_clears_only_the_restore_target_on_client_crash() {
     let channel = json!({"channelId":"42","guildId":"1"});
     datastore::set(None, key.into(), channel.clone()).unwrap();
     datastore::set(None, "other".into(), json!(42)).unwrap();
-    rig.builtin("CrashHandler");
+    let (_, code) = BUILTIN.iter().find(|(_, code)| code.starts_with("// @name CrashHandler\n")).unwrap();
+    settings_model::set("plugins.CrashHandler.enabled", true);
+    rig.load(
+        "CrashHandler",
+        &[
+            "let checks = []; ((equicord) => {\n",
+            code,
+            r#"
+        })({...equicord, native: {...equicord.native, checkForUpdates(tell) {
+            equicord.storage.set("checks", checks = [...checks, tell]);
+        }}});"#,
+        ]
+        .concat(),
+    );
     rig.after("equicord:modal-failed", r#"{"owner":"Example"}"#);
     rig.pump();
     assert_eq!(datastore::get(None, key), Some(channel.clone()));
@@ -7807,6 +7820,8 @@ fn crash_handler_clears_only_the_restore_target_on_client_crash() {
     rig.pump();
     assert_eq!(datastore::get(None, key), None);
     assert_eq!(datastore::get(None, "other"), Some(json!(42)));
+    rig.after("equicord:ui-crash", "null");
+    assert_eq!(rig.storage("CrashHandler")["checks"], json!([true]));
     rig.disable("CrashHandler");
     datastore::set(None, key.into(), channel.clone()).unwrap();
     rig.after("equicord:ui-crash", "null");
@@ -10235,6 +10250,63 @@ fn friend_tags_searches_friends_and_dms_in_the_frequent_switcher() {
     let saved = rig.storage(plugin);
     assert_eq!(saved["results"], json!(["dm:1", "dm:2", "dm:4"]));
     assert_eq!(saved["opened"], "12");
+}
+
+#[test]
+fn frequent_quick_switcher_takes_the_place_of_discords_own() {
+    let mut rig = Rig::new();
+    let plugin = "FrequentQuickSwitcher";
+    let (_, code) = BUILTIN
+        .iter()
+        .find(|(_, code)| code.starts_with("// @name FrequentQuickSwitcher\n"))
+        .unwrap();
+    settings_model::set("plugins.FrequentQuickSwitcher.enabled", true);
+    rig.load(
+        plugin,
+        &[
+            "((equicord) => {\n",
+            code,
+            r#"
+        })({...equicord,
+            stores: {...equicord.stores,
+                channel: id => ({id, name: "chat " + id, type: 0, guild_id: "9"}),
+                guild: () => ({name: "Guild"}),
+                frecency: () => ({guildAndChannelFrecency:{guildAndChannels:{1:{totalUses:9}, 2:{totalUses:5}}}})
+            },
+            native: {...equicord.native, openQuickSwitcher: () => true, openChannel: id => equicord.storage.set("opened", id)},
+            ui: {...equicord.ui, modals:{...equicord.ui.modals, open(opts) {
+                const save = body => equicord.storage.set("rows", body.children[1].children.map(row => row.variant));
+                equicord.storage.set("open", true);
+                save(opts.body);
+                return {native: true, update: ({body}) => save(body), close() {
+                    equicord.storage.set("open", false);
+                    opts.onClose();
+                }};
+            }}}
+        });"#,
+        ]
+        .concat(),
+    );
+    rig.pump();
+    let k = r#"{"key":"k","code":"KeyK","ctrl":true,"textInputFocused":true}"#;
+    assert!(!matches!(rig.before("equicord:keydown", k), Some(Verdict::Drop)));
+    dispatch_event("equicord:quick-switcher", json!({}));
+    rig.pump();
+    assert_eq!(rig.storage(plugin)["rows"], json!(["primary", "secondary"]));
+    assert!(matches!(rig.before("equicord:keydown", r#"{"key":"down"}"#), Some(Verdict::Drop)));
+    rig.pump();
+    assert_eq!(rig.storage(plugin)["rows"], json!(["secondary", "primary"]));
+    assert!(matches!(rig.before("equicord:keydown", r#"{"key":"enter"}"#), Some(Verdict::Drop)));
+    rig.pump();
+    assert_eq!(rig.storage(plugin)["opened"], "2");
+    assert_eq!(rig.storage(plugin)["open"], false);
+    dispatch_event("equicord:quick-switcher", json!({}));
+    rig.pump();
+    assert_eq!(rig.storage(plugin)["open"], true);
+    dispatch_event("equicord:quick-switcher", json!({}));
+    rig.pump();
+    assert_eq!(rig.storage(plugin)["open"], false);
+    settings_model::remove("plugins.FrequentQuickSwitcher.enabled");
 }
 
 #[test]
@@ -15340,6 +15412,8 @@ fn cached_reaction_counts_follow_gateway_events() {
 
 #[test]
 fn reaction_times_follow_confirmed_reactions_and_clear_on_removal() {
+    use crate::patches::reactors;
+    reactors::register();
     let mut rig = Rig::new();
     rig.builtin("ReactionTimestamps");
     let menu = json!({"navId":"message", "navIds":["message"], "messageId":"22", "channelId":"11", "children":[]});
@@ -15355,8 +15429,11 @@ fn reaction_times_follow_confirmed_reactions_and_clear_on_removal() {
     event["optimistic"] = json!(false);
     rig.after("MESSAGE_REACTION_ADD", &event.to_string());
     assert!(visible(&mut rig));
+    let shown = reactors::time("11:22:44:0:33").expect("Discord's own list gets the time");
+    assert!(shown.starts_with("at ") && shown.contains(':') && shown.contains(", 20"), "{shown}");
     rig.after("MESSAGE_REACTION_REMOVE", &event.to_string());
     assert!(!visible(&mut rig));
+    assert_eq!(reactors::time("11:22:44:0:33"), None);
     rig.after("MESSAGE_REACTION_ADD", &event.to_string());
     rig.after("MESSAGE_REACTION_REMOVE_EMOJI", &event.to_string());
     assert!(!visible(&mut rig));
@@ -15578,8 +15655,9 @@ fn reply_timestamp_compacts_only_same_day_loaded_replies() {
         }
         let node = &rows[0].meta["node"];
         let text = node["text"].as_str().unwrap();
-        assert_eq!(text.len() == 7, index == 0, "{text}");
-        assert!(node["tooltip"].as_str().unwrap().contains("2026"));
+        assert_eq!(text.contains('/'), index != 0, "{text}");
+        assert!(text.contains(":30"), "{text}");
+        assert!(node["tooltip"].as_str().unwrap().contains("December 2"));
     }
     rig.disable("ReplyTimestamp");
     state::reset();
@@ -17152,16 +17230,17 @@ fn usrbg_loads_profile_banners_without_banners_everywhere_and_prefers_nitro() {
         .find(|(_, code)| code.starts_with("// @name USRBG\n"))
         .unwrap();
     rig.load("USRBG", &["((equicord,fetch)=>{\n",code,r#"
-    })({...equicord,stores:{...equicord.stores,profile:id=>id==="200000000000000001"?{user_profile:{banner:"nitro"}}:null},
+    })({...equicord,stores:{...equicord.stores,profile:(id,guild)=>id==="200000000000000001"?{user_profile:{banner:"nitro"}}:id==="200000000000000003"&&guild==="55"?{user_profile:{},guild_member_profile:{banner:"own"}}:null,activeChannelId:()=>"44",channel:()=>({guild_id:"55"})},
        native:{...equicord.native,openExternal:url=>equicord.storage.set("opened",url)}},
        async()=>({ok:true,text:async()=>JSON.stringify({endpoint:"https://example.org",bucket:"banners",prefix:"u/",users:{
-          "200000000000000000":"etag","200000000000000001":"other"
+          "200000000000000000":"etag","200000000000000001":"other","200000000000000003":"third"
        }})}));
     "#].concat());
     let user = 200000000000000000;
     test_sections(user, false);
     test_modal_sections(user);
     test_sections(user + 1, false);
+    test_sections(user + 3, false);
     test_sections(user + 2, false);
     rig.pump();
     let button = rig.render_ui("USRBG", "").unwrap();
@@ -17179,6 +17258,7 @@ fn usrbg_loads_profile_banners_without_banners_everywhere_and_prefers_nitro() {
     assert!(usrbg_source(user + 2, false).is_none());
     assert!(test_modal_sections(user).is_empty());
     assert!(test_sections(user + 1, false).is_empty());
+    assert!(test_sections(user + 3, false).is_empty());
     assert!(test_sections(user + 2, false).is_empty());
     rig.disable("USRBG");
     assert!(usrbg_source(user, false).is_none());
@@ -22874,8 +22954,8 @@ fn reply_timestamp_uses_the_original_message_and_skips_deleted_targets() {
     let original = json!({"id":"90","channel_id":"23","timestamp":"2026-01-01T11:12:13"});
     crate::api::state::ingest("MESSAGE_CREATE", &original.to_string());
     for (id, source, time) in [
-        (91, Some(original), "[11:12]"),
-        (92, None, "[11:12]"),
+        (91, Some(original), "[11:12 AM]"),
+        (92, None, "[11:12 AM]"),
         (93, Some(Value::Null), ""),
         (94, Some(json!({"timestamp":"2026-01-01T11:12:13","deleted":true})), ""),
         (95, None, ""),
@@ -23957,6 +24037,54 @@ fn channel_tabs_never_replaces_discord_tabs_when_the_experiment_is_unavailable()
 }
 
 #[test]
+fn quick_reply_walks_through_messages_in_discords_own_message_box() {
+    let mut rig = Rig::new();
+    settings_model::set("plugins.QuickReply.enabled", true);
+    settings_model::put("plugins.QuickReply.shouldMention", json!(1));
+    let (_, code) = BUILTIN.iter().find(|(_, code)| code.starts_with("// @name QuickReply\n")).unwrap();
+    rig.load(
+        "QuickReply",
+        &[
+            r#"
+        const messages = ["11","12","11"].map((id, i) => ({id:String(i+1), author:{id,username:id}, type:0, content:"text", flags:0}));
+        ((equicord) => {
+        "#,
+            code,
+            r#"
+        })({
+            ...equicord,
+            native:{...equicord.native,getDebugInfo:() => ({os:"windows"}),
+                replyToMessage:(...args) => equicord.storage.set("reply",args),
+                editMessage:(...args) => equicord.storage.set("edit",args)},
+            stores:{...equicord.stores,activeChannelId:() => "100",channel:() => ({type:0,guild_id:"20"}),
+                guild:() => ({id:"20",owner_id:"11",members:[]}),
+                me:() => ({id:"11"}), messages:() => messages, message:(_,id) => messages.find(m => m.id===id),
+                relationship:() => ({type:0})}
+        });
+        "#,
+        ]
+        .concat(),
+    );
+    let press = |rig: &mut Rig, key: &str, shift: bool| {
+        let data = json!({"ctrl": true, "shift": shift, "key": key}).to_string();
+        assert!(matches!(rig.before("equicord:keydown", &data), Some(Verdict::Drop)));
+        rig.storage("QuickReply")[if shift { "edit" } else { "reply" }].clone()
+    };
+    assert_eq!(press(&mut rig, "up", false), json!(["100", "3", true, false, true]));
+    assert_eq!(press(&mut rig, "up", false), json!(["100", "2", true, true, true]));
+    assert_eq!(press(&mut rig, "down", false), json!(["100", "3", true, false, true]));
+    assert_eq!(press(&mut rig, "down", false), json!(["100", null, false, true, true]));
+    rig.after("equicord:reply-target", r#"{"channelId":"100","messageId":"2"}"#);
+    assert_eq!(press(&mut rig, "up", false), json!(["100", "1", true, false, true]));
+    rig.after("MESSAGE_CREATE", r#"{"id":"9","author":{"id":"11"},"message_reference":{"message_id":"1"}}"#);
+    assert_eq!(press(&mut rig, "up", false)[1], "3");
+    assert_eq!(press(&mut rig, "up", true), json!(["100", "3", true]));
+    assert_eq!(press(&mut rig, "up", true), json!(["100", "1", true]));
+    assert_eq!(press(&mut rig, "up", true), json!(["100", null, true]));
+    rig.disable("QuickReply");
+}
+
+#[test]
 fn quick_reply_navigates_eligible_messages_and_only_edits_our_own() {
     let mut rig = Rig::new();
     settings_model::set("plugins.QuickReply.enabled", true);
@@ -23988,7 +24116,7 @@ fn quick_reply_navigates_eligible_messages_and_only_edits_our_own() {
             r#"
         })({
             ...equicord,
-            native:{...equicord.native,getDebugInfo: () => ({os:"windows"})},
+            native:{...equicord.native,replyToMessage:undefined,editMessage:undefined,getDebugInfo: () => ({os:"windows"})},
             stores:{...equicord.stores,activeChannelId:() => "100",channel:() => guild ? {type:0,guild_id:guild} : {type:1},
                 guild:() => ({id:guild,owner_id:"11",members:[{user_id:"12",roles:["123456789012345678"]}]}),
                 me:() => ({id:"11"}), messages:() => messages, message:(_,id) => messages.find(m => m.id===id),
@@ -24252,46 +24380,58 @@ fn reaction_timestamps_only_show_observed_reactions_still_on_the_message() {
 }
 
 #[test]
-fn reveal_all_spoilers_scopes_text_to_the_clicked_message_or_channel_snapshot() {
-    use crate::plugin_api::{extensions, message_accessories};
+fn reveal_all_spoilers_uncovers_the_clicked_message_or_the_loaded_ones() {
+    use crate::api::{gateway, state};
     let mut rig = Rig::new();
-    crate::api::state::reset();
+    state::reset();
+    gateway::enable_local();
     rig.builtin("RevealAllSpoilers");
-    for (id, content) in [
-        ("1", "||one|| and ||two||"),
-        ("2", "||three||"),
-        ("3", r#"`||code||` \||escaped||"#),
-    ] {
-        crate::api::state::ingest(
+    let ids = ["111111111111111121", "111111111111111122", "111111111111111123"];
+    for (id, content) in ids
+        .into_iter()
+        .zip(["||one|| and ||*two*||", "||three||", r#"`||code||` \||escaped||"#])
+    {
+        state::ingest(
             "MESSAGE_CREATE",
-            &json!({"channel_id":"12","id":id,"content":content}).to_string(),
+            &json!({"channel_id":"100000000000000012","id":id,"content":content}).to_string(),
         );
     }
-    let render = |rig: &mut Rig, id| {
-        let nodes = || message_accessories::resolve(12, id, extensions::visible_for_slot("message_accessory"), || None);
-        nodes();
-        rig.pump();
-        nodes()
-            .into_iter()
-            .filter_map(|node| node.entry)
-            .find(|e| e.owner == "RevealAllSpoilers")
-            .map(|e| e.meta["node"].clone())
-    };
     let click = |id, shift| {
-        json!({"channelId":"12","messageId":id,"event":{"button":0,"ctrlKey":true,"shiftKey":shift}}).to_string()
+        json!({"channelId":"100000000000000012","messageId":id,"event":{"button":0,"ctrlKey":true,"shiftKey":shift}})
+            .to_string()
     };
-    assert!(render(&mut rig, 1).is_none());
-    rig.before("equicord:message-click", &click("1", false));
-    assert_eq!(render(&mut rig, 1).unwrap()["children"][1]["text"], "two");
-    assert!(render(&mut rig, 2).is_none());
-    rig.before("equicord:message-click", &click("1", true));
-    assert_eq!(render(&mut rig, 2).unwrap()["children"][0]["text"], "three");
-    assert!(render(&mut rig, 3).is_none());
-    rig.after("MESSAGE_UPDATE", r#"{"id":"2","content":"||changed||"}"#);
-    assert!(render(&mut rig, 2).is_none());
+    let shown = || {
+        let mut shown = Vec::new();
+        while gateway::has_local_frames() {
+            let frame = gateway::next_local_frame().unwrap();
+            let event: Value = serde_json::from_slice(&frame.bytes).unwrap();
+            assert_eq!(event["t"], "MESSAGE_UPDATE");
+            shown.push(event["d"]["content"].as_str().unwrap().to_owned());
+        }
+        shown.sort_unstable();
+        shown
+    };
+    rig.before("equicord:message-click", &click(ids[0], false));
+    rig.pump();
+    assert_eq!(shown(), ["one and *two*"]);
+    assert_eq!(
+        state::query("message", "100000000000000012", ids[0])["content"],
+        "||one|| and ||*two*||"
+    );
+    rig.before("equicord:message-click", &click(ids[0], false));
+    rig.pump();
+    assert_eq!(shown(), ["||one|| and ||*two*||"]);
+    rig.before("equicord:message-click", &click(ids[2], false));
+    rig.pump();
+    assert!(shown().is_empty());
+    rig.before("equicord:message-click", &click(ids[0], true));
+    rig.pump();
+    assert_eq!(shown(), ["one and *two*", "three"]);
     rig.after("equicord:channel-select", r#"{"channelId":"99"}"#);
-    assert!(render(&mut rig, 1).is_none());
-    crate::api::state::reset();
+    rig.pump();
+    assert_eq!(shown(), ["||one|| and ||*two*||", "||three||"]);
+    gateway::disable_local();
+    state::reset();
 }
 
 #[test]
@@ -32758,6 +32898,48 @@ fn profile_tab_labels_follow_the_render_for_each_user() {
     rig.disable("TabNames");
 }
 
+#[cfg(all(windows, target_arch = "x86_64"))]
+#[test]
+fn fake_profile_themes_color_the_profile_itself() {
+    use crate::plugin_api::profile_sections::{test_sections, themes};
+
+    themes::register();
+    let mut rig = Rig::new();
+    let (_, code) = BUILTIN
+        .iter()
+        .find(|(_, code)| code.starts_with("// @name FakeProfileThemes\n"))
+        .unwrap();
+    settings_model::set("plugins.FakeProfileThemes.enabled", true);
+    settings_model::set("plugins.FakeProfileThemes.nitroFirst", true);
+    rig.load(
+        "FakeProfileThemes",
+        &[
+            "((equicord) => {\n",
+            code,
+            r##"
+            })({...equicord, stores: {...equicord.stores,
+                activeChannelId: () => null,
+                profile(user) {
+                    const bio = Array.from("[#112233,#445566]", c => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join("");
+                    return {user_profile: {bio, theme_colors: user.endsWith("3") ? [1, 2] : null}};
+                }
+            }});"##,
+        ]
+        .concat(),
+    );
+    let user = 848339671629299742;
+    for user in [user, user + 1] {
+        test_sections(user, false);
+        rig.pump();
+        assert!(test_sections(user, false).is_empty());
+    }
+    assert_eq!(themes::fake(user, 0), Some([0x112233, 0x445566]));
+    assert_eq!(themes::fake(user, 22), None);
+    assert_eq!(themes::fake(user + 1, 0), None);
+    rig.disable("FakeProfileThemes");
+    assert_eq!(themes::fake(user, 0), None);
+}
+
 #[test]
 fn fake_profile_themes_copy_the_colors_shown_on_each_card() {
     use crate::plugin_api::profile_sections::test_sections;
@@ -32798,7 +32980,7 @@ fn fake_profile_themes_copy_the_colors_shown_on_each_card() {
                         };
                     }
                 },
-                native:{...equicord.native, showToast(){}, copyToClipboard(value) {
+                native:{...equicord.native, setFakeProfileTheme:undefined, showToast(){}, copyToClipboard(value) {
                     equicord.storage.set("copied",Array.from(value.trim(), c => String.fromCodePoint(c.codePointAt(0) - 0xe0000)).join(""));
                     return true;
                 }}
@@ -35272,7 +35454,18 @@ fn friend_codes_retries_on_refresh_and_marks_only_the_copied_link() {
     for card in &panel["children"].as_array().unwrap()[1..] {
         assert_eq!(card["children"][0]["children"][1]["label"], "Copied!");
     }
+    let page = || crate::plugin_api::extensions::all_entries().into_iter().find(|e| e.owner == plugin && e.slot == "add_friend").map(|e| e.meta["node"].clone());
+    let shown = page().unwrap();
+    assert_valid_ui_node(&shown, plugin);
+    assert_eq!(shown, panel);
+    rig.after("equicord:add-friend-page", "{}");
+    rig.pump();
+    assert_eq!(rig.storage(plugin)["calls"], 2);
+    rig.click("add_friend", plugin, "friend-codes", json!({"action":"refresh"}));
+    rig.pump();
+    assert_eq!(rig.storage(plugin)["calls"], 3);
     rig.disable(plugin);
+    assert!(page().is_none());
 }
 
 #[test]

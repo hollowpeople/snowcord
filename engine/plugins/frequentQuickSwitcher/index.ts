@@ -3,7 +3,7 @@ import { isPluginEnabled } from "@api/PluginManager";
 import { ChannelStore, FrecencyStore, GuildStore, UserStore } from "@api/Stores";
 import { Devs } from "@utils/constants";
 import { openModal } from "@utils/modal";
-import { openChannel } from "@utils/native";
+import { openChannel, openQuickSwitcher } from "@utils/native";
 import definePlugin from "@utils/types";
 import { loadTags, openDmForUser, queryTaggedUsers } from "../friendTags/search";
 
@@ -52,6 +52,8 @@ function openFrequentSwitcher(): void {
     if (picker) return;
     let query = "";
     let closed = false;
+    let selected = 0;
+    let actions: string[] = [];
     const synced = FrecencyStore.getCurrentValue();
     let channels = getFrequentChannels(synced);
     let tags: Record<string, string[]> | undefined;
@@ -68,13 +70,14 @@ function openFrequentSwitcher(): void {
                     id: item.id,
                     label: `${item.title} · ${item.subtitle} (${item.uses})`,
                 }));
+        actions = results.map(item => tagged ? `dm:${item.id}` : `open:${item.id}`);
         const rows: Equicord.UiNode[] = results.length
-            ? results.map(item => ({
+            ? results.map((item, index) => ({
                 type: "button",
                 id: `fqs-open-${item.id}`,
                 label: item.label,
-                variant: "secondary",
-                action: tagged ? `dm:${item.id}` : `open:${item.id}`,
+                variant: index === selected ? "primary" : "secondary",
+                action: actions[index],
             }))
             : [{
                 type: "text",
@@ -93,33 +96,48 @@ function openFrequentSwitcher(): void {
         };
     };
 
+    function onAction(action: string, value?: string) {
+        if (action === "query") {
+            query = value ?? "";
+            selected = 0;
+            modal.update({ body: buildBody() });
+        } else if (tags && action.startsWith("dm:")) {
+            modal.close();
+            void openDmForUser(action.slice(3));
+        } else if (action.startsWith("open:")) {
+            const id = action.slice(5);
+            const ch = ChannelStore.getChannel(id);
+            if (ch) {
+                openChannel?.(id, ch.guild_id ? String(ch.guild_id) : null);
+                modal.close();
+            }
+        }
+    }
+
+    // Discord's switcher moves with the arrows and opens with Enter.
+    function onKey(e: KeyboardEvent) {
+        const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+        if (!actions.length || !step && e.key !== "Enter") return;
+        e.preventDefault();
+        if (!step) return onAction(actions[selected]);
+        selected = (selected + step + actions.length) % actions.length;
+        modal.update({ body: buildBody() });
+    }
+
     const modal = openModal({
         title: "Frequent Channels",
         size: "md",
         body: buildBody(),
         onClose() {
             closed = true;
+            removeKeyListener("keydown", onKey);
             if (picker === modal) picker = undefined;
         },
-        onAction(action, value) {
-            if (action === "query") {
-                query = value ?? "";
-                modal.update({ body: buildBody() });
-            } else if (tags && action.startsWith("dm:")) {
-                modal.close();
-                void openDmForUser(action.slice(3));
-            } else if (action.startsWith("open:")) {
-                const id = action.slice(5);
-                const ch = ChannelStore.getChannel(id);
-                if (ch) {
-                    openChannel?.(id, ch.guild_id ? String(ch.guild_id) : null);
-                    modal.close();
-                }
-            }
-        },
+        onAction,
     });
     if (!modal.native) return;
     picker = modal;
+    addKeyListener("keydown", onKey);
     if (isPluginEnabled("FriendTags")) {
         void loadTags().then(value => {
             if (closed || !active) return;
@@ -134,6 +152,11 @@ function openFrequentSwitcher(): void {
             modal.update({ body: buildBody() });
         }).catch(() => {});
     }
+}
+
+function toggle() {
+    if (picker) picker.close();
+    else openFrequentSwitcher();
 }
 
 function handleKeydown(e: KeyboardEvent): void {
@@ -162,9 +185,14 @@ definePlugin({
         }),
     },
 
+    gateway: {
+        // Discord was about to open its own switcher, from the keyboard or a button.
+        "equicord:quick-switcher": toggle,
+    },
+
     start() {
         active = true;
-        addKeyListener("keydown", handleKeydown);
+        if (!openQuickSwitcher) addKeyListener("keydown", handleKeydown);
     },
 
     stop() {

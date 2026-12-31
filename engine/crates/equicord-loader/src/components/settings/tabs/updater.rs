@@ -258,6 +258,14 @@ fn may_check(state: &State) -> bool {
     }
 }
 
+/// Like the check at startup: it tells the user about an update, or installs it when they chose that.
+pub(crate) fn check_and_tell() {
+    if may_check(&STATE.lock().unwrap_or_else(|err| err.into_inner())) {
+        AUTO.store(true, Ordering::Relaxed);
+        check();
+    }
+}
+
 pub(crate) fn check() {
     let mut state = STATE.lock().unwrap_or_else(|err| err.into_inner());
     if !may_check(&state) {

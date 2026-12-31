@@ -476,6 +476,8 @@ declare namespace Equicord {
          * "equicord:message-edit" is sent with { channelId: string, messageId: string } when you start editing a message.
          * "equicord:edit-paste" is sent with { channelId: string, messageId: string, files?: { name: string, bytesBase64: string }[], error?: string }
          * when files are pasted while editing a message and AddAttachments is on.
+         * "equicord:quick-switcher" is sent with {} instead of opening Discord's quick switcher while FrequentQuickSwitcher
+         * listens to it.
          * "equicord:channel-select" is sent with { channelId: string, guildId: string | null } when Phoenix opens a channel.
          * "equicord:messages-loaded" is sent with { channelId: string } when a page of a channel's history lands. */
         gateway?: Record<string, Listener>;
@@ -1053,6 +1055,8 @@ declare namespace Equicord {
         /** Whether the anonymise button is on for each upload the composer shows, in the order the message sends them. */
         anonymisedUploads?(): boolean[];
         mediaHoverBlur?(): boolean;
+        /** Whether pictures in messages get their name as a tooltip while ImageFilename is on. */
+        imageTooltips?(): boolean;
         setChannelBadges?(badges: Record<string, { text: string; color: string; defaultColor?: string; }> | null, single?: boolean): boolean;
         setChannelTyping?(channels: Record<string, ChannelTypingIndicator> | null): void;
         setChannelUnread?(counts: Record<string, number> | null, limit?: boolean): void;
@@ -1148,6 +1152,18 @@ declare namespace Equicord {
         /** Your own self mute and self deafen settings, null before Phoenix has a voice client. `equicord.gateway.on`
          * gets `equicord:self-voice-state` with the same object when either changes. */
         openGoLive?(channelId: string): boolean;
+        /** Opens Discord's own quick switcher, or closes it when it is open. */
+        openQuickSwitcher?(): boolean;
+        /** Starts a reply in the message box of the open channel, as Reply does. Without a message it takes the reply off.
+         * A quiet one doesn't ask NoReplyMention and raises no event. */
+        replyToMessage?(channelId: string, messageId: string | null, mention?: boolean, showMentionToggle?: boolean, quiet?: boolean): boolean;
+        /** Starts editing a message in the open channel. Without a message it stops the edit. */
+        editMessage?(channelId: string, messageId: string | null, quiet?: boolean): boolean;
+        /** Set when mentions in messages take role colors by themselves. */
+        roleColorMentions?(): boolean;
+        /** Texts beside the people in Discord's list of who reacted, by `channel:message:emoji:0 or 1 for super:user`.
+         * Null takes one away, and nothing takes them all. */
+        setReactionTimes?(changed?: Record<string, string | null>): boolean;
         selfVoiceState?(): { mute: boolean; deaf: boolean } | null;
         /** Toggles self mute or self deafen the way Phoenix's keybinds do. False when it can't. */
         toggleSelfMute?(): boolean;
@@ -1172,6 +1188,8 @@ declare namespace Equicord {
         setEditUserColors?(colors: Record<string, { color: string; overrideRoleColor?: boolean }> | null): boolean;
         /** Takes the answer of USRBG's `/users` as text. Null clears the shared profile and member list cache. */
         setUsrbgBanners?(list: string | null): boolean;
+        /** Draws a profile in these colors. The server is null outside of servers. Without a user it forgets all of them. */
+        setFakeProfileTheme?(userId: string | null, guildId?: string | null, colors?: [number, number] | null): boolean;
         setContentWarnings?(words: readonly string[] | null, click: boolean): boolean;
         setUserAvatars?(urls: Record<string, string> | null): boolean;
         cacheMentionUser?(user: Record<string, unknown>, badges: Record<string, string>[]): void;
@@ -1181,7 +1199,8 @@ declare namespace Equicord {
         listPluginSettings?(): Record<string, string[]>;
         openEquicordSettings?(title: string): boolean;
         openSettingsFolder?(): void;
-        checkForUpdates?(): void;
+        /** `tell` shows a notification when there is an update, or installs it when the user chose that. */
+        checkForUpdates?(tell?: boolean): void;
         getDebugInfo?(): {
             equicordVersion: string;
             buildTimestamp?: number | null;
@@ -1847,6 +1866,8 @@ declare const equicord: {
         readonly userArea: Equicord.UiSlotRegistry;
         /** Panels across the full width, above the account bar. Takes `node`, and `onClick` gets its actions. */
         readonly userPanel: Equicord.UiSlotRegistry;
+        /** Panels below the form of the Add Friend page, on Windows x64. Takes `node`, and `onClick` gets its actions. */
+        readonly addFriend: Equicord.UiSlotRegistry;
         readonly overlay: {
             /** The window and cursor, and Phoenix's theme colours by name as #rrggbbaa. */
             viewport(): { width: number; height: number; x: number; y: number; colors: Record<string, string>; } | null;

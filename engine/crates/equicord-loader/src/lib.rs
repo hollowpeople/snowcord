@@ -374,6 +374,19 @@ fn on_attach() {
             status.push(patches::instant_screenshare::install(host));
             checkpoint("instant_screenshare");
         }
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        {
+            status.push(patches::quick_switcher::install(host));
+            checkpoint("quick_switcher");
+            status.push(patches::add_friend::install(host));
+            checkpoint("add_friend");
+            status.push(patches::super_reactions::install(host));
+            checkpoint("super_reactions");
+            status.push(patches::role_colors::install(host));
+            checkpoint("role_colors");
+            status.push(patches::reactors::install(host));
+            checkpoint("reactors");
+        }
         #[cfg(any(target_os = "macos", target_arch = "aarch64"))]
         {
             status.push(patches::middle_click_tweaks::install_keyboard(host));
@@ -514,6 +527,8 @@ fn on_attach() {
         {
             status.push(patches::no_reply_mention::install(host));
             checkpoint("no_reply_mention");
+            status.push(patches::quick_reply::install(host));
+            checkpoint("quick_reply");
         }
         {
             status.push(patches::no_role_headers::install(host));
@@ -737,6 +752,8 @@ fn on_attach() {
     }
     checkpoint("surface hooks");
     if let Some(image) = &host {
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        status.push(patches::image_filename::install(image));
         status.push(patches::blur_nsfw::install(image));
     }
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]

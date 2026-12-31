@@ -179,6 +179,102 @@ fn locate_levels(image: &Image) -> Option<Levels> {
     })
 }
 
+struct Devices {
+    /// Writes the devices of a kind and the chosen one.
+    list: usize,
+    free: usize,
+    /// Microphone, speakers and camera, in the order of Discord's own kinds.
+    set: [usize; 3],
+}
+
+const DEVICE: usize = 0x90;
+
+fn locate_devices(image: &Image) -> Option<Devices> {
+    let chosen = functions_referencing(image, b"CertifiedDeviceStore.audioDeviceSelect");
+    let [chosen] = chosen.into_iter().collect::<Vec<_>>()[..] else {
+        return None;
+    };
+    let audio = caller_functions(image, chosen);
+    // The kind a setter saves its device under.
+    let saves = |func: usize| {
+        image
+            .branches_of(func, Callees::CALLS)
+            .into_iter()
+            .find_map(|(site, callee)| {
+                let code = super::locate::x86_code(image, func, site);
+                let last = code.last()?;
+                (last.code() == iced_x86::Code::Mov_r8_imm8 && last.op0_register() == iced_x86::Register::DL)
+                    .then(|| (callee, last.immediate8()))
+            })
+    };
+    let mut set = Vec::new();
+    for &output in &audio {
+        let Some((save, 1)) = saves(output) else { continue };
+        for caller in caller_functions(image, output) {
+            for calls in image.branches_of(caller, Callees::CALLS).windows(3) {
+                let found = [calls[0].1, calls[1].1, calls[2].1];
+                if audio.contains(&found[0])
+                    && found[0] != output
+                    && found[1] == output
+                    && saves(found[2]) == Some((save, 2))
+                    && !set.contains(&found)
+                {
+                    set.push(found);
+                }
+            }
+        }
+    }
+    let [set] = set[..] else { return None };
+
+    let mut found = Vec::new();
+    for items in functions_referencing(image, b"device-none") {
+        let (start, end) = image.function_bounds(items)?;
+        let stride = super::locate::x86_code(image, start, end).windows(2).any(|code| {
+            code[0].mnemonic() == iced_x86::Mnemonic::Lea
+                && code[0].memory_index_scale() == 8
+                && code[0].memory_base() == code[0].memory_index()
+                && code[1].mnemonic() == iced_x86::Mnemonic::Shl
+                && code[1].op0_register() == code[0].op0_register()
+                && (code[1].immediate8() as usize, 9 << code[1].immediate8()) == (4, DEVICE)
+        });
+        if !stride {
+            continue;
+        }
+        for caller in caller_functions(image, items) {
+            let Some((start, end)) = image.function_bounds(caller) else {
+                continue;
+            };
+            let mut written = Vec::new();
+            let mut listed = None;
+            let pair = flow::walk(image, start, end, |ins, state| {
+                if let Op::Call(Target::Direct(callee)) = ins.op {
+                    if callee == items {
+                        listed = written.iter().rev().find(|(at, _)| *at == state.argument(2)).copied();
+                    } else if let at @ Value::Stack(_) = state.argument(0) {
+                        if let Some((slot, list)) = listed
+                            && slot == at
+                        {
+                            return ControlFlow::Break((list, callee));
+                        }
+                        written.push((at, callee));
+                    }
+                }
+                ControlFlow::Continue(())
+            });
+            found.extend(pair);
+        }
+    }
+    // Two menus use the same list. A third one adds other cameras to its own.
+    let mut twice = found
+        .iter()
+        .filter(|pair| found.iter().filter(|other| other == pair).count() == 2);
+    let &(list, free) = twice.next()?;
+    twice
+        .all(|pair| *pair == (list, free))
+        .then_some(Devices { list, free, set })
+}
+
+static DEVICES: OnceLock<Devices> = OnceLock::new();
 static LEVELS: OnceLock<Levels> = OnceLock::new();
 static TARGET: AtomicUsize = AtomicUsize::new(0);
 static PANEL: Mutex<Panel> = Mutex::new(Panel {
@@ -186,6 +282,9 @@ static PANEL: Mutex<Panel> = Mutex::new(Panel {
     levels: [None; 2],
     drag: None,
     sampled: None,
+    open: None,
+    devices: [const { Vec::new() }; 3],
+    listed: None,
 });
 
 #[derive(Default)]
@@ -194,6 +293,101 @@ struct Panel {
     levels: [Option<f32>; 2],
     drag: Option<(usize, f32)>,
     sampled: Option<Instant>,
+    /// The device list that is open.
+    open: Option<usize>,
+    devices: [Vec<Device>; 3],
+    listed: Option<Instant>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Device {
+    id: String,
+    name: String,
+    chosen: bool,
+}
+
+/// One device selector: its kind, setting, header, setting of the header and what stands before a name without one.
+const SELECTORS: [(usize, &str, &str, &str, &str); 3] = [
+    (1, "outputDevice", "Output device", "showOutputDeviceHeader", "🔊"),
+    (0, "inputDevice", "Input device", "showInputDeviceHeader", "🎤"),
+    (2, "camera", "Camera", "showVideoDeviceHeader", "📷"),
+];
+
+fn on(setting: &str, default: bool) -> bool {
+    settings_model::get_or(&format!("plugins.VCPanelSettings.{setting}"), default)
+}
+
+fn selector_on(setting: &str) -> bool {
+    on(setting, setting != "camera")
+}
+
+#[repr(C)]
+struct Text {
+    capacity: usize,
+    start: *const u8,
+    len: usize,
+}
+
+impl Text {
+    /// None when it isn't text, which would mean that Discord keeps something else here.
+    unsafe fn read(&self) -> Option<String> {
+        if self.start.is_null() || self.len > 4096 || self.capacity < self.len {
+            return None;
+        }
+        // SAFETY: the caller vouches for `start` and `len`.
+        let bytes = unsafe { std::slice::from_raw_parts(self.start, self.len) };
+        std::str::from_utf8(bytes).ok().map(str::to_owned)
+    }
+}
+
+/// What Discord's `list` writes.
+#[repr(C)]
+struct Listed {
+    capacity: usize,
+    first: *const u8,
+    len: usize,
+    chosen: Text,
+    rest: [u64; 10],
+}
+
+impl Listed {
+    unsafe fn read(&self) -> Option<Vec<Device>> {
+        if self.len > 256 || self.first.is_null() {
+            return None;
+        }
+        // SAFETY: the caller got this from Discord's `list`. A capacity of all ones means that nothing is chosen.
+        unsafe {
+            let chosen = if self.chosen.capacity == usize::MAX {
+                None
+            } else {
+                self.chosen.read()
+            };
+            (0..self.len)
+                .map(|index| {
+                    let device = self.first.add(index * DEVICE).cast::<Text>();
+                    let id = (*device).read()?;
+                    let name = (*device.add(1)).read()?;
+                    let chosen = chosen.as_ref() == Some(&id);
+                    Some(Device { id, name, chosen })
+                })
+                .collect()
+        }
+    }
+}
+
+fn devices(kind: usize, client: *const c_void) -> Option<Vec<Device>> {
+    let native = DEVICES.get()?;
+    // SAFETY: `list` fills the first half of `out` for a kind from the live client slot, and `free` drops it.
+    unsafe {
+        let list: extern "C-unwind" fn(*mut Listed, u8, *const c_void) -> *mut Listed =
+            std::mem::transmute(native.list);
+        let free: extern "C-unwind" fn(*mut Listed) = std::mem::transmute(native.free);
+        let mut out = std::mem::MaybeUninit::<Listed>::zeroed();
+        list(out.as_mut_ptr(), kind as u8, client);
+        let found = (*out.as_ptr()).read();
+        free(out.as_mut_ptr());
+        found
+    }
 }
 
 #[repr(C)]
@@ -263,11 +457,16 @@ pub fn install(image: &Image) -> String {
     match locate(image) {
         Ok(target) => {
             TARGET.store(target, Ordering::Release);
+            let selectors = match locate_devices(image) {
+                Some(found) => DEVICES.set(found).is_ok(),
+                None => false,
+            };
+            let selectors = if selectors { "" } else { ", device selectors not found" };
             let Some(levels) = locate_levels(image) else {
-                return "VCPanelSettings: volume controls ready without level sync".into();
+                return format!("VCPanelSettings: volume controls ready without level sync{selectors}");
             };
             let _ = LEVELS.set(levels);
-            "VCPanelSettings: volume controls ready".into()
+            format!("VCPanelSettings: volume controls ready{selectors}")
         }
         Err(error) => format!("VCPanelSettings: {error}"),
     }
@@ -283,11 +482,76 @@ pub fn visible() -> bool {
         }
         return false;
     }
-    settings_model::get_or("plugins.VCPanelSettings.inputVolume", true)
-        || settings_model::get_or("plugins.VCPanelSettings.outputVolume", true)
+    on("inputVolume", true)
+        || on("outputVolume", true)
+        || DEVICES.get().is_some() && SELECTORS.iter().any(|(_, setting, ..)| selector_on(setting))
 }
 
-pub(crate) fn sync_levels(client: *const c_void, app: *mut c_void) {
+pub(crate) fn sync(client: *const c_void, app: *mut c_void) {
+    sync_levels(client, app);
+    sync_devices(client, app);
+}
+
+fn sync_devices(client: *const c_void, app: *mut c_void) {
+    if DEVICES.get().is_none() {
+        return;
+    }
+    {
+        let Ok(mut panel) = PANEL.try_lock() else { return };
+        if panel.expanded != Some(true) || panel.listed.is_some_and(|time| time.elapsed() < Duration::from_secs(1)) {
+            return;
+        }
+        panel.listed = Some(Instant::now());
+    }
+    let found = [0, 1, 2].map(|kind| {
+        SELECTORS
+            .iter()
+            .any(|(of, setting, ..)| *of == kind && selector_on(setting))
+            .then(|| devices(kind, client))
+            .flatten()
+            .unwrap_or_default()
+    });
+    let Ok(mut panel) = PANEL.lock() else { return };
+    if panel.devices != found {
+        panel.devices = found;
+        drop(panel);
+        Gpui::notify_current_view(app);
+    }
+}
+
+fn open(kind: &'static str, app: *mut c_void) {
+    let kind = kind.bytes().last().map(|digit| usize::from(digit - b'0'));
+    if let Ok(mut panel) = PANEL.lock() {
+        panel.open = kind.filter(|_| panel.open != kind);
+    }
+    Gpui::notify_current_view(app);
+}
+
+/// `arg` is the kind and the id of the device.
+fn choose(arg: &str, app: *mut c_void) {
+    let Some((kind, id)) = arg.split_once(':') else { return };
+    let Ok(kind @ 0..3) = kind.parse::<usize>() else { return };
+    if app.is_null() || !visible() {
+        return;
+    }
+    let (Some(native), Some(client)) = (DEVICES.get(), crate::plugin_api::self_voice::client(app)) else {
+        return;
+    };
+    {
+        let Ok(mut panel) = PANEL.lock() else { return };
+        panel.open = None;
+        for device in &mut panel.devices[kind] {
+            device.chosen = device.id == id;
+        }
+        panel.listed = Some(Instant::now());
+    }
+    // SAFETY: Discord's own device menu passes the client slot and the id's bytes.
+    let set: extern "C-unwind" fn(*const c_void, *const u8, usize) = unsafe { std::mem::transmute(native.set[kind]) };
+    set(client, id.as_ptr(), id.len());
+    Gpui::notify_current_view(app);
+}
+
+fn sync_levels(client: *const c_void, app: *mut c_void) {
     let Some(levels) = LEVELS.get() else { return };
     {
         let Ok(mut panel) = PANEL.try_lock() else { return };
@@ -398,6 +662,42 @@ pub fn render(g: &Gpui) -> Div {
         ];
         card = g.child(card, g.slider(value, &marks, false, &shown, arg, slide));
     }
+    if DEVICES.get().is_none() {
+        return card;
+    }
+    let pointer = |div| g.style(div, |style| style.put(style.layout.mouse_cursor, 5u8));
+    for (kind, setting, title, header, icon) in SELECTORS {
+        if !selector_on(setting) {
+            continue;
+        }
+        let headed = on(header, false);
+        if headed {
+            card = g.child(card, g.text(title, 13.0, 500.0, text));
+        }
+        let devices = &panel.devices[kind];
+        let opened = panel.open == Some(kind);
+        let chosen = devices.iter().find(|device| device.chosen).or(devices.first());
+        let name = chosen.map_or("No devices", |device| &device.name);
+        let icon = if headed { String::new() } else { format!("{icon} ") };
+        let arrow = if opened { "▾" } else { "▸" };
+        let row = g.child(
+            g.card(4.0, 8.0, [0.64, 0.07, 0.1, 1.0], true),
+            g.text(&format!("{icon}{name}  {arrow}"), 13.0, 500.0, text),
+        );
+        let arg = ["vc-panel-devices-0", "vc-panel-devices-1", "vc-panel-devices-2"][kind];
+        card = g.child(card, g.attach_left_click(pointer(row), arg, open));
+        if !opened {
+            continue;
+        }
+        for device in devices {
+            let mark = if device.chosen { "●" } else { "○" };
+            let row = g.child(g.div(), g.text(&format!("{mark}  {}", device.name), 13.0, 400.0, text));
+            card = g.child(
+                card,
+                g.attach_left_click_owned(pointer(row), &format!("{kind}:{}", device.id), choose),
+            );
+        }
+    }
     card
 }
 
@@ -480,4 +780,49 @@ fn vc_panel_settings_locates_both_volume_actions() {
     pins.address("output", levels.output);
     pins.address("input_percent", levels.input_percent);
     pins.address("output_percent", levels.output_percent);
+    let devices = locate_devices(&image).unwrap();
+    pins.address("devices", devices.list);
+    pins.address("free_devices", devices.free);
+    for (name, set) in ["set_input", "set_output", "set_camera"].into_iter().zip(devices.set) {
+        pins.address(name, set);
+    }
+}
+
+#[test]
+fn vc_panel_settings_reads_the_devices_discord_lists() {
+    fn text(value: &str) -> Text {
+        Text {
+            capacity: value.len(),
+            start: value.as_ptr(),
+            len: value.len(),
+        }
+    }
+    #[repr(C)]
+    struct Entry(Text, Text, [u8; DEVICE - 48]);
+    let entries = [("default", "Default (Mic)"), ("{0.0.1}", "Mic")]
+        .map(|(id, name)| Entry(text(id), text(name), [0xff; DEVICE - 48]));
+    let mut listed = Listed {
+        capacity: 2,
+        first: entries.as_ptr().cast(),
+        len: 2,
+        chosen: text("{0.0.1}"),
+        rest: [0; 10],
+    };
+    // SAFETY: every pointer is to a string or an entry above.
+    let names = |listed: &Listed| {
+        unsafe { listed.read() }.map(|found| {
+            found
+                .into_iter()
+                .map(|device| (device.name, device.chosen))
+                .collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(
+        names(&listed),
+        Some(vec![("Default (Mic)".into(), false), ("Mic".into(), true)])
+    );
+    listed.chosen.capacity = usize::MAX;
+    assert!(names(&listed).unwrap().iter().all(|(_, chosen)| !chosen));
+    listed.len = 1 << 40;
+    assert_eq!(names(&listed), None);
 }

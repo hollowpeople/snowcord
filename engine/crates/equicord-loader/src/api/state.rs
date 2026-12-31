@@ -146,6 +146,9 @@ struct ClientState {
     guild_owners: HashMap<u64, u64>,
     own_nicknames: HashSet<u64>,
     member_avatars: HashMap<u64, HashSet<u64>>,
+    member_roles: HashMap<(u64, u64), Box<[u64]>>,
+    /// The position and color of each role that has one, by guild. Read from `guilds` when first asked for.
+    role_colors: HashMap<u64, HashMap<u64, (i64, u32)>>,
     channels: HashMap<String, (Option<String>, Box<str>)>,
     read_states: ReadStates,
     relationships: HashMap<String, (Option<u64>, Box<str>)>,
@@ -218,6 +221,8 @@ impl Default for ClientState {
             guild_owners: HashMap::new(),
             own_nicknames: HashSet::new(),
             member_avatars: HashMap::new(),
+            member_roles: HashMap::new(),
+            role_colors: HashMap::new(),
             channels: HashMap::new(),
             read_states: ReadStates::default(),
             relationships: HashMap::new(),
@@ -569,8 +574,8 @@ fn cache_channel(state: &mut ClientState, id: &str, ch: &Value, resolved_guild: 
         .insert(id.to_owned(), (resolved_guild.map(str::to_owned), compact(&entry)));
 }
 
-/// A partial READY only holds the channels that changed. Phoenix takes the others from its cache, and so does this.
-fn record_cached_channels(state: &mut ClientState, guilds: &Value, cache: &crate::sqlite::Db) {
+/// A partial READY only holds what changed in a server. Phoenix takes the rest from its cache, and so does this.
+fn record_cached(state: &mut ClientState, guilds: &Value, cache: &crate::sqlite::Db) {
     let mut deleted = HashMap::new();
     for guild in guilds.as_array().into_iter().flatten().filter(|guild| guild["data_mode"] == "partial") {
         if let Some(id) = guild["id"].as_str().and_then(|id| id.parse::<u64>().ok()) {
@@ -580,6 +585,21 @@ fn record_cached_channels(state: &mut ClientState, guilds: &Value, cache: &crate
     }
     if deleted.is_empty() {
         return;
+    }
+    for row in cache.texts(c"SELECT k || CAST(v AS TEXT) FROM guilds", &[]).unwrap_or_default() {
+        let Some((key, _)) = row.split_once('{') else { continue };
+        if let Ok(id) = key.parse::<u64>()
+            && deleted.contains_key(&id)
+            && !state.guilds.contains_key(&id.to_string())
+            && let Ok(guild) = serde_json::from_str::<Value>(&row[key.len()..])
+        {
+            let mut entry = guild["properties"].as_object().cloned().unwrap_or_default();
+            entry.insert("id".into(), id.to_string().into());
+            for field in ["roles", "emojis", "member_count"] {
+                entry.insert(field.into(), guild[field].clone());
+            }
+            state.guilds.insert(id.to_string(), compact(&Value::Object(entry)));
+        }
     }
     // Each key is the guild and the channel, with 20 digits each.
     for row in cache.texts(c"SELECT k || CAST(v AS TEXT) FROM channels", &[]).unwrap_or_default() {
@@ -659,7 +679,7 @@ fn record_guild(state: &mut ClientState, guild: &Value, self_member: Option<Valu
     }
     if let Some(members) = guild.get("members").and_then(Value::as_array) {
         for member in members {
-            record_member_avatar(state, &guild["id"], member, None);
+            record_member(state, &guild["id"], member, None);
         }
         for m in members.iter().take(MAX_GUILD_MEMBERS) {
             if let Some(u) = m.get("user") {
@@ -732,14 +752,18 @@ fn record_guild(state: &mut ClientState, guild: &Value, self_member: Option<Valu
     state.guilds.insert(gid.to_owned(), compact(&summary));
 }
 
-fn record_member_avatar(state: &mut ClientState, guild: &Value, member: &Value, user: Option<&str>) {
-    let Some(avatar) = member.get("avatar") else { return };
+fn record_member(state: &mut ClientState, guild: &Value, member: &Value, user: Option<&str>) {
     let Some(guild) = guild.as_str().and_then(|id| id.parse().ok()) else {
         return;
     };
     let Some(user) = user.or_else(|| member_user_id(member)).and_then(|id| id.parse().ok()) else {
         return;
     };
+    if let Some(roles) = member["roles"].as_array() {
+        let roles = roles.iter().filter_map(|id| id.as_str()?.parse().ok()).collect();
+        state.member_roles.insert((guild, user), roles);
+    }
+    let Some(avatar) = member.get("avatar") else { return };
     if avatar.as_str().is_some_and(|hash| !hash.is_empty()) {
         state.member_avatars.entry(guild).or_default().insert(user);
     } else if let Some(members) = state.member_avatars.get_mut(&guild) {
@@ -804,6 +828,16 @@ fn record_guild_settings(state: &mut ClientState, settings: &Value) {
 
 pub(crate) fn current_user_id() -> Option<String> {
     with_state(|s| s.me_id.clone()).flatten()
+}
+
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(crate) fn has_nitro() -> bool {
+    with_state(|s| {
+        let me: Value = serde_json::from_str(s.users.get(s.me_id.as_deref()?)?).ok()?;
+        me["premium_type"].as_u64()
+    })
+    .flatten()
+    .is_some_and(|kind| kind > 0)
 }
 
 #[cfg(all(windows, target_arch = "x86_64"))]
@@ -1057,6 +1091,12 @@ pub fn ingest(event: &str, data_json: &str) {
     {
         map.clear();
     }
+    let changes_roles = event == "READY" || event.starts_with("GUILD_") && !event.starts_with("GUILD_MEMBER");
+    with_state_mut(|state| {
+        if changes_roles {
+            state.role_colors.clear();
+        }
+    });
     with_state_mut(|state| match event {
         "READY" => {
             let trace = &data["_trace"];
@@ -1086,6 +1126,7 @@ pub fn ingest(event: &str, data_json: &str) {
             state.guild_owners.clear();
             state.own_nicknames.clear();
             state.member_avatars.clear();
+            state.member_roles.clear();
             state.channels.clear();
             state.relationships.clear();
             state.voice_states.clear();
@@ -1130,7 +1171,7 @@ pub fn ingest(event: &str, data_json: &str) {
                 }
             }
             if let Some(cache) = state.me_id.as_deref().and_then(|id| crate::sqlite::Db::cache(id.parse().ok()?)) {
-                record_cached_channels(state, &data["guilds"], &cache);
+                record_cached(state, &data["guilds"], &cache);
             }
             if let Some(guilds) = data.get("guilds").and_then(Value::as_array) {
                 for (index, g) in guilds.iter().enumerate() {
@@ -1140,7 +1181,7 @@ pub fn ingest(event: &str, data_json: &str) {
                         .and_then(|me_id| ready_self_member(&data, index, me_id));
                     record_guild(state, g, me);
                     for member in data["merged_members"][index].as_array().into_iter().flatten() {
-                        record_member_avatar(state, &g["id"], member, None);
+                        record_member(state, &g["id"], member, None);
                     }
                 }
             }
@@ -1174,7 +1215,7 @@ pub fn ingest(event: &str, data_json: &str) {
                 for (index, g) in guilds.iter().enumerate() {
                     let gid = g.get("id").and_then(Value::as_str);
                     for member in data["merged_members"][index].as_array().into_iter().flatten() {
-                        record_member_avatar(state, &g["id"], member, None);
+                        record_member(state, &g["id"], member, None);
                     }
                     if let Some(states) = g.get("voice_states").and_then(Value::as_array) {
                         for vs in states {
@@ -1224,7 +1265,7 @@ pub fn ingest(event: &str, data_json: &str) {
         "GUILD_MEMBERS_CHUNK" => {
             if let Some(members) = data.get("members").and_then(Value::as_array) {
                 for m in members {
-                    record_member_avatar(state, &data["guild_id"], m, None);
+                    record_member(state, &data["guild_id"], m, None);
                     if let Some(u) = m.get("user") {
                         record_user(state, u);
                     }
@@ -1259,7 +1300,7 @@ pub fn ingest(event: &str, data_json: &str) {
             }
         }
         "GUILD_MEMBER_ADD" | "GUILD_MEMBER_UPDATE" => {
-            record_member_avatar(state, &data["guild_id"], &data, None);
+            record_member(state, &data["guild_id"], &data, None);
             let uid = data.get("user").and_then(|u| u.get("id")).and_then(Value::as_str);
             if uid.is_some()
                 && uid == state.me_id.as_deref()
@@ -1301,6 +1342,7 @@ pub fn ingest(event: &str, data_json: &str) {
                     state.guild_owners.remove(&id);
                     state.own_nicknames.remove(&id);
                     state.member_avatars.remove(&id);
+                    state.member_roles.retain(|(guild, _), _| *guild != id);
                 }
                 let removed_channels: Vec<String> = state
                     .channels
@@ -1400,13 +1442,16 @@ pub fn ingest(event: &str, data_json: &str) {
                 state.relationships.remove(id);
             }
         }
-        "VOICE_STATE_UPDATE" => record_voice_state(state, &data, None),
+        "VOICE_STATE_UPDATE" => {
+            record_member(state, &data["guild_id"], &data["member"], data["user_id"].as_str());
+            record_voice_state(state, &data, None);
+        }
         "PRESENCE_UPDATE" => record_presence(state, &data),
         "GUILD_MEMBER_LIST_UPDATE" => {
             for op in data["ops"].as_array().into_iter().flatten() {
                 for item in op["items"].as_array().into_iter().flatten().chain(op.get("item")) {
                     let member = &item["member"];
-                    record_member_avatar(state, &data["guild_id"], member, None);
+                    record_member(state, &data["guild_id"], member, None);
                     if member["user"]["bot"].as_bool() == Some(true) {
                         record_user(state, &member["user"]);
                     }
@@ -1463,7 +1508,10 @@ pub fn ingest(event: &str, data_json: &str) {
             }
         }
         "MESSAGE_CREATE" => {
-            record_member_avatar(state, &data["guild_id"], &data["member"], data["author"]["id"].as_str());
+            record_member(state, &data["guild_id"], &data["member"], data["author"]["id"].as_str());
+            for user in data["mentions"].as_array().into_iter().flatten() {
+                record_member(state, &data["guild_id"], &user["member"], user["id"].as_str());
+            }
             let own = state.me_id.is_some() && state.me_id.as_deref() == data["author"]["id"].as_str();
             state
                 .read_states
@@ -1991,6 +2039,49 @@ pub(crate) fn mention_users(query: &str, only_dm: bool, guild: Option<u64>) -> O
 }
 
 /// Fast guild-id lookup for a cached channel snowflake.
+fn with_role_colors<R>(guild: u64, read: impl FnOnce(&HashMap<u64, (i64, u32)>, &ClientState) -> Option<R>) -> Option<R> {
+    let mut result = None;
+    with_state_mut(|s| {
+        let colors = s.role_colors.remove(&guild).unwrap_or_else(|| {
+            s.guilds.get(&guild.to_string()).map(|raw| read_role_colors(raw, guild)).unwrap_or_default()
+        });
+        result = read(&colors, s);
+        s.role_colors.insert(guild, colors);
+    });
+    result
+}
+
+pub fn role_color(guild: u64, role: u64) -> Option<u32> {
+    with_role_colors(guild, |colors, _| colors.get(&role).map(|&(_, color)| color))
+}
+
+/// The color Discord gives a member's name: that of their highest role with a color.
+pub fn member_role_color(guild: u64, user: u64) -> Option<u32> {
+    with_role_colors(guild, |colors, s| {
+        let roles = s.member_roles.get(&(guild, user))?.iter();
+        let top = roles.filter_map(|id| colors.get(id).map(|&(position, color)| (position, std::cmp::Reverse(id), color))).max();
+        top.map(|(_, _, color)| color)
+    })
+}
+
+fn read_role_colors(raw: &str, guild: u64) -> HashMap<u64, (i64, u32)> {
+    let guild_json = serde_json::from_str::<Value>(raw).unwrap_or_default();
+    let roles = guild_json["roles"].as_array().into_iter().flatten();
+    roles
+        .filter_map(|role| {
+            let id = role["id"].as_str()?.parse::<u64>().ok()?;
+            let color = [&role["colors"]["primary_color"], &role["color"]].into_iter().filter_map(Value::as_u64).find(|&color| color != 0)?;
+            (id != guild).then_some((id, (role["position"].as_i64().unwrap_or(0), u32::try_from(color).ok()?)))
+        })
+        .collect()
+}
+
+/// The server whose voice channel a user is in.
+pub fn voice_guild(user: u64) -> Option<u64> {
+    let channel = with_state(|s| s.voice_states.get(&user.to_string()).map(|(channel, _)| channel.parse().ok()))???;
+    channel_guild_id(channel)
+}
+
 pub fn channel_guild_id(channel_id: u64) -> Option<u64> {
     if channel_id == 0 {
         return None;
@@ -3413,10 +3504,29 @@ mod tests {
     }
 
     #[test]
-    fn a_partial_ready_takes_the_unchanged_channels_from_phoenixs_cache() {
+    fn a_member_has_the_color_of_their_highest_colored_role() {
+        let _lock = LOCK.lock().unwrap_or_else(|err| err.into_inner());
+        reset();
+        ingest(
+            "GUILD_CREATE",
+            r#"{"id":"900","roles":[{"id":"900","position":0,"color":9},{"id":"1","position":7,"color":0},{"id":"2","position":4,"color":255},{"id":"3","position":5,"color":1,"colors":{"primary_color":65536}}]}"#,
+        );
+        ingest("GUILD_MEMBERS_CHUNK", r#"{"guild_id":"900","members":[{"user":{"id":"5"},"roles":["1","2","3"]},{"user":{"id":"6"},"roles":["1"]}]}"#);
+        assert_eq!([5, 6, 7].map(|user| member_role_color(900, user)), [Some(65536), None, None]);
+        ingest("GUILD_ROLE_UPDATE", r#"{"guild_id":"900","role":{"id":"1","position":7,"color":4660}}"#);
+        ingest("MESSAGE_CREATE", r#"{"id":"1","channel_id":"2","guild_id":"900","author":{"id":"5"},"mentions":[{"id":"7","member":{"roles":["2"]}}]}"#);
+        assert_eq!([5, 6, 7].map(|user| member_role_color(900, user)), [Some(4660), Some(4660), Some(255)]);
+        reset();
+    }
+
+    #[test]
+    fn a_partial_ready_takes_what_didnt_change_from_phoenixs_cache() {
         let cache = crate::sqlite::Db::open(c":memory:", 2 | 4).unwrap();
         for sql in [
             c"CREATE TABLE channels(k TEXT PRIMARY KEY, v BLOB)",
+            c"CREATE TABLE guilds(k TEXT PRIMARY KEY, v BLOB)",
+            c"INSERT INTO guilds VALUES ('00000000000000000010', CAST('{\"properties\":{\"name\":\"kept\"},\"roles\":[{\"id\":\"5\",\"color\":255,\"position\":1}],\"member_count\":3}' AS BLOB)),
+              ('00000000000000000020', CAST('{\"roles\":[{\"id\":\"6\"}]}' AS BLOB))",
             c"INSERT INTO channels VALUES ('00000000000000000010:00000000000000000011', CAST('{\"name\":\"old\"}' AS BLOB)),
               ('00000000000000000010:00000000000000000012', CAST('{\"name\":\"voice\",\"type\":2}' AS BLOB)),
               ('00000000000000000010:00000000000000000013', CAST('{\"name\":\"gone\"}' AS BLOB)),
@@ -3430,7 +3540,7 @@ mod tests {
             { "id": "20", "data_mode": "full", "channels": [{ "id": "22", "type": 0 }] }
         ]);
         let mut state = ClientState::default();
-        record_cached_channels(&mut state, &guilds, &cache);
+        record_cached(&mut state, &guilds, &cache);
         for guild in guilds.as_array().unwrap() {
             record_guild(&mut state, guild, None);
         }
@@ -3441,5 +3551,8 @@ mod tests {
         assert!(["13", "21", "31"].iter().all(|id| channel(id).is_none()));
         let guild: Value = serde_json::from_str(&state.guilds["10"]).unwrap();
         assert_eq!(guild["channel_ids"].as_array().unwrap().len(), 2);
+        assert_eq!((&guild["name"], &guild["member_count"], &guild["roles"][0]["id"]), (&json!("kept"), &json!(3), &json!("5")));
+        assert_eq!(read_role_colors(&state.guilds["10"], 10)[&5], (1, 255));
+        assert_eq!(serde_json::from_str::<Value>(&state.guilds["20"]).unwrap()["roles"], json!([]));
     }
 }

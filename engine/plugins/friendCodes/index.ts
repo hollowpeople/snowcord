@@ -134,8 +134,11 @@ let errorText = "";
 const copyTimers = new Map<string, number>();
 const panels = new Set<() => void>();
 
+const page = "friend-codes";
+
 function refreshPanels(): void {
     for (const refresh of panels) refresh();
+    equicord.ui.addFriend.update(page, { node: buildPanelBody() });
     equicord.refreshSettingsTab();
 }
 
@@ -308,7 +311,7 @@ function copyInvite(code: string): void {
 
 definePlugin({
     name: "FriendCodes",
-    description: "Create, copy and revoke friend codes from the toolbox.",
+    description: "Create, copy and revoke friend codes on the Add Friend page, in settings and from the toolbox.",
     tags: ["Friends", "Utility"],
     authors: [Devs.HypedDomi],
     toolboxActions: { "Your Friend Codes": openCodes },
@@ -321,7 +324,23 @@ definePlugin({
 
     onAboutAction: handleAction,
 
+    start() {
+        equicord.ui.addFriend.add(page, {
+            node: buildPanelBody(),
+            onClick({ action }: { action?: string; }) {
+                if (action) handleAction(action);
+            },
+        });
+    },
+
+    gateway: {
+        "equicord:add-friend-page"() {
+            if (!loadedOnce || errorText) void loadInvites();
+        },
+    },
+
     stop() {
+        equicord.ui.addFriend.remove(page);
         panels.clear();
         for (const timer of copyTimers.values()) clearTimeout(timer);
         copyTimers.clear();

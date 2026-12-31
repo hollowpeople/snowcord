@@ -671,7 +671,9 @@ extern "Rust" fn dispatch_event_detour<const KEYBOARD_ONLY: bool>(
     #[cfg(all(windows, target_arch = "x86_64"))]
     // SAFETY: dispatch still owns the live Window and App after the event returns.
     unsafe {
-        super::instant_screenshare::dispatch(window, cx)
+        super::instant_screenshare::dispatch(window, cx);
+        super::quick_switcher::dispatch(window, cx);
+        super::quick_reply::dispatch(window, cx);
     };
     result
 }

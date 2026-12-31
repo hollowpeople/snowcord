@@ -1,4 +1,6 @@
 pub mod account_panel_server_profile;
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub mod add_friend;
 pub mod advanced_permissions;
 pub mod alt_krisp_switch;
 pub mod always_animate;
@@ -81,7 +83,18 @@ pub mod gif_paste;
 #[cfg(any(test, target_os = "linux"))]
 pub mod global_shortcuts;
 #[cfg(all(windows, target_arch = "x86_64"))]
+pub mod image_filename;
+#[cfg(all(windows, target_arch = "x86_64"))]
 pub mod instant_screenshare;
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub mod quick_reply;
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub mod quick_switcher;
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub mod reactors;
+pub mod role_colors;
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub mod super_reactions;
 #[cfg(windows)]
 pub mod krisp;
 pub(crate) mod leyline;

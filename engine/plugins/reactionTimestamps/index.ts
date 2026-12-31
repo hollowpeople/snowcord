@@ -18,6 +18,21 @@ const times = new Map<string, { target: string; user: Reactor; label: string; at
 let panel: Equicord.CustomModalHandle | undefined;
 let selected = "";
 
+const formatter = new Intl.DateTimeFormat(undefined, {
+    year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit",
+});
+
+/** Discord's own list of who reacted shows the same times. */
+function tell(id: string, text: string | null) {
+    equicord.native.setReactionTimes?.({ [id]: text });
+}
+
+function forget(id: string) {
+    if (!times.delete(id)) return false;
+    tell(id, null);
+    return true;
+}
+
 function prefix(event: Reaction) {
     return event.channel_id + ":" + event.message_id + ":";
 }
@@ -35,7 +50,7 @@ function body(): Equicord.UiNode {
     if (!entries.length) return { type: "text", text: "No observed reactions remain." };
     return {
         type: "scroll", id: "reaction-times", height: 360, gap: 6,
-        children: entries.map(([, { user, label, at }]) => reactorRow(user, true, label + " · " + new Date(at).toLocaleString())),
+        children: entries.map(([, { user, label, at }]) => reactorRow(user, true, label + " · " + formatter.format(at))),
     };
 }
 
@@ -45,13 +60,14 @@ function refresh() {
 
 function clear(target: string) {
     for (const id of times.keys()) {
-        if (id.startsWith(target)) times.delete(id);
+        if (id.startsWith(target)) forget(id);
     }
     if (selected && target.startsWith(selected)) refresh();
 }
 
 function reset() {
     times.clear();
+    equicord.native.setReactionTimes?.();
     panel?.close();
     panel = undefined;
     selected = "";
@@ -59,7 +75,7 @@ function reset() {
 
 definePlugin({
     name: "ReactionTimestamps",
-    description: "Show when reactions were observed using the message context menu.",
+    description: "Shows when each reaction was seen, in Discord's list of who reacted and in the message menu.",
     authors: [EquicordDevs.Kurt],
     tags: ["Reactions", "Chat"],
     contextMenus: {
@@ -94,12 +110,13 @@ definePlugin({
                 label: event.emoji.id ? ":" + event.emoji.name + ":" : event.emoji.name,
                 at: Date.now(),
             });
+            tell(id, "at " + formatter.format(Date.now()));
             const oldest = times.keys().next().value;
-            if (times.size > 2000 && oldest) times.delete(oldest);
+            if (times.size > 2000 && oldest) forget(oldest);
             if (selected && id.startsWith(selected)) refresh();
         },
         MESSAGE_REACTION_REMOVE(event: Reaction) {
-            if (event.emoji && times.delete(key(event)) && selected === prefix(event)) refresh();
+            if (event.emoji && forget(key(event)) && selected === prefix(event)) refresh();
         },
         MESSAGE_REACTION_REMOVE_ALL(event: Reaction) { clear(prefix(event)); },
         MESSAGE_REACTION_REMOVE_EMOJI(event: Reaction) {
@@ -111,7 +128,7 @@ definePlugin({
         MESSAGE_DELETE_BULK({ channel_id, ids }: { channel_id: string; ids: string[] }) {
             const removed = new Set(ids.map(id => channel_id + ":" + id + ":"));
             for (const [id, entry] of times) {
-                if (removed.has(entry.target)) times.delete(id);
+                if (removed.has(entry.target)) forget(id);
             }
             if (removed.has(selected)) refresh();
         },

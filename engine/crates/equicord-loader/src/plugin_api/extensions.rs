@@ -45,6 +45,10 @@ pub fn clear_active_channel() {
     LAST_GUILD_ID.store(0, Ordering::Relaxed);
 }
 
+pub fn active_guild() -> u64 {
+    LAST_GUILD_ID.load(Ordering::Relaxed)
+}
+
 #[allow(dead_code)]
 pub fn record_active_guild(guild_id: u64) {
     if is_snowflake(guild_id) {
@@ -133,6 +137,7 @@ pub const VALID_SLOTS: &[&str] = &[
     "chat_button",
     "user_area",
     "user_panel",
+    "add_friend",
     "header_bar",
     "member_list",
     "server_list",
@@ -174,6 +179,7 @@ fn slot_bit(slot: &str) -> u32 {
         "gif_picker" => 1 << 12,
         "user_panel" => 1 << 14,
         "window_menu" => 1 << 13,
+        "add_friend" => 1 << 15,
         _ => 0,
     }
 }
@@ -249,6 +255,7 @@ pub fn register(owner: &str, slot: &str, target: &str, id: &str, meta: Value) ->
     if slot == "message_accessory" || row_factory {
         redraw_accessories(accessory_factory || row_factory);
     }
+    redraw_page(slot);
     if redraw {
         if slot == "header_bar" {
             super::header_bar::redraw_toolbar();
@@ -311,6 +318,9 @@ pub fn unregister(owner: &str, slot: &str, target: &str, id: &str) -> bool {
     if changed && slot == "user_panel" {
         crate::components::gpui::redraw_workspace();
     }
+    if changed {
+        redraw_page(slot);
+    }
     changed
 }
 
@@ -346,6 +356,7 @@ pub fn update(owner: &str, slot: &str, target: &str, id: &str, patch: Value) -> 
     if slot == "message_accessory" {
         redraw_accessories(false);
     }
+    redraw_page(slot);
     if slot == "window_menu" {
         super::notifications::card::redraw();
     } else if redraw {
@@ -360,11 +371,13 @@ pub fn clear_owner(owner: &str) {
     let mut accessories_removed = false;
     let mut factory_removed = false;
     let mut panel_removed = false;
+    let mut page_removed = false;
     reg.retain(|entry| {
         if entry.owner != owner {
             return true;
         }
         panel_removed |= entry.slot == "user_panel";
+        page_removed |= entry.slot == "add_friend";
         accessories_removed |= entry.slot == "message_accessory";
         factory_removed |= super::message_accessories::is_factory(entry);
         false
@@ -379,7 +392,19 @@ pub fn clear_owner(owner: &str) {
         if panel_removed {
             crate::components::gpui::redraw_workspace();
         }
+        if page_removed {
+            redraw_page("add_friend");
+        }
     }
+}
+
+fn redraw_page(slot: &str) {
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    if slot == "add_friend" {
+        crate::patches::add_friend::redraw();
+    }
+    #[cfg(not(all(windows, target_arch = "x86_64")))]
+    let _ = slot;
 }
 
 fn redraw_accessories(factory_changed: bool) {

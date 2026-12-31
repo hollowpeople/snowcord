@@ -239,21 +239,31 @@ pub fn locate(image: &Image) -> Result<Voice, String> {
     })
 }
 
-fn read(voice: &Voice, app: *mut c_void) -> u8 {
+/// Where the app keeps its voice client.
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub fn client(app: *mut c_void) -> Option<*const c_void> {
+    client_of(VOICE.get()?, app)
+}
+
+fn client_of(voice: &Voice, app: *mut c_void) -> Option<*const c_void> {
     // SAFETY: `global` is the app's voice global lookup, which returns null without one, and the global holds the
     // client's state pointer at `client`.
     unsafe {
         let global: extern "C" fn(*mut c_void) -> *const c_void = std::mem::transmute(voice.global);
         let found = global(app);
-        if found.is_null() {
-            return 0;
-        }
-        let client = found.byte_add(voice.client);
+        (!found.is_null()).then(|| found.byte_add(voice.client))
+    }
+}
+
+fn read(voice: &Voice, app: *mut c_void) -> u8 {
+    let Some(client) = client_of(voice, app) else { return 0 };
+    // SAFETY: `client` holds the pointer to the client's state.
+    unsafe {
         let state = *(client as *const *const u8);
         let mute = if *state.add(voice.mute) != 0 { MUTE } else { 0 };
         let deaf = if *state.add(voice.deaf) != 0 { DEAF } else { 0 };
         #[cfg(all(windows, target_arch = "x86_64"))]
-        crate::patches::vc_panel_settings::sync_levels(client, app);
+        crate::patches::vc_panel_settings::sync(client, app);
         KNOWN | mute | deaf
     }
 }

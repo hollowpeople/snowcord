@@ -3,7 +3,7 @@ import { definePluginSettings } from "@api/Settings";
 import { ChannelStore, SelectedChannelStore, UserStore } from "@api/Stores";
 import { copyToClipboard } from "@utils/clipboard";
 import { Devs } from "@utils/constants";
-import { showToast } from "@utils/native";
+import { setFakeProfileTheme, showToast } from "@utils/native";
 import definePlugin, { OptionType } from "@utils/types";
 
 type ThemeColors = [primary: number, accent: number];
@@ -208,9 +208,10 @@ definePlugin({
                     return null;
                 }
             }
-            if (!entry.themeColors) return null;
-            if (settings.store.nitroFirst && entry.hasNitroColors) return null;
-            const [primary, accent] = entry.themeColors;
+            const shown = settings.store.nitroFirst && entry.hasNitroColors ? null : entry.themeColors;
+            // Where Phoenix draws the profile in the colors itself, there is nothing to add to it.
+            if (setFakeProfileTheme?.(userId, guildId ?? null, shown) || !shown) return null;
+            const [primary, accent] = shown;
             return {
                 type: "card",
                 gap: 6,
@@ -269,6 +270,7 @@ definePlugin({
     },
 
     stop() {
+        setFakeProfileTheme?.(null);
         pickerRevision++;
         profileCache.clear();
         loadedSelf = false;

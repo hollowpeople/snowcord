@@ -154,7 +154,7 @@ The ones marked `partly` have something missing. [Equicord-2's own list](engine/
 | FontLoader | Equicord |  | Loads any font from Google Fonts |
 | ForceOwnerCrown | Vencord |  | Force the owner crown next to usernames even if the server is large. |
 | FrequentQuickSwitcher | Equicord | partly | Rewrites and filters the quick switcher results to be your most frequent channels |
-| FriendCodes | Equicord | partly | Create, copy and revoke friend codes from the toolbox. |
+| FriendCodes | Equicord | partly | Create, copy and revoke friend codes on the Add Friend page, in settings and from the toolbox. |
 | FriendInvites | Vencord |  | Create and manage friend invite links via slash commands (/create friend invite, /view friend invites, /revoke friend invites). |
 | FriendTags | Equicord | partly | Find friends and DMs by &tag in the toolbox or FriendTags settings. |
 | FullSearchContext | Vencord | partly | Makes the message context menu in message search results have all options you'd expect |
@@ -187,7 +187,7 @@ The ones marked `partly` have something missing. [Equicord-2's own list](engine/
 | IgnoreCalls | Equicord | partly | Allows you to ignore calls from specific users or dm groups. |
 | IGP | Snowcord |  | Snowcord PGP encryption. |
 | ILoveSpam | Vencord | partly | Do not hide messages from 'likely spammers' |
-| ImageFilename | Vencord | partly | Show image filenames and GIF links in the message hover menu. |
+| ImageFilename | Vencord | partly | Display the file name of images & GIFs as a tooltip when hovering over them |
 | ImageLink | Vencord | partly | Never hide image links in messages, even if it's the only content |
 | ImageZoom | Vencord | partly | Inspect images and GIF frames with a movable magnifying lens. |
 | ImplicitRelationships | Vencord | partly | Shows people you interact with who are outside your friends list. |
@@ -297,7 +297,7 @@ The ones marked `partly` have something missing. [Equicord-2's own list](engine/
 | RamOptimizer | Snowcord |  | Adaptively reduces memory used by Discord's Electron processes while in the background. |
 | RandomVoice | Equicord | partly | Adds a button near mute to join a random voice channel. |
 | ReactErrorDecoder | Vencord | can't work | Replaces "Minified React Error" with the actual error. |
-| ReactionTimestamps | Equicord | partly | Show when reactions were observed using the message context menu. |
+| ReactionTimestamps | Equicord | partly | Shows when each reaction was seen, in Discord's list of who reacted and in the message menu. |
 | ReadAllNotificationsButton | Vencord |  | Read all server notifications with a single button click! |
 | RecentDMSwitcher | Equicord | partly | Ctrl+Tab between most recently used DMs (Ctrl+Shift+Tab reverse) |
 | RelationshipNotifier | Vencord | partly | Notifies you when a friend, group chat, or server removes you. |
@@ -306,7 +306,7 @@ The ones marked `partly` have something missing. [Equicord-2's own list](engine/
 | ReplaceGoogleSearch | Vencord | partly | Replaces the Google search with different Engine(s) |
 | ReplyPingControl | Equicord |  | Control whether to always or never get pinged on message replies, with whitelist and blacklist features |
 | ReplyTimestamp | Vencord | partly | Shows a timestamp on replied-message previews |
-| RevealAllSpoilers | Vencord | partly | Ctrl-click a message to reveal its text spoilers. Hold Shift to include loaded messages. |
+| RevealAllSpoilers | Vencord | partly | Reveal all spoilers in a message by Ctrl-clicking it, or in the chat with Ctrl+Shift-click. Text only: covered pictures stay covered. Another Ctrl-click covers them again. |
 | ReverseImageSearch | Vencord | partly | Adds ImageSearch to image context menus |
 | ReviewDB | Vencord, changed by Equicord | partly | Review other users (Adds a new settings to profiles) |
 | RichMagnetLinks | Equicord | partly | Renders magnet links like message links |
@@ -381,7 +381,7 @@ The ones marked `partly` have something missing. [Equicord-2's own list](engine/
 | StreamerModeOn | Vencord |  | Automatically enables streamer mode when you start streaming in Discord |
 | StreamingCodecDisabler | Equicord |  | Disable video codecs of your choice for streaming and cameras. |
 | StreamProofEnhanched | Snowcord |  | Keeps Discord out of screen shares, recordings and screenshots while you stream or when you turn it on. |
-| SuperReactionTweaks | Vencord | partly | Set the Quick Reactions default and limit incoming Super Reaction colors |
+| SuperReactionTweaks | Vencord | partly | Super react by default and limit incoming Super Reaction colors |
 | SupportHelper | Equicord | partly | Helps us provide support to you |
 | TalkInReverse | Equicord |  | Reverses the message content before sending it. |
 | TextReplace | Vencord, changed by Equicord | partly | Replace text in your messages. You can find pre-made rules in the #textreplace-rules channel in Vencord's Server |

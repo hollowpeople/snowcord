@@ -39,6 +39,10 @@ mod native_accessories;
 #[path = "message_header.rs"]
 mod header;
 
+#[cfg(target_arch = "x86_64")]
+#[path = "message_reply.rs"]
+mod reply;
+
 pub(crate) use native_accessories::runtime::append_icon;
 #[cfg(any(
     all(target_arch = "x86_64", any(windows, target_os = "linux")),
@@ -1511,6 +1515,8 @@ fn eq_message_row_pre(row_self: *const u8) -> bool {
     let (row_msg_id, row_ch_id) = extract_row_ids(row_self);
     remember_rendered(row_ch_id, row_msg_id);
     RENDERING_ROW.set((row_ch_id, row_msg_id));
+    #[cfg(target_arch = "x86_64")]
+    reply::ROW.set(row_msg_id);
     ROW_VIEWS
         .lock()
         .unwrap_or_else(|error| error.into_inner())
@@ -2327,6 +2333,8 @@ struct RowRenderGuard(bool);
 impl Drop for RowRenderGuard {
     fn drop(&mut self) {
         RENDERING_ROW.set((0, 0));
+        #[cfg(target_arch = "x86_64")]
+        reply::ROW.set(0);
         if self.0 {
             DELETED_TEXT_OVERRIDE.set(false);
         }
@@ -2516,6 +2524,10 @@ pub fn install(image: &Image) -> String {
             match header::install(image) {
                 Ok(()) => msg.push_str(" (+ header decorations)"),
                 Err(err) => msg.push_str(&format!(" (+ header decorations unavailable: {err})")),
+            }
+            #[cfg(target_arch = "x86_64")]
+            if let Err(err) = reply::install(image) {
+                msg.push_str(&format!(" (+ reply line unavailable: {err})"));
             }
         }
         Err(err) => msg.push_str(&format!(" (+ native accessories unavailable: {err})")),

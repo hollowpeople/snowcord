@@ -637,7 +637,12 @@ unsafe fn place(
     compact: bool,
 ) -> Option<HeaderDecorations> {
     let replaced = REPLACED_TIME.take() == message;
-    let mut decorations = header_decorations(channel, message, compact)?;
+    let mut decorations = header_decorations(channel, message, compact);
+    #[cfg(target_arch = "x86_64")]
+    if super::reply::installed() {
+        super::reply::remember(message, decorations.as_mut().map(|found| &mut found.entries));
+    }
+    let mut decorations = decorations?;
     if replaced {
         decorations.entries.retain(|entry| entry.owner != "CustomTimestamps");
     }

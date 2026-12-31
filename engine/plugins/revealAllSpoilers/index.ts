@@ -1,70 +1,50 @@
-import { addMessageAccessory, refreshMessageAccessories, removeMessageAccessory } from "@api/MessageAccessories";
 import { MessageStore } from "@api/Stores";
 import { Devs } from "@utils/constants";
+import { createMessageDisplay } from "@utils/messageDisplay";
 import { getDebugInfo } from "@utils/native";
 import definePlugin from "@utils/types";
 
 const mac = getDebugInfo?.()?.os === "macos";
-const revealed = new Map<string, string>();
+const display = createMessageDisplay(100);
 
-function spoilers(content: unknown) {
-    if (typeof content !== "string" || !content.includes("||")) return [];
-    const parts: string[] = [];
-    for (const match of content.matchAll(/\\[\s\S]|`{3}[\s\S]*?(?:`{3}|$)|`[^`\n]*`|\|\|((?:\\[\s\S]|[^\\|]|\|(?!\|))+?)\|\|/g)) {
-        if (match[1]) parts.push(match[1]);
-    }
-    return parts;
+// The text without the bars that cover it. Code and escaped bars stay as they are.
+function uncovered(content: unknown): string | undefined {
+    if (typeof content !== "string" || !content.includes("||")) return;
+    const text = content.replace(/\\[\s\S]|`{3}[\s\S]*?(?:`{3}|$)|`[^`\n]*`|\|\|((?:\\[\s\S]|[^\\|]|\|(?!\|))+?)\|\|/g,
+        (match, inner) => inner ?? match);
+    if (text !== content) return text;
 }
 
-function reset() {
-    if (!revealed.size) return;
-    revealed.clear();
-    refreshMessageAccessories();
+function reveal(channelId: string, message: Record<string, any>) {
+    const text = uncovered(message.content);
+    if (text) display.set(channelId, message.id, message.content, text);
 }
 
 definePlugin({
     name: "RevealAllSpoilers",
-    description: "Ctrl-click a message to reveal its text spoilers. Hold Shift to include loaded messages.",
+    description: "Reveal all spoilers in a message by Ctrl-clicking it, or in the chat with Ctrl+Shift-click. Text only: covered pictures stay covered. Another Ctrl-click covers them again.",
     tags: ["Accessibility", "Chat", "Shortcuts", "Utility"],
     authors: [Devs.whqwert],
     isVencord: true,
 
-    start() {
-        addMessageAccessory("RevealAllSpoilers", ({ message, messageId }) => {
-            if (!revealed.has(messageId) || revealed.get(messageId) !== message.content) return null;
-            const children = spoilers(message.content).map(text => ({ type: "text" as const, text }));
-            return children.length ? { type: "stack", gap: 4, children } : null;
-        });
-    },
-
     onMessageClick(message, channel, event) {
         if (!(mac ? event.metaKey : event.ctrlKey) || event.button !== 0 || event.altKey || event.defaultPrevented) return;
-        if (!spoilers(message.content).length) return;
+        if (!uncovered(message.content)) return;
         if (event.shiftKey) {
             for (const row of MessageStore.getMessages(channel.id, 100)) {
-                if (!row.deleted && spoilers(row.content).length) revealed.set(row.id, row.content);
+                if (!row.deleted) reveal(channel.id, row);
             }
-            revealed.set(message.id, message.content);
-            refreshMessageAccessories();
-        } else {
-            if (!revealed.delete(message.id)) revealed.set(message.id, message.content);
-            refreshMessageAccessories(message.id);
-        }
+            reveal(channel.id, message);
+        } else if (display.has(message.id, message.content)) display.restore(message.id);
+        else reveal(channel.id, message);
         event.preventDefault();
         event.stopPropagation();
     },
 
     gateway: {
-        READY: reset,
-        "equicord:channel-select": reset,
-        MESSAGE_DELETE({ id }: { id: string }) { revealed.delete(id); },
-        MESSAGE_UPDATE({ id, content }: { id: string; content?: string }) {
-            if (content !== undefined && revealed.delete(id)) refreshMessageAccessories(id);
-        },
+        ...display.gateway,
+        "equicord:channel-select": display.restoreAll,
     },
 
-    stop() {
-        revealed.clear();
-        removeMessageAccessory("RevealAllSpoilers");
-    },
+    stop: display.restoreAll,
 });

@@ -73,12 +73,14 @@ fn show_queued(app: *mut c_void) {
 }
 
 #[cfg(windows)]
+#[repr(C)]
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+#[cfg(windows)]
 pub(crate) fn window_under_pointer() -> *mut c_void {
-    #[repr(C)]
-    struct Point {
-        x: i32,
-        y: i32,
-    }
     unsafe extern "system" {
         fn GetCursorPos(point: *mut Point) -> i32;
         fn WindowFromPoint(point: Point) -> *mut c_void;
@@ -122,6 +124,32 @@ pub fn wake() {
 
 #[cfg(not(windows))]
 pub fn wake() {}
+
+// A mouse move that goes nowhere, for work that waits for the next event of the window under the pointer.
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub fn nudge() {
+    unsafe extern "system" {
+        fn GetWindowThreadProcessId(window: *mut c_void, process: *mut u32) -> u32;
+        fn GetCursorPos(point: *mut Point) -> i32;
+        fn ScreenToClient(window: *mut c_void, point: *mut Point) -> i32;
+        fn GetAsyncKeyState(key: i32) -> i16;
+        fn PostMessageW(window: *mut c_void, message: u32, wparam: usize, lparam: isize) -> i32;
+    }
+    const WM_MOUSEMOVE: u32 = 0x0200;
+    let window = window_under_pointer();
+    let (mut process, mut point) = (0, Point { x: 0, y: 0 });
+    // SAFETY: a null or dead window makes these calls fail, and the rest only fill the locals.
+    unsafe {
+        GetWindowThreadProcessId(window, &mut process);
+        if process != std::process::id() || GetAsyncKeyState(1) < 0 {
+            return wake();
+        }
+        if GetCursorPos(&mut point) != 0 && ScreenToClient(window, &mut point) != 0 {
+            let (x, y) = (point.x as u16 as u32, point.y as u16 as u32);
+            PostMessageW(window, WM_MOUSEMOVE, 0, (y << 16 | x) as isize);
+        }
+    }
+}
 
 // Main thread tasks waiting at once, past which on_app refuses.
 const MOST_TASKS: usize = 32;
