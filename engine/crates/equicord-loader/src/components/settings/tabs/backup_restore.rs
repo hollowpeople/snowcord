@@ -620,18 +620,21 @@ fn export_plugins(_: &'static str) {
     export_settings(Scope::Plugins, false, |_| {});
 }
 
+pub(super) fn read_json(path: &std::path::Path) -> Result<serde_json::Value, String> {
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|file| file.take(IMPORT_LIMIT + 1).read_to_end(&mut bytes))
+        .map_err(|err| err.to_string())
+        .and_then(|read| match read as u64 > IMPORT_LIMIT {
+            true => Err("that file is too large to be a settings backup".to_owned()),
+            false => serde_json::from_slice(&bytes).map_err(|err| err.to_string()),
+        })
+}
+
 pub(crate) fn import_settings(scope: Scope, notify: bool, done: impl FnOnce() + Send + 'static) {
     std::thread::spawn(move || {
         let Some(path) = pick(None) else { return done() };
-        let mut bytes = Vec::new();
-        let json = std::fs::File::open(&path)
-            .and_then(|file| file.take(IMPORT_LIMIT + 1).read_to_end(&mut bytes))
-            .map_err(|err| err.to_string())
-            .and_then(|read| match read as u64 > IMPORT_LIMIT {
-                true => Err("that file is too large to be a settings backup".to_owned()),
-                false => serde_json::from_slice(&bytes).map_err(|err| err.to_string()),
-            });
-        let imported = json.and_then(|json| import_json(json, scope));
+        let imported = read_json(&path).and_then(|json| import_json(json, scope));
         finish_import(imported, notify);
         done();
     });
