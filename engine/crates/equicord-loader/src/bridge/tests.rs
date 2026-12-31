@@ -27,6 +27,8 @@ impl Rig {
         unsafe { std::env::set_var("EQUICORD_HOME", &home) };
         let (sender, tasks) = channel();
         *TASKS.lock().unwrap() = Some(sender);
+        // Discord always has it. Without it, Intl shows UTC and Date shows local time.
+        plugins::natives::register("resolveTimeZone", plugins::natives::resolve_time_zone);
         let mut previous_settings = BTreeMap::new();
         swap_store(&mut previous_settings);
         Rig {
@@ -22979,6 +22981,43 @@ fn reply_timestamp_uses_the_original_message_and_skips_deleted_targets() {
         }
     }
     crate::api::state::reset();
+}
+
+#[test]
+fn local_dates_use_the_offset_of_their_own_day() {
+    let mut rig = Rig::new();
+    rig.load(
+        "TestLocalDates",
+        r#"equicord.definePlugin({ start() {
+            const wrong = [];
+            const same = (what, got, expected) => { if (!Object.is(got, expected)) wrong.push([what, String(got), String(expected)]); };
+            const intl = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hour12: false });
+            for (const time of ["2026-01-15T23:30:00Z", "2026-07-15T22:30:00Z", "2026-07-15T12:05:00Z", "2024-10-01T00:00:00Z"]) {
+                const date = new Date(time), ms = Date.parse(time);
+                const [year, month, day, hour, minute] = ["year", "month", "day", "hour", "minute"]
+                    .map(type => Number(intl.formatToParts(date).find(part => part.type === type).value));
+                const pad = number => String(number).padStart(2, "0");
+                same("time", date.getTime(), ms);
+                same("parts", [date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes()].join(), [year, month, day, hour, minute].join());
+                same("offset", date.getTimezoneOffset(), (ms - Date.UTC(year, month - 1, day, hour, minute)) / 60000);
+                same("from parts", new Date(year, month - 1, day, hour, minute).getTime(), ms);
+                same("local text", Date.parse(`${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}:00`), ms);
+                same("own text", Date.parse(date.toString()), ms);
+                same("shown", date.toLocaleDateString(), `${pad(month)}/${pad(day)}/${year}`);
+                same("set", new Date(new Date(ms).setHours(0, 0, 0, 0)).getTime(), new Date(year, month - 1, day).getTime());
+                const winter = new Date(ms);
+                winter.setMonth(0, 5);
+                same("set month", winter.getHours(), hour);
+            }
+            same("only a date", Date.parse("2026-07-01"), Date.UTC(2026, 6, 1));
+            same("invalid", new Date("nothing").getHours(), NaN);
+            same("kind", new Date() instanceof Date && new Date().constructor === Date, true);
+            class Later extends Date {}
+            same("subclass", new Later(5) instanceof Later && new Later(5).getTime(), 5);
+            equicord.storage.set("wrong", wrong);
+        } })"#,
+    );
+    assert_eq!(rig.storage("TestLocalDates")["wrong"], json!([]));
 }
 
 #[test]

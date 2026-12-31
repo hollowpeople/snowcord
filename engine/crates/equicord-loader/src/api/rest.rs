@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
+use super::fetch::Mode;
 use super::local_net::is_loopback_http_url;
 
 pub struct Response {
@@ -86,11 +87,15 @@ pub(crate) fn public_get(request: Value, done: impl FnOnce(Result<Response, Stri
 
 pub fn external(request: &Value, done: impl FnOnce(Result<Response, String>) + Send + 'static) {
     let body = (!request["body"].is_null()).then(|| (request["body"].to_string().into_bytes(), "application/json"));
-    fetch(request, body, Box::new(done));
+    fetch(request, body, Mode::External, Box::new(done));
+}
+
+pub fn update_download(request: &Value, done: impl FnOnce(Result<Response, String>) + Send + 'static) {
+    fetch(request, None, Mode::Update, Box::new(done));
 }
 
 pub fn external_raw(request: &Value, body: Vec<u8>, done: impl FnOnce(Result<Response, String>) + Send + 'static) {
-    fetch(request, Some((body, "application/octet-stream")), Box::new(done));
+    fetch(request, Some((body, "application/octet-stream")), Mode::External, Box::new(done));
 }
 
 const EXTERNAL_URL_REFUSED: &str = "url must be https:// or http:// to localhost, 127.0.0.1 or [::1]";
@@ -99,7 +104,7 @@ pub(super) fn is_allowed_external_url(url: &str) -> bool {
     url.starts_with("https://") || is_loopback_http_url(url)
 }
 
-fn fetch(request: &Value, body: Option<(Vec<u8>, &'static str)>, done: Done) {
+fn fetch(request: &Value, body: Option<(Vec<u8>, &'static str)>, mode: Mode, done: Done) {
     if !is_allowed_external_url(request["path"].as_str().unwrap_or_default()) {
         return done(Err(EXTERNAL_URL_REFUSED.to_owned()));
     }
@@ -116,16 +121,13 @@ fn fetch(request: &Value, body: Option<(Vec<u8>, &'static str)>, done: Done) {
     }
     #[cfg(test)]
     {
-        drop(body);
+        drop((body, mode));
         done(Err("fetch is disabled in offline unit tests".into()));
     }
     #[cfg(not(test))]
     {
         let request = request.clone();
-        super::fetch::dispatch(
-            move || super::fetch::send(&request, body, super::fetch::Mode::External),
-            done,
-        );
+        super::fetch::dispatch(move || super::fetch::send(&request, body, mode), done);
     }
 }
 
@@ -141,7 +143,7 @@ pub fn download(url: &str) -> Option<Vec<u8>> {
         return None;
     }
     let req = serde_json::json!({"method":"GET","path":url});
-    let response = super::fetch::send(&req, None, super::fetch::Mode::Download).ok()?;
+    let response = super::fetch::send(&req, None, Mode::Download).ok()?;
     (200..300).contains(&response.status).then_some(response.bytes)
 }
 
