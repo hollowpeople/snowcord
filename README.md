@@ -9,6 +9,11 @@
 
 **[Download the stable installer for Windows x64](https://github.com/hollowpeople/snowcord/releases/latest/download/Snowcord.Installer.exe)** · [Release notes](https://github.com/hollowpeople/snowcord/releases/tag/v0.1.8) · [Installation guide](docs/INSTALL.md)
 
+> [!WARNING]
+> **Antivirus false positive:** on VirusTotal, one scanner, Trapmine, flags the v0.1.8 installer (1 of 68) and launcher (1 of 67) as `Malicious.moderate.ml.score`. The other scanners don't. Trapmine is well known for false positives, and [other open-source projects get them too](https://codeberg.org/librewolf/issues/issues/1285). That name is a machine-learning score, not a known virus. The likely cause is that Snowcord loads its own DLL into Discord and its files aren't code-signed.
+>
+> Download Snowcord only from this repository. If anything else flags it, compare your file's SHA-256 with `SHA256SUMS.txt` on the [release page](https://github.com/hollowpeople/snowcord/releases/tag/v0.1.8).
+
 ### Stable v0.1.8
 
 1. Install Discord Phoenix separately and close it.
