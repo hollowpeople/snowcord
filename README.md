@@ -3,40 +3,36 @@
 > This repository is an independent project, unaffiliated with [Paperclover's Snowcord](https://paperclover.net/snowcord/announcement).
 
 > [!WARNING]
-> Snowcord is an unofficial, independent modification for Discord Phoenix on Windows. It is not a leaked Discord Phoenix client build and does not distribute Discord’s client executable or proprietary source code. Obtain Discord Phoenix separately. Snowcord is not affiliated with, endorsed by, or supported by Discord or the upstream projects. Client modifications may violate Discord’s terms; use is at your own risk. This preview software has compatibility limits and no security or stability guarantee.
+> Snowcord is an unofficial, independent modification for Discord Phoenix on Windows. It is not a leaked Discord Phoenix client build and does not distribute Discord’s client executable or proprietary source code. Obtain Discord Phoenix separately. Snowcord is not affiliated with, endorsed by, or supported by Discord or the upstream projects. Client modifications may violate Discord’s terms; use is at your own risk. This software has compatibility limits and no security or stability guarantee.
 
 ## How to install and update
 
-**[Download the stable installer for Windows x64](https://github.com/hollowpeople/snowcord/releases/latest/download/Snowcord.Installer.exe)** · [Release notes](https://github.com/hollowpeople/snowcord/releases/tag/v0.1.8) · [Installation guide](docs/INSTALL.md)
+**[Download the stable installer for Windows x64](https://github.com/hollowpeople/snowcord/releases/latest/download/Snowcord.Installer.exe)** · [Release notes](https://github.com/hollowpeople/snowcord/releases/tag/v2.0.0) · [Installation guide](docs/INSTALL.md)
 
 > [!WARNING]
-> **Antivirus false positive:** on VirusTotal, one scanner, Trapmine, flags the v0.1.8 installer (1 of 68) and launcher (1 of 67) as `Malicious.moderate.ml.score`. The other scanners don't. Trapmine is well known for false positives, and [other open-source projects get them too](https://codeberg.org/librewolf/issues/issues/1285). That name is a machine-learning score, not a known virus. The likely cause is that Snowcord loads its own DLL into Discord and its files aren't code-signed.
+> **Antivirus false positive:** on VirusTotal, one scanner, Trapmine, flagged the older v0.1.8 installer (1 of 68) and launcher (1 of 67) as `Malicious.moderate.ml.score`. The other scanners didn't. We haven't checked the 2.0.0 files there, so they may be flagged too. Trapmine is well known for false positives, and [other open-source projects get them too](https://codeberg.org/librewolf/issues/issues/1285). That name is a machine-learning score, not a known virus. The likely cause is that Snowcord loads its own DLL into Discord and its files aren't code-signed.
 >
-> Download Snowcord only from this repository. If anything else flags it, compare your file's SHA-256 with `SHA256SUMS.txt` on the [release page](https://github.com/hollowpeople/snowcord/releases/tag/v0.1.8).
+> Download Snowcord only from this repository. If anything else flags it, compare your file's SHA-256 with `SHA256SUMS.txt` on the [release page](https://github.com/hollowpeople/snowcord/releases/latest).
 
-### Stable v0.1.8
+### Snowcord 2.0
 
 1. Install Discord Phoenix separately and close it.
-2. Run **Snowcord.Installer.exe** once. Confirm the Phoenix folder and select **Install Snowcord**.
-3. Open **Snowcord Launcher** from the Start menu and select **Launch Snowcord**.
-4. Open **User Settings → Snowcord Settings → Plugins** and enable the plugins you want.
+2. Run **Snowcord.Installer.exe**. Check the Phoenix folder and select **Install Snowcord**.
+3. Start Discord as you always do. The first start after installing takes longer.
+4. Open **User Settings → Snowcord Settings → Plugins** and enable the plugins you want. They all start off.
 
-The installer includes Launcher v0.6.1 and [262 plugins](https://github.com/hollowpeople/snowcord/blob/v0.1.8/PLUGINS.md).
-It reuses Sunbird or downloads and verifies a private copy automatically. If setup reports a conflict, choose a clean Phoenix folder or uninstall the conflicting modification first.
+It needs no other program. The installer includes Launcher v0.7.1 and [427 plugins](PLUGINS.md). Snowcord Launcher in the Start menu is there for updates and repairs. [Launcher guide](docs/LAUNCHER.md)
 
-**Already using stable Snowcord?** Open the launcher and choose **Check for updates**. Close Phoenix before selecting **Update Snowcord**. For the launcher itself, choose **Preferences → Update launcher**. [Launcher guide](docs/LAUNCHER.md)
+### Updating from v0.1.8 or older
 
-v0.1.8 adds **NameChanger** for Windows x64. Enable it in **Plugins** to set a local display name and username. Clear both fields to restore Discord’s names.
+> [!IMPORTANT]
+> **Your settings and enabled plugins don't carry over.** 2.0 runs on a new engine, so every plugin starts off again. Write down what you use before you update.
 
-### Testing v1.0.5
+In the launcher, choose **Check for updates**, close Phoenix and select **Update Snowcord**. When it's done, close the old launcher window and start Discord as you always do. The old launcher can't start 2.0, and says that it found a third-party loader. [More about updating](docs/INSTALL.md#updating-from-v018-or-older)
 
-The [v1.0.5 prerelease](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.5) uses Equicord-2 and needs no Sunbird. Its installer includes its own Launcher v0.7.1. Installing it removes the older Snowcord integration and moves the old shortcuts over. Settings do not transfer. [Read the prerelease instructions first](docs/INSTALL.md#v105-prerelease).
+To stay on v0.1.8, don't press **Update Snowcord** or **Repair** in its launcher: both install 2.0. Its code is on [stable-0.1](https://github.com/hollowpeople/snowcord/tree/stable-0.1).
 
-v1.0.5 opens Discord faster and fixes Discord not coming back after its own restart.
-
-## About this branch
-
-The code, plugin list, settings and build instructions on `main` describe the Equicord-2 prerelease. For the stable Sunbird build, see [stable-0.1](https://github.com/hollowpeople/snowcord/tree/stable-0.1).
+## About Snowcord
 
 Snowcord adds plugins, themes and client settings to Discord Phoenix on Windows. It began as
 [Legalcord Phoenix](https://github.com/conciers/legalcord-phoenix) by [conciers](https://github.com/conciers),
@@ -46,8 +42,8 @@ runs on the engine of [Equicord-2](https://github.com/Equicord/Equicord-2), and 
 ## Plugins
 
 See [the plugin list](PLUGINS.md) for all of them, where each comes from, and which of Illegalcord's can't run in Phoenix and why.
-The plugins were tested with made-up data. Not every one has been tried in a live Discord. Some of Equicord-2's plugins aren't
-finished for Phoenix: the list marks those as `not working yet` or `partly`.
+The plugins were tested with made-up data. Not every one has been tried in a live Discord. Many have less
+than the original: the list marks 201 as `partly`, and 3 that `can't work` in Phoenix.
 
 ## Settings tabs
 
@@ -65,8 +61,8 @@ Some plugins add tabs of their own, such as StartupTimings, IconViewer and Theme
 
 ## Help and support
 
-On stable, open Phoenix with **Launch Snowcord**. On the prerelease, try **Repair** if the tabs disappear after a Discord update.
-On the prerelease, if Sunbird is installed too, start Discord without it, since a Discord that Sunbird started has only Sunbird's plugins. If you still need help, email
+If the Snowcord tabs disappear after a Discord update, press **Repair** in the launcher.
+If Sunbird is installed too, start Discord without it, since a Discord that Sunbird started has only Sunbird's plugins. If you still need help, email
 [snowcord.inquiry@gmail.com](mailto:snowcord.inquiry@gmail.com).
 
 For command-line use, the installer accepts `install`, `repair`, `uninstall`, `start` and `status`.

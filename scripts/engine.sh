@@ -30,6 +30,6 @@ case $1 in
         cd crates/equicord-loader && "$(cat "$BUILD/engine-test.txt")" --test-threads="${THREADS:-4}" "$@" ;;
   build) cargo rustc --release $J -p equicord-loader --lib -- $LINK && mkdir -p "$ROOT/dist" &&
         cp "$CARGO_TARGET_DIR/release/equicord.dll" "$ROOT/dist/snowcord.dll" &&
-        tar --force-local -czf "$ROOT/dist/source.tar.gz" --exclude=target --exclude=node_modules --exclude=.git --exclude=./engine/dist --exclude='*.pk8' --exclude='*.key' --exclude='*.p12' --exclude='*.pfx' --exclude=.env --exclude=session.json --exclude=accounts.json --exclude=debug-shell-token -C "$ROOT" --transform 's,^\./,snowcord/,' ./engine ./scripts ./tools ./LICENSE && ls -la "$ROOT/dist" ;;
+        tar --force-local --owner=snowcord:0 --group=snowcord:0 -czf "$ROOT/dist/source.tar.gz" --exclude=target --exclude=node_modules --exclude=.git --exclude=./engine/dist --exclude='*.pk8' --exclude='*.key' --exclude='*.p12' --exclude='*.pfx' --exclude=.env --exclude=session.json --exclude=accounts.json --exclude=debug-shell-token -C "$ROOT" --transform 's,^\./,snowcord/,' ./engine ./scripts ./tools ./LICENSE && ls -la "$ROOT/dist" ;;
   *) sed -n 2,3p "$0"; exit 1 ;;
 esac

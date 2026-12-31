@@ -30,6 +30,8 @@ def check_source(data):
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
         if any(not safe(entry.name) or entry.issym() or entry.islnk() for entry in archive.getmembers()):
             raise ValueError("The source archive holds paths or links that must not be in it")
+        if any({entry.uname, entry.gname} != {"snowcord"} for entry in archive.getmembers()):
+            raise ValueError("The source archive names the account that built it")
 
 
 def stage(args):
