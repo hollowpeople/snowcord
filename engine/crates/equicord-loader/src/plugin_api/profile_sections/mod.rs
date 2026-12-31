@@ -24,7 +24,7 @@ pub(crate) mod leyline;
 #[cfg(all(target_arch = "x86_64", any(windows, target_os = "linux")))]
 pub(crate) mod tabs;
 #[cfg(all(windows, target_arch = "x86_64"))]
-mod themes;
+pub(crate) mod themes;
 
 static POPOUT_TRAMP: AtomicUsize = AtomicUsize::new(0);
 static MODAL_TRAMP: AtomicUsize = AtomicUsize::new(0);
@@ -1004,6 +1004,10 @@ fn light_profile(user: u64, guild: u64) -> bool {
     #[cfg(all(windows, target_arch = "x86_64"))]
     if crate::api::state::hide_profile_theme(user) {
         return crate::api::styles::host_light_mode();
+    }
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    if let Some([primary, _]) = themes::fake(user, guild) {
+        return profile_contrast(2, primary) == 1;
     }
     type ProfileColors = HashMap<(u64, u64), (Instant, Option<bool>)>;
     static COLORS: LazyLock<Mutex<ProfileColors>> = LazyLock::new(Mutex::default);

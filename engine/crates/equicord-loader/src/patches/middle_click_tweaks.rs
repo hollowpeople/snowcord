@@ -673,6 +673,7 @@ extern "Rust" fn dispatch_event_detour<const KEYBOARD_ONLY: bool>(
     unsafe {
         super::instant_screenshare::dispatch(window, cx);
         super::quick_switcher::dispatch(window, cx);
+        super::quick_reply::dispatch(window, cx);
     };
     result
 }

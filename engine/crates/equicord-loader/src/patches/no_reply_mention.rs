@@ -149,8 +149,9 @@ extern "C-unwind" fn begin(pane: *const u8, reply: *mut u8, cx: usize) {
     type Begin = extern "C-unwind" fn(*const u8, *mut u8, usize);
     // SAFETY: The call site passes the pane, its local copy of the reply and the context.
     let original: Begin = unsafe { std::mem::transmute(ORIGINAL.load(Ordering::Acquire)) };
+    let ours = super::quick_reply::ours();
     let _ = std::panic::catch_unwind(|| {
-        if !gateway::has_before(EVENT) || pane.is_null() || reply.is_null() {
+        if ours || !gateway::has_before(EVENT) || pane.is_null() || reply.is_null() {
             return;
         }
         // SAFETY: The setter reads the pane tag before its channel and skips cleared replies.
@@ -189,7 +190,30 @@ extern "C-unwind" fn begin(pane: *const u8, reply: *mut u8, cx: usize) {
             }
         }
     });
+    // SAFETY: as above, before the setter takes the reply.
+    let target = unsafe {
+        (!ours && !pane.is_null() && !reply.is_null() && pane.cast::<u32>().read_unaligned() == 1).then(|| {
+            let none = reply.cast::<u64>().read_unaligned() == u64::MAX;
+            let message = (!none).then(|| reply.add(MESSAGE).cast::<u64>().read_unaligned().to_string());
+            json!({"channelId": pane.add(8).cast::<u64>().read_unaligned().to_string(), "messageId": message})
+        })
+    };
     original(pane, reply, cx);
+    if let Some(target) = target {
+        gateway::emit("equicord:reply-target", &target.to_string());
+    }
+}
+
+/// Takes the reply off the message box.
+///
+/// # Safety
+///
+/// `pane` is a ChatPaneView leased to the caller and `cx` its Context.
+pub(super) unsafe fn clear(pane: *mut std::ffi::c_void, cx: *mut std::ffi::c_void) {
+    if ORIGINAL.load(Ordering::Acquire) != 0 {
+        let mut reply = [u64::MAX, 0, 0, 0, 0, 0, 0];
+        begin(pane.cast(), reply.as_mut_ptr().cast(), cx as usize);
+    }
 }
 
 pub fn install(image: &Image) -> String {

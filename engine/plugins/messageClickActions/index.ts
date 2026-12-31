@@ -6,7 +6,7 @@ import { addSurfacePropsProvider } from "@api/SurfaceClasses";
 import { copyToClipboard } from "@utils/clipboard";
 import { Devs, EquicordDevs, PermissionsBits } from "@utils/constants";
 import { insertTextIntoChatInputBox } from "@utils/discord";
-import { openChannel, openExternal, showToast } from "@utils/native";
+import { editMessage, openChannel, openExternal, replyToMessage, showToast } from "@utils/native";
 import definePlugin, { OptionType } from "@utils/types";
 
 const MAX_ADDITIONAL_REACT_EMOJIS = 8;
@@ -327,7 +327,10 @@ definePlugin({
             : count === 2 ? s.doubleClickModifier : s.tripleClickModifier;
         const modifiers = [...held, event.shiftKey && "SHIFT", event.ctrlKey && "CTRL", event.altKey && "ALT"].filter(Boolean);
         if (action === "NONE" || (modifier === "NONE" ? count !== 2 && modifiers.length : !modifiers.includes(modifier))) return;
-        if (action === "EDIT" || action === "REPLY") return;
+        const canReply = [0, 19].includes(msg.type) && !(msg.flags & 64);
+        if (action === "EDIT" && (!own || !editMessage)) return;
+        if (action === "REPLY" && (!canReply || !replyToMessage
+            || channel.guild_id && !PermissionStore.can(PermissionsBits.SEND_MESSAGES, channel))) return;
         const threadId = msg.thread?.id ?? (msg.flags & 32 ? msg.id : undefined);
         if (action === "OPEN_THREAD" && (!threadId || !openChannel)) return;
         if (action === "DELETE" && !own && !PermissionStore.can(PermissionsBits.MANAGE_MESSAGES, channel)
@@ -338,13 +341,18 @@ definePlugin({
             if (count === 2 && channel.guild_id && !PermissionStore.can(PermissionsBits.SEND_MESSAGES, channel)) return;
             const path = `/channels/${channel.id}/messages/${msg.id}`;
             const link = `https://discord.com/channels/${channel.guild_id ?? "@me"}/${channel.id}/${msg.id}`;
-            if (action === "DELETE") await RestAPI.del(path);
+            // NoReplyMention answers for itself once the reply begins.
+            const reply = (mention: boolean) => replyToMessage?.(channel.id, msg.id, mention, Boolean(channel.guild_id));
+            if (action === "EDIT") editMessage?.(channel.id, msg.id);
+            else if (action === "REPLY") reply(!event.shiftKey || modifier === "SHIFT");
+            else if (action === "DELETE") await RestAPI.del(path);
             else if (action === "OPEN_THREAD") openChannel?.(threadId, channel.guild_id);
             else if (action === "OPEN_TAB") openExternal?.(link);
             else if (action === "QUOTE") {
                 if (msg.flags & 64) return showToast?.("Cannot quote this message type", "danger");
                 if (msg.content && SelectedChannelStore.getChannelId() === channel.id) {
                     insertTextIntoChatInputBox(msg.content.replace(/^/gm, "> ") + "\n");
+                    if (s.quoteWithReply && canReply) reply(false);
                 }
             } else if (action === "PIN") {
                 if (!PermissionStore.can(PermissionsBits.MANAGE_MESSAGES, channel)) return showToast?.("Cannot pin: Missing permissions", "danger");

@@ -85,6 +85,8 @@ pub mod image_filename;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub mod instant_screenshare;
 #[cfg(all(windows, target_arch = "x86_64"))]
+pub mod quick_reply;
+#[cfg(all(windows, target_arch = "x86_64"))]
 pub mod quick_switcher;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub mod role_colors;

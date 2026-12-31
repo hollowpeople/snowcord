@@ -1154,6 +1154,11 @@ declare namespace Equicord {
         openGoLive?(channelId: string): boolean;
         /** Opens Discord's own quick switcher, or closes it when it is open. */
         openQuickSwitcher?(): boolean;
+        /** Starts a reply in the message box of the open channel, as Reply does. Without a message it takes the reply off.
+         * A quiet one doesn't ask NoReplyMention and raises no event. */
+        replyToMessage?(channelId: string, messageId: string | null, mention?: boolean, showMentionToggle?: boolean, quiet?: boolean): boolean;
+        /** Starts editing a message in the open channel. Without a message it stops the edit. */
+        editMessage?(channelId: string, messageId: string | null, quiet?: boolean): boolean;
         /** Set when mentions in messages take role colors by themselves. */
         roleColorMentions?(): boolean;
         selfVoiceState?(): { mute: boolean; deaf: boolean } | null;
@@ -1180,6 +1185,8 @@ declare namespace Equicord {
         setEditUserColors?(colors: Record<string, { color: string; overrideRoleColor?: boolean }> | null): boolean;
         /** Takes the answer of USRBG's `/users` as text. Null clears the shared profile and member list cache. */
         setUsrbgBanners?(list: string | null): boolean;
+        /** Draws a profile in these colors. The server is null outside of servers. Without a user it forgets all of them. */
+        setFakeProfileTheme?(userId: string | null, guildId?: string | null, colors?: [number, number] | null): boolean;
         setContentWarnings?(words: readonly string[] | null, click: boolean): boolean;
         setUserAvatars?(urls: Record<string, string> | null): boolean;
         cacheMentionUser?(user: Record<string, unknown>, badges: Record<string, string>[]): void;

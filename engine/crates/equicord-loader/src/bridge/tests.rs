@@ -17210,16 +17210,17 @@ fn usrbg_loads_profile_banners_without_banners_everywhere_and_prefers_nitro() {
         .find(|(_, code)| code.starts_with("// @name USRBG\n"))
         .unwrap();
     rig.load("USRBG", &["((equicord,fetch)=>{\n",code,r#"
-    })({...equicord,stores:{...equicord.stores,profile:id=>id==="200000000000000001"?{user_profile:{banner:"nitro"}}:null},
+    })({...equicord,stores:{...equicord.stores,profile:(id,guild)=>id==="200000000000000001"?{user_profile:{banner:"nitro"}}:id==="200000000000000003"&&guild==="55"?{user_profile:{},guild_member_profile:{banner:"own"}}:null,activeChannelId:()=>"44",channel:()=>({guild_id:"55"})},
        native:{...equicord.native,openExternal:url=>equicord.storage.set("opened",url)}},
        async()=>({ok:true,text:async()=>JSON.stringify({endpoint:"https://example.org",bucket:"banners",prefix:"u/",users:{
-          "200000000000000000":"etag","200000000000000001":"other"
+          "200000000000000000":"etag","200000000000000001":"other","200000000000000003":"third"
        }})}));
     "#].concat());
     let user = 200000000000000000;
     test_sections(user, false);
     test_modal_sections(user);
     test_sections(user + 1, false);
+    test_sections(user + 3, false);
     test_sections(user + 2, false);
     rig.pump();
     let button = rig.render_ui("USRBG", "").unwrap();
@@ -17237,6 +17238,7 @@ fn usrbg_loads_profile_banners_without_banners_everywhere_and_prefers_nitro() {
     assert!(usrbg_source(user + 2, false).is_none());
     assert!(test_modal_sections(user).is_empty());
     assert!(test_sections(user + 1, false).is_empty());
+    assert!(test_sections(user + 3, false).is_empty());
     assert!(test_sections(user + 2, false).is_empty());
     rig.disable("USRBG");
     assert!(usrbg_source(user, false).is_none());
@@ -24015,6 +24017,54 @@ fn channel_tabs_never_replaces_discord_tabs_when_the_experiment_is_unavailable()
 }
 
 #[test]
+fn quick_reply_walks_through_messages_in_discords_own_message_box() {
+    let mut rig = Rig::new();
+    settings_model::set("plugins.QuickReply.enabled", true);
+    settings_model::put("plugins.QuickReply.shouldMention", json!(1));
+    let (_, code) = BUILTIN.iter().find(|(_, code)| code.starts_with("// @name QuickReply\n")).unwrap();
+    rig.load(
+        "QuickReply",
+        &[
+            r#"
+        const messages = ["11","12","11"].map((id, i) => ({id:String(i+1), author:{id,username:id}, type:0, content:"text", flags:0}));
+        ((equicord) => {
+        "#,
+            code,
+            r#"
+        })({
+            ...equicord,
+            native:{...equicord.native,getDebugInfo:() => ({os:"windows"}),
+                replyToMessage:(...args) => equicord.storage.set("reply",args),
+                editMessage:(...args) => equicord.storage.set("edit",args)},
+            stores:{...equicord.stores,activeChannelId:() => "100",channel:() => ({type:0,guild_id:"20"}),
+                guild:() => ({id:"20",owner_id:"11",members:[]}),
+                me:() => ({id:"11"}), messages:() => messages, message:(_,id) => messages.find(m => m.id===id),
+                relationship:() => ({type:0})}
+        });
+        "#,
+        ]
+        .concat(),
+    );
+    let press = |rig: &mut Rig, key: &str, shift: bool| {
+        let data = json!({"ctrl": true, "shift": shift, "key": key}).to_string();
+        assert!(matches!(rig.before("equicord:keydown", &data), Some(Verdict::Drop)));
+        rig.storage("QuickReply")[if shift { "edit" } else { "reply" }].clone()
+    };
+    assert_eq!(press(&mut rig, "up", false), json!(["100", "3", true, false, true]));
+    assert_eq!(press(&mut rig, "up", false), json!(["100", "2", true, true, true]));
+    assert_eq!(press(&mut rig, "down", false), json!(["100", "3", true, false, true]));
+    assert_eq!(press(&mut rig, "down", false), json!(["100", null, false, true, true]));
+    rig.after("equicord:reply-target", r#"{"channelId":"100","messageId":"2"}"#);
+    assert_eq!(press(&mut rig, "up", false), json!(["100", "1", true, false, true]));
+    rig.after("MESSAGE_CREATE", r#"{"id":"9","author":{"id":"11"},"message_reference":{"message_id":"1"}}"#);
+    assert_eq!(press(&mut rig, "up", false)[1], "3");
+    assert_eq!(press(&mut rig, "up", true), json!(["100", "3", true]));
+    assert_eq!(press(&mut rig, "up", true), json!(["100", "1", true]));
+    assert_eq!(press(&mut rig, "up", true), json!(["100", null, true]));
+    rig.disable("QuickReply");
+}
+
+#[test]
 fn quick_reply_navigates_eligible_messages_and_only_edits_our_own() {
     let mut rig = Rig::new();
     settings_model::set("plugins.QuickReply.enabled", true);
@@ -24046,7 +24096,7 @@ fn quick_reply_navigates_eligible_messages_and_only_edits_our_own() {
             r#"
         })({
             ...equicord,
-            native:{...equicord.native,getDebugInfo: () => ({os:"windows"})},
+            native:{...equicord.native,replyToMessage:undefined,editMessage:undefined,getDebugInfo: () => ({os:"windows"})},
             stores:{...equicord.stores,activeChannelId:() => "100",channel:() => guild ? {type:0,guild_id:guild} : {type:1},
                 guild:() => ({id:guild,owner_id:"11",members:[{user_id:"12",roles:["123456789012345678"]}]}),
                 me:() => ({id:"11"}), messages:() => messages, message:(_,id) => messages.find(m => m.id===id),
@@ -32828,6 +32878,48 @@ fn profile_tab_labels_follow_the_render_for_each_user() {
     rig.disable("TabNames");
 }
 
+#[cfg(all(windows, target_arch = "x86_64"))]
+#[test]
+fn fake_profile_themes_color_the_profile_itself() {
+    use crate::plugin_api::profile_sections::{test_sections, themes};
+
+    themes::register();
+    let mut rig = Rig::new();
+    let (_, code) = BUILTIN
+        .iter()
+        .find(|(_, code)| code.starts_with("// @name FakeProfileThemes\n"))
+        .unwrap();
+    settings_model::set("plugins.FakeProfileThemes.enabled", true);
+    settings_model::set("plugins.FakeProfileThemes.nitroFirst", true);
+    rig.load(
+        "FakeProfileThemes",
+        &[
+            "((equicord) => {\n",
+            code,
+            r##"
+            })({...equicord, stores: {...equicord.stores,
+                activeChannelId: () => null,
+                profile(user) {
+                    const bio = Array.from("[#112233,#445566]", c => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join("");
+                    return {user_profile: {bio, theme_colors: user.endsWith("3") ? [1, 2] : null}};
+                }
+            }});"##,
+        ]
+        .concat(),
+    );
+    let user = 848339671629299742;
+    for user in [user, user + 1] {
+        test_sections(user, false);
+        rig.pump();
+        assert!(test_sections(user, false).is_empty());
+    }
+    assert_eq!(themes::fake(user, 0), Some([0x112233, 0x445566]));
+    assert_eq!(themes::fake(user, 22), None);
+    assert_eq!(themes::fake(user + 1, 0), None);
+    rig.disable("FakeProfileThemes");
+    assert_eq!(themes::fake(user, 0), None);
+}
+
 #[test]
 fn fake_profile_themes_copy_the_colors_shown_on_each_card() {
     use crate::plugin_api::profile_sections::test_sections;
@@ -32868,7 +32960,7 @@ fn fake_profile_themes_copy_the_colors_shown_on_each_card() {
                         };
                     }
                 },
-                native:{...equicord.native, showToast(){}, copyToClipboard(value) {
+                native:{...equicord.native, setFakeProfileTheme:undefined, showToast(){}, copyToClipboard(value) {
                     equicord.storage.set("copied",Array.from(value.trim(), c => String.fromCodePoint(c.codePointAt(0) - 0xe0000)).join(""));
                     return true;
                 }}

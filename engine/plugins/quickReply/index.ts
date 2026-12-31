@@ -5,7 +5,7 @@ import { ChannelStore, GuildStore, MessageStore, PermissionStore, RelationshipSt
 import { containsBlockedKeywords } from "@utils/blockedKeywords";
 import { Devs, PermissionsBits } from "@utils/constants";
 import { openModal } from "@utils/modal";
-import { getDebugInfo, showToast } from "@utils/native";
+import { editMessage, getDebugInfo, replyToMessage, showToast } from "@utils/native";
 import definePlugin, { OptionType } from "@utils/types";
 
 const MentionOptions = {
@@ -38,6 +38,15 @@ let editing = false;
 let busy = false;
 let mention = false;
 let draft = "";
+// What Phoenix's own message box is replying to and editing.
+let replyingId: string | null = null;
+let editingId: string | null = null;
+
+function forget() {
+    replyingId = null;
+    editingId = null;
+    close();
+}
 
 function close() {
     const previous = modal;
@@ -45,6 +54,21 @@ function close() {
     target = undefined;
     draft = "";
     previous?.close();
+}
+
+function shouldMention(message: Record<string, any>, channel: Record<string, any>): boolean {
+    if (settings.store.shouldMention !== MentionOptions.NO_REPLY_MENTION_PLUGIN || !Settings.plugins.NoReplyMention?.enabled) {
+        return settings.store.shouldMention !== MentionOptions.DISABLED;
+    }
+    const prefs = Settings.plugins.NoReplyMention;
+    const users = String(prefs.userList ?? "").split(/[\s,]+/);
+    const roles = String(prefs.roleList ?? "").split(/[\s,]+/);
+    const member = channel.guild_id && roles.some(Boolean) && GuildStore.getGuild(channel.guild_id)?.members?.find(
+        (m: any) => (m.user?.id ?? m.user_id) === message.author.id
+    );
+    const assigned = member?.roles ?? message.member?.roles;
+    const listed = users.includes(message.author.id) || Boolean(channel.guild_id && assigned?.some((id: string) => roles.includes(id)));
+    return (prefs.shouldPingListed ?? true) === listed;
 }
 
 function onKeyDown(event: KeyboardEvent) {
@@ -80,6 +104,19 @@ function onKeyDown(event: KeyboardEvent) {
         }
         return true;
     });
+    if (replyToMessage && editMessage) {
+        event.preventDefault();
+        const current = messages.findIndex(m => m.id === (edit ? editingId : replyingId));
+        const next = messages[current < 0 ? messages.length - 1 : current + (event.key === "ArrowUp" ? -1 : 1)];
+        if (edit) {
+            editingId = next?.id ?? null;
+            editMessage(channelId, editingId, true);
+        } else {
+            replyingId = next?.id ?? null;
+            replyToMessage(channelId, replyingId, Boolean(next && shouldMention(next, channel)), Boolean(channel.guild_id && next?.author.id !== viewer), true);
+        }
+        return;
+    }
     const index = editing === edit ? messages.findIndex(m => m.id === target?.id) : -1;
     const next = messages[index < 0 ? messages.length - 1 : index + (event.key === "ArrowUp" ? -1 : 1)];
     if (!next && !modal) return;
@@ -90,18 +127,7 @@ function onKeyDown(event: KeyboardEvent) {
     editing = edit;
     target = next;
     if (edit) draft = next.content;
-    mention = settings.store.shouldMention !== MentionOptions.DISABLED;
-    if (settings.store.shouldMention === MentionOptions.NO_REPLY_MENTION_PLUGIN && Settings.plugins.NoReplyMention?.enabled) {
-        const prefs = Settings.plugins.NoReplyMention;
-        const users = String(prefs.userList ?? "").split(/[\s,]+/);
-        const roles = String(prefs.roleList ?? "").split(/[\s,]+/);
-        const member = channel.guild_id && roles.some(Boolean) && GuildStore.getGuild(channel.guild_id)?.members?.find(
-            (m: any) => (m.user?.id ?? m.user_id) === next.author.id
-        );
-        const assigned = member?.roles ?? next.member?.roles;
-        const listed = users.includes(next.author.id) || Boolean(channel.guild_id && assigned?.some((id: string) => roles.includes(id)));
-        mention = (prefs.shouldPingListed ?? true) === listed;
-    }
+    mention = shouldMention(next, channel);
     const title = edit ? "Edit Message" : `Reply to ${next.author.global_name || next.author.username || next.author.id}`;
     const children: Equicord.UiNode[] = [];
     if (!edit) children.push({ type: "text", text: next.content?.slice(0, 240) || "Attachment", color: "muted" });
@@ -180,11 +206,24 @@ definePlugin({
     },
     stop() {
         removeKeyListener("keydown", onKeyDown);
-        close();
+        forget();
     },
     gateway: {
-        "equicord:channel-select": close,
-        READY: close,
+        "equicord:channel-select": forget,
+        READY: forget,
+        "equicord:reply-target"({ messageId }: { messageId: string | null }) {
+            replyingId = messageId;
+        },
+        "equicord:edit-target"({ messageId }: { messageId: string | null }) {
+            editingId = messageId;
+        },
+        MESSAGE_CREATE({ author, message_reference }: Record<string, any>) {
+            // Sending the reply takes it off the message box.
+            if (replyingId && message_reference?.message_id === replyingId && author?.id === UserStore.getCurrentUser()?.id) replyingId = null;
+        },
+        MESSAGE_UPDATE({ id, edited_timestamp }: Record<string, any>) {
+            if (edited_timestamp && id === editingId) editingId = null;
+        },
         MESSAGE_DELETE({ id }: { id: string }) {
             if (id === target?.id) close();
         },

@@ -75,6 +75,8 @@ extern "C-unwind" fn begin_detour(pane: *const u8, message: u64, window: *mut c_
     // SAFETY: set before the entry is patched.
     let original: Begin = unsafe { std::mem::transmute(BEGIN.load(Ordering::Acquire)) };
     original(pane, message, window, cx);
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    super::quick_reply::edits(pane.cast_mut().cast(), Some(message));
     // SAFETY: the locator reads these fields out of the pane's own save, and the pane outlives the call.
     let (channel, [message, editor]) = unsafe {
         let state = pane

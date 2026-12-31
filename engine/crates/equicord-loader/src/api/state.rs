@@ -574,8 +574,8 @@ fn cache_channel(state: &mut ClientState, id: &str, ch: &Value, resolved_guild: 
         .insert(id.to_owned(), (resolved_guild.map(str::to_owned), compact(&entry)));
 }
 
-/// A partial READY only holds the channels that changed. Phoenix takes the others from its cache, and so does this.
-fn record_cached_channels(state: &mut ClientState, guilds: &Value, cache: &crate::sqlite::Db) {
+/// A partial READY only holds what changed in a server. Phoenix takes the rest from its cache, and so does this.
+fn record_cached(state: &mut ClientState, guilds: &Value, cache: &crate::sqlite::Db) {
     let mut deleted = HashMap::new();
     for guild in guilds.as_array().into_iter().flatten().filter(|guild| guild["data_mode"] == "partial") {
         if let Some(id) = guild["id"].as_str().and_then(|id| id.parse::<u64>().ok()) {
@@ -585,6 +585,21 @@ fn record_cached_channels(state: &mut ClientState, guilds: &Value, cache: &crate
     }
     if deleted.is_empty() {
         return;
+    }
+    for row in cache.texts(c"SELECT k || CAST(v AS TEXT) FROM guilds", &[]).unwrap_or_default() {
+        let Some((key, _)) = row.split_once('{') else { continue };
+        if let Ok(id) = key.parse::<u64>()
+            && deleted.contains_key(&id)
+            && !state.guilds.contains_key(&id.to_string())
+            && let Ok(guild) = serde_json::from_str::<Value>(&row[key.len()..])
+        {
+            let mut entry = guild["properties"].as_object().cloned().unwrap_or_default();
+            entry.insert("id".into(), id.to_string().into());
+            for field in ["roles", "emojis", "member_count"] {
+                entry.insert(field.into(), guild[field].clone());
+            }
+            state.guilds.insert(id.to_string(), compact(&Value::Object(entry)));
+        }
     }
     // Each key is the guild and the channel, with 20 digits each.
     for row in cache.texts(c"SELECT k || CAST(v AS TEXT) FROM channels", &[]).unwrap_or_default() {
@@ -1146,7 +1161,7 @@ pub fn ingest(event: &str, data_json: &str) {
                 }
             }
             if let Some(cache) = state.me_id.as_deref().and_then(|id| crate::sqlite::Db::cache(id.parse().ok()?)) {
-                record_cached_channels(state, &data["guilds"], &cache);
+                record_cached(state, &data["guilds"], &cache);
             }
             if let Some(guilds) = data.get("guilds").and_then(Value::as_array) {
                 for (index, g) in guilds.iter().enumerate() {
@@ -3480,6 +3495,7 @@ mod tests {
 
     #[test]
     fn a_member_has_the_color_of_their_highest_colored_role() {
+        let _lock = LOCK.lock().unwrap_or_else(|err| err.into_inner());
         reset();
         ingest(
             "GUILD_CREATE",
@@ -3494,10 +3510,13 @@ mod tests {
     }
 
     #[test]
-    fn a_partial_ready_takes_the_unchanged_channels_from_phoenixs_cache() {
+    fn a_partial_ready_takes_what_didnt_change_from_phoenixs_cache() {
         let cache = crate::sqlite::Db::open(c":memory:", 2 | 4).unwrap();
         for sql in [
             c"CREATE TABLE channels(k TEXT PRIMARY KEY, v BLOB)",
+            c"CREATE TABLE guilds(k TEXT PRIMARY KEY, v BLOB)",
+            c"INSERT INTO guilds VALUES ('00000000000000000010', CAST('{\"properties\":{\"name\":\"kept\"},\"roles\":[{\"id\":\"5\",\"color\":255,\"position\":1}],\"member_count\":3}' AS BLOB)),
+              ('00000000000000000020', CAST('{\"roles\":[{\"id\":\"6\"}]}' AS BLOB))",
             c"INSERT INTO channels VALUES ('00000000000000000010:00000000000000000011', CAST('{\"name\":\"old\"}' AS BLOB)),
               ('00000000000000000010:00000000000000000012', CAST('{\"name\":\"voice\",\"type\":2}' AS BLOB)),
               ('00000000000000000010:00000000000000000013', CAST('{\"name\":\"gone\"}' AS BLOB)),
@@ -3511,7 +3530,7 @@ mod tests {
             { "id": "20", "data_mode": "full", "channels": [{ "id": "22", "type": 0 }] }
         ]);
         let mut state = ClientState::default();
-        record_cached_channels(&mut state, &guilds, &cache);
+        record_cached(&mut state, &guilds, &cache);
         for guild in guilds.as_array().unwrap() {
             record_guild(&mut state, guild, None);
         }
@@ -3522,5 +3541,8 @@ mod tests {
         assert!(["13", "21", "31"].iter().all(|id| channel(id).is_none()));
         let guild: Value = serde_json::from_str(&state.guilds["10"]).unwrap();
         assert_eq!(guild["channel_ids"].as_array().unwrap().len(), 2);
+        assert_eq!((&guild["name"], &guild["member_count"], &guild["roles"][0]["id"]), (&json!("kept"), &json!(3), &json!("5")));
+        assert_eq!(read_role_colors(&state.guilds["10"], 10)[&5], (1, 255));
+        assert_eq!(serde_json::from_str::<Value>(&state.guilds["20"]).unwrap()["roles"], json!([]));
     }
 }

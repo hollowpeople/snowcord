@@ -1,5 +1,5 @@
 import { definePluginSettings } from "@api/Settings";
-import { UserProfileStore, UserStore } from "@api/Stores";
+import { ChannelStore, SelectedChannelStore, UserProfileStore, UserStore } from "@api/Stores";
 import { openExternal, setUsrbgBanners, usrbgBanner } from "@utils/native";
 import { Devs } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
@@ -64,7 +64,8 @@ definePlugin({
             if (generation !== token || !pending) return null;
             const src = usrbgBanner?.(userId);
             if (!src) return null;
-            if (settings.store.nitroFirst && (UserProfileStore.getUserProfile(userId)?.banner || UserStore.getUser(userId)?.banner)) return null;
+            const guildId = ChannelStore.getChannel(SelectedChannelStore.getChannelId() ?? "")?.guild_id;
+            if (settings.store.nitroFirst && (UserProfileStore.getGuildMemberProfile(userId, guildId)?.banner || UserProfileStore.getUserProfile(userId)?.banner || UserStore.getUser(userId)?.banner)) return null;
             return { type: "image", src, height: 100, radius: 8 };
         },
     },

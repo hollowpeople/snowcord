@@ -1,5 +1,7 @@
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::ops::ControlFlow;
+use std::sync::RwLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::utils::arguments;
@@ -10,6 +12,8 @@ use crate::utils::ops::{Cond, Op, Operand, Target};
 
 static BUILDER: AtomicUsize = AtomicUsize::new(0);
 static PALETTE: AtomicUsize = AtomicUsize::new(0);
+/// The colors FakeProfileThemes found, by server and user. Server 0 is the profile outside of servers.
+static FAKE: RwLock<Option<HashMap<(u64, u64), [u32; 2]>>> = RwLock::new(None);
 
 thread_local! {
     static USER: Cell<u64> = const { Cell::new(0) };
@@ -148,7 +152,42 @@ extern "C-unwind" fn palette(out: *mut u8, colors: *const u32, base: u32, a: u8,
     if crate::api::state::hide_profile_theme(USER.get()) {
         return original(out, [0u32; 3].as_ptr(), base, a, b, c);
     }
+    if let Some([primary, accent]) = fake(USER.get(), crate::plugin_api::extensions::live_context().guild_id) {
+        return original(out, [1, primary, accent].as_ptr(), base, a, b, c);
+    }
     original(out, colors, base, a, b, c)
+}
+
+/// The colors to draw a profile in instead of its own.
+pub(crate) fn fake(user: u64, guild: u64) -> Option<[u32; 2]> {
+    let fake = FAKE.read().unwrap_or_else(|err| err.into_inner());
+    fake.as_ref()?.get(&(guild, user)).copied()
+}
+
+pub(crate) fn register() {
+    use serde_json::Value as Json;
+    crate::plugins::natives::register("setFakeProfileTheme", |args| {
+        let mut fake = FAKE.write().unwrap_or_else(|err| err.into_inner());
+        let changed = if args[0].is_null() {
+            fake.take().is_some()
+        } else {
+            let id = |value: &Json| value.as_str().and_then(|id| id.parse::<u64>().ok());
+            let user = id(&args[0]).ok_or("setFakeProfileTheme expects a user")?;
+            let key = (id(&args[1]).unwrap_or(0), user);
+            let color = |at: usize| args[2][at].as_u64().map(|rgb| rgb as u32 & 0xffffff);
+            match (color(0), color(1)) {
+                (Some(primary), Some(accent)) => {
+                    fake.get_or_insert_default().insert(key, [primary, accent]) != Some([primary, accent])
+                }
+                _ => fake.as_mut().is_some_and(|fake| fake.remove(&key).is_some()),
+            }
+        };
+        drop(fake);
+        if changed {
+            crate::components::gpui::redraw_workspace();
+        }
+        Ok(Json::Bool(true))
+    });
 }
 
 pub(super) fn install(image: &Image, user: usize, fields: (usize, usize)) -> Result<(), String> {
@@ -158,7 +197,9 @@ pub(super) fn install(image: &Image, user: usize, fields: (usize, usize)) -> Res
     replace_direct_call(image, site, target, palette as *const () as usize, || {
         PALETTE.store(target, Ordering::Release);
         Ok(())
-    })
+    })?;
+    register();
+    Ok(())
 }
 
 #[test]

@@ -521,6 +521,8 @@ fn on_attach() {
         {
             status.push(patches::no_reply_mention::install(host));
             checkpoint("no_reply_mention");
+            status.push(patches::quick_reply::install(host));
+            checkpoint("quick_reply");
         }
         {
             status.push(patches::no_role_headers::install(host));
