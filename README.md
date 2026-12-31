@@ -34,9 +34,11 @@ The installer also puts **Snowcord Launcher** in the Start menu, for updates, re
 > [!IMPORTANT]
 > **Your settings and enabled plugins don't carry over.** 2.0 runs on a new engine, so every plugin starts off again. Write down what you use first.
 
-1. Close Discord and run the [2.0 installer](https://github.com/hollowpeople/snowcord/releases/latest/download/Snowcord.Installer.exe), or press **Update Snowcord** in your launcher.
-2. Close the old launcher window. It can't start 2.0, and says that it found a third-party loader.
-3. Start Discord as you always do. The new launcher is in the Start menu.
+1. Open your launcher, choose **Preferences → Update launcher** and wait for it to reopen.
+2. Close Discord and press **Install Snowcord**.
+3. Start Discord as you always do.
+
+You can also run the [2.0 installer](https://github.com/hollowpeople/snowcord/releases/latest/download/Snowcord.Installer.exe) yourself, or press **Update Snowcord** in the old launcher. Close the old launcher's window afterwards: it can't start 2.0, and says that it found a third-party loader.
 
 The installer removes the old Snowcord and the copy of Sunbird it downloaded. A Sunbird you installed yourself stays. [More about updating](docs/INSTALL.md#updating-from-v018-or-older)
 
