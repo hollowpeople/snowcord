@@ -7,6 +7,7 @@ Plugins, themes and client settings for **Discord Phoenix**, Discord's native Wi
 - **[427 plugins](PLUGINS.md)** from Equicord, Vencord and Illegalcord. They're all off until you turn them on.
 - **Themes and QuickCSS**, from a link or a file.
 - **One installer and nothing else to set up.** Snowcord 2.0 doesn't use Sunbird.
+- **Bring your plugins with you.** [Import Plugins](docs/INSTALL.md#bring-your-plugins-from-another-client) turns on what you had in Equicord, Illegalcord, Vencord, Nightcord, BetterDiscord and others.
 - **Updates itself.** Snowcord looks for a new version after Discord starts, and uses it from the next start.
 - **Crash protection.** If Discord closes within a minute twice in a row, the plugins you added last are turned off.
 
@@ -25,7 +26,7 @@ You need Windows x64 and Discord Phoenix, which Snowcord doesn't include.
 The installer also puts **Snowcord Launcher** in the Start menu, for updates, repairs and uninstalling. [Launcher guide](docs/LAUNCHER.md)
 
 > [!WARNING]
-> **Antivirus false positive:** on VirusTotal, one scanner, Trapmine, flagged the older v0.1.8 installer (1 of 68) and launcher (1 of 67) as `Malicious.moderate.ml.score`. The other scanners didn't. The 2.0.0 files haven't been checked there yet, so they may be flagged too. Trapmine is well known for false positives, and [other open-source projects get them too](https://codeberg.org/librewolf/issues/issues/1285). That name is a machine-learning score, not a known virus. The likely cause is that Snowcord loads its own DLL into Discord and its files aren't code-signed.
+> **Antivirus false positive:** on VirusTotal, one scanner, Trapmine, flagged the older v0.1.8 installer (1 of 68) and launcher (1 of 67) as `Malicious.moderate.ml.score`. The other scanners didn't. The files of 2.0.0 and later haven't been checked there yet, so they may be flagged too. Trapmine is well known for false positives, and [other open-source projects get them too](https://codeberg.org/librewolf/issues/issues/1285). That name is a machine-learning score, not a known virus. The likely cause is that Snowcord loads its own DLL into Discord and its files aren't code-signed.
 >
 > Download Snowcord only from this repository. If anything else flags it, compare your file's SHA-256 with `SHA256SUMS.txt` on the [release page](https://github.com/hollowpeople/snowcord/releases/latest).
 
@@ -66,7 +67,7 @@ Everything is in Discord, under **User Settings → Snowcord Settings**.
 | Tab | What it has |
 | --- | --- |
 | Snowcord | Quick actions, the notification log, and switches for the client |
-| Plugins | All plugins, each with the icon of the mod it comes from. You can show only Vencord's, Snowcord's or Equicord's |
+| Plugins | All plugins, each with the icon of the mod it comes from. You can show only Vencord's, Snowcord's or Equicord's, and import the ones you had in another client |
 | Themes | Your themes, QuickCSS, and importing from a link or a file |
 | Updater | Updates of Snowcord itself |
 | Changelog | What changed in Snowcord |
