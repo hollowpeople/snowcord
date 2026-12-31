@@ -35309,6 +35309,17 @@ fn nitro_sniper_listens_only_while_it_is_on() {
     );
     let button = rig.render_ui(OWNER, "testWebhook").unwrap().to_string();
     assert!(button.contains("Send Test Webhook"), "{button}");
+    // Phoenix's client reports a CAPTCHA as a 400 with nothing in it. The user is told, with the link.
+    crate::api::rest::set_test_mock(Some(|_: &Value| {
+        Ok(crate::api::rest::Response { status: 400, headers: BTreeMap::new(), text: String::new(), bytes: Vec::new() })
+    }));
+    let message = json!({ "id": "1", "channel_id": "2", "content": "discord.gift/AAAAAAAAAAAAAAAA", "timestamp": "2999-01-01T00:00:00+00:00", "author": { "id": "3", "username": "ann" } });
+    let frame = json!({ "op": 0, "s": 1, "t": "MESSAGE_CREATE", "d": message }).to_string();
+    crate::api::gateway::inbound(frame.as_bytes()).unwrap().finish();
+    rig.pump();
+    let told = crate::plugin_api::notifications::log_entries();
+    assert_eq!(told[0]["title"], "A gift needs a CAPTCHA", "{told}");
+    assert!(told[0]["body"].as_str().unwrap().ends_with("https://discord.gift/AAAAAAAAAAAAAAAA"), "{told}");
     rig.disable(OWNER);
     rig.pump();
     assert_eq!(crate::api::gateway::registered("MESSAGE_CREATE"), before);

@@ -19,6 +19,8 @@ const WEBHOOK_URL: &str = "plugins.NitroSniper.webhookUrl";
 const UNKNOWN_GIFT_CODE: u64 = 10038;
 const GIFT_REDEMPTION_EXHAUSTED: u64 = 50050;
 const LARGEST_READ: u64 = 1024 * 1024;
+/// Tells the plugin's TypeScript side which code is left for the user.
+const CAPTCHA: &str = "equicord:nitro-sniper-captcha";
 
 #[derive(Clone, Default)]
 struct Claim {
@@ -210,13 +212,24 @@ fn redeemed(claim: Claim, result: Result<Response, String>) {
     sniper.queue.pop_front();
     drop(sniper);
     // The original logs the code too. A failed one can still be worth something, and people share their logs.
+    let captcha = result.as_ref().is_ok_and(asks_captcha);
     let error = refusal(result);
     match &error {
         None => log("Successfully redeemed a code"),
+        Some(_) if captcha => {
+            log("A gift asked for a CAPTCHA, so it is left for you to redeem");
+            crate::bridge::dispatch_event(CAPTCHA, json!({ "code": claim.code }));
+        }
         Some(error) => log(&format!("Failed to redeem a code: {error}")),
     }
     redeem_next();
     notify(claim, error.is_none());
+}
+
+/// Whether Discord wants to see a person first. Phoenix's client reports its CAPTCHA errors as a 400 with nothing in it.
+fn asks_captcha(response: &Response) -> bool {
+    let body: Value = serde_json::from_str(&response.text).unwrap_or_default();
+    response.status == 400 && (response.text.is_empty() || !body["captcha_key"].is_null() || !body["captcha_sitekey"].is_null())
 }
 
 /// Why Discord did not redeem a code, or nothing if it did.
@@ -661,6 +674,20 @@ mod tests {
             redeemed(first, answer(400, json!({})));
             assert_eq!(rig.paths()[looked_up.len()..], wanted);
         }
+    }
+
+    #[test]
+    fn a_captcha_is_never_answered_and_the_next_code_goes_on() {
+        let captcha = json!({ "captcha_key": ["captcha-required"], "captcha_sitekey": "made-up", "captcha_service": "hcaptcha" });
+        let rig = Rig::new(move |_, path| if path.contains(CODES[0]) { answer(400, captcha.clone()) } else { answer(200, json!({})) });
+        receive(&message(&format!("discord.gift/{} discord.gift/{}", CODES[0], CODES[1])));
+        receive(&message(&format!("discord.gift/{}", CODES[0])));
+        // One try, with nothing about a CAPTCHA in it, and no second one.
+        assert_eq!(rig.paths(), [redeem(CODES[0]), redeem(CODES[1])]);
+        assert!(rig.asked.lock().unwrap().iter().all(|request| request["body"] == json!({}) && request["headers"].is_null()));
+        assert!(!asks_captcha(&answer(400, json!({ "message": "Unknown Gift Code" })).unwrap()));
+        let bare = Response { status: 400, headers: BTreeMap::new(), text: String::new(), bytes: Vec::new() };
+        assert!(asks_captcha(&bare));
     }
 
     #[test]

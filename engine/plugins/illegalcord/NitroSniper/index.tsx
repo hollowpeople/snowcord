@@ -6,6 +6,7 @@
 
 // Only the settings are here. The plugin itself is in Rust, in crates/equicord-loader/src/plugins/nitro_sniper.rs.
 
+import { showNotification } from "@api/Notifications";
 import { definePluginSettings } from "@api/Settings";
 import { Button } from "@components/Button";
 import { SniperLegalWarning } from "@illegalcordplugins/legalWarnings";
@@ -64,7 +65,7 @@ const settings = definePluginSettings({
 
 export default definePlugin({
     name: "NitroSniper",
-    description: "Automatically redeems Nitro gift links sent in chat. This breaks Discord's rules and can get your account banned. It doesn't solve CAPTCHAs, and was only tested with made-up codes.",
+    description: "Automatically redeems Nitro gift links sent in chat. This breaks Discord's rules and can get your account banned. If a gift asks for a CAPTCHA, it tells you to redeem it yourself. It was only tested with made-up codes.",
     authors: [
         EquicordDevs.neoarz,
         EquicordDevs.irritably
@@ -73,6 +74,20 @@ export default definePlugin({
     searchTerms: ["nitro", "gift", "redeem", "snipe"],
     settings,
     settingsAboutComponent: SniperLegalWarning,
+
+    phoenix: {
+        gateway: {
+            "equicord:nitro-sniper-captcha"({ code }: { code: string; }) {
+                const link = `https://discord.gift/${code}`;
+                showNotification({
+                    title: "A gift needs a CAPTCHA",
+                    body: `NitroSniper stopped. Click to redeem it yourself: ${link}`,
+                    permanent: true,
+                    onClick: () => equicord.native.openExternal?.(link)
+                });
+            }
+        }
+    },
 
     start() {
         equicord.native.nitroSniperStart?.();

@@ -26,7 +26,7 @@ and [docs/BUILDING.md](docs/BUILDING.md) for commands.
 3. **Stay out of private chats.** A picture of Discord's window shows whatever chat is open. Don't take
    one unless you know the settings page is open. Never commit pictures or logs from a real Discord.
 4. **Ask before you install or restart Discord.** It ends the person's call.
-5. **The six declined plugins stay out:** Stalker, Surveillance, MassMention, NitroSniper,
+5. **The five declined plugins stay out:** Stalker, Surveillance, MassMention,
    NitroSniper Nighty Ver and GhostSelfbot. Don't add spam, token theft, spying on people, or anything
    that hides what it does.
 6. **Every plugin starts off**, and asks only for the permissions it uses.

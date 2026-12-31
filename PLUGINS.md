@@ -241,7 +241,7 @@ The ones marked `partly` have something missing. [Equicord-2's own list](engine/
 | NeverPausePreviews | Equicord |  | Prevents in-call/PiP previews (screenshare, streams, etc) from pausing even if the client loses focus |
 | NewGuildSettings | Vencord, changed by Equicord | partly | Automatically mute new servers and change various other settings upon joining |
 | NewPluginsManager | Equicord | partly | Utility that notifies you when new plugins are added to Equicord |
-| NitroSniper | Snowcord |  | Automatically redeems Nitro gift links sent in chat. This breaks Discord's rules and can get your account banned. It doesn't solve CAPTCHAs, and was only tested with made-up codes. |
+| NitroSniper | Snowcord |  | Automatically redeems Nitro gift links sent in chat. This breaks Discord's rules and can get your account banned. If a gift asks for a CAPTCHA, it tells you to redeem it yourself. It was only tested with made-up codes. |
 | NoAccountGate | Equicord |  | Skip the "No Access" screen that says this client isn't available for your account or is only for select users. |
 | NoBlockedMessages | Vencord, changed by Equicord | partly | Hide all blocked/ignored messages from chat completely. |
 | NoBuildExpiry | The engine |  | Keep using this Discord build after it expires. |
