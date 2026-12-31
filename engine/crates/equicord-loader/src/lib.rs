@@ -226,6 +226,9 @@ fn on_attach() {
         || "message_popover: host image not found".to_owned(),
         crate::plugin_api::message_popover::install,
     ));
+    if let Some(image) = host.as_ref() {
+        patches::always_expand_roles::find(image);
+    }
     // Before nickname_icons, which hooks the profile card that this reads.
     status.push(host.as_ref().map_or_else(
         || "profile_sections: host image not found".to_owned(),
@@ -775,11 +778,12 @@ fn on_attach() {
         status.push(plugins::build_expiry::disable(host));
     }
     checkpoint("artwork and final hooks");
+    // Discord loads the media library before a thread that starts here gets to run.
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    patches::block_krisp::preload_media_cache();
     let mut timings = StartupTimings::new(attach_started.elapsed());
     std::thread::spawn(move || {
         if let Err(panic) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
-            #[cfg(all(windows, target_arch = "x86_64"))]
-            patches::block_krisp::preload_media_cache();
             log(&format!(
                 "loaded into {}",
                 std::env::current_exe().map_or_else(|_| "the host".into(), |p| p.display().to_string())

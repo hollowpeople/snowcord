@@ -11,7 +11,7 @@ use crate::patches::locate::functions_referencing;
 use crate::plugin_api::badges::{self, ProfileBadge, row};
 use crate::utils::arm64::{self, Ins};
 use crate::utils::flow;
-use crate::utils::image::{Arm64Jumps, Callees, Image};
+use crate::utils::image::{Arm64Jumps, Bounded, Callees, Image};
 use crate::utils::ops::{self, Op};
 
 const SELECT_ARGUMENTS: usize = 4;
@@ -137,7 +137,13 @@ fn locate_icons(image: &Image, detail: usize, badge_size: usize) -> Result<(usiz
             if shared.len() < LEAST_SHARED || shared.difference(&called).count() > 1 {
                 continue;
             }
-            let Some(sites) = shared.iter().map(|&call| image.callers(call)).min_by_key(Vec::len) else {
+            // One of them is called from 250,000 places, which are too many to save for the next start.
+            let few = shared.iter().filter_map(|&call| match image.callers_within(call, 1024) {
+                Bounded::Within(sites) => Some(sites),
+                Bounded::Over => None,
+            });
+            let all = || shared.iter().map(|&call| image.callers(call)).min_by_key(Vec::len);
+            let Some(sites) = few.min_by_key(Vec::len).or_else(all) else {
                 continue;
             };
             let icons = BTreeSet::from_iter(sites.into_iter().filter_map(|site| image.function_start(site)))

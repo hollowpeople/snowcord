@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::locate::functions_referencing;
@@ -108,15 +109,22 @@ fn hookable(image: &Image, targets: &Targets) -> Result<(), String> {
         .map_err(|refusal| refusal.describe("AlwaysExpandRoles: hook target"))
 }
 
+static FOUND: OnceLock<Result<Targets, String>> = OnceLock::new();
+
+/// Before profile_sections, which redirects the calls this reads.
+pub fn find(image: &Image) {
+    FOUND.get_or_init(|| locate(image));
+}
+
 pub fn install(image: &Image) -> String {
-    let targets = match locate(image) {
+    let targets = match FOUND.get_or_init(|| locate(image)) {
         Ok(targets) => targets,
-        Err(err) => return err,
+        Err(err) => return err.clone(),
     };
     if let Err(err) = crate::plugin_api::profile_sections::install_roles(image, targets.section) {
         crate::log(&format!("profile roles: {err}"));
     }
-    if let Err(refusal) = hookable(image, &targets) {
+    if let Err(refusal) = hookable(image, targets) {
         return refusal;
     }
     // SAFETY: the visible role count returns its 40 byte struct through the hidden result pointer and the
