@@ -7,7 +7,7 @@ folder on this computer, checks them and writes their checksums. It contacts nob
 bash scripts/engine.sh build
 bash scripts/installer.sh build
 bash scripts/installer.sh launcher
-python scripts/stage-release.py --output .build/releases/1.0.5 --version 1.0.5 --launcher
+python scripts/stage-release.py --output .build/releases/2.0.0 --version 2.0.0 --launcher
 ```
 
 Commit first, so that the manifest and the build name the right commit. The folder must be new or empty. It then holds:
@@ -20,4 +20,4 @@ Commit first, so that the manifest and the build name the right commit. The fold
 | `Snowcord.Launcher.exe` | The launcher. Releases of it alone use a tag such as `launcher-v0.7.0` (see [LAUNCHER.md](LAUNCHER.md)) |
 | `README.md`, `SHA256SUMS.txt`, `release-manifest.json` | How to install, and what to check the files against |
 
-It stops when a program holds a folder of the computer it was built on, or when the installer is older than the engine.
+It stops when a program holds a folder of the computer it was built on, when the source archive names its owner, or when the installer is older than the engine.

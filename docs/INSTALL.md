@@ -1,70 +1,41 @@
 # How to install and update Snowcord
 
-## Stable v0.1.8
+These steps are for Snowcord 2.0 on Windows x64.
 
-For [v1.0.5 prerelease](#v105-prerelease), use the separate downloads below. These steps cover stable Windows x64. If you already have the stable launcher, skip to **Later updates**.
+## Install
 
-### First installation - run the installer once
+1. Close Discord Phoenix. If you don't have it yet, install it separately first. Snowcord needs no other program.
+2. Run [Snowcord.Installer.exe](https://github.com/hollowpeople/snowcord/releases/latest/download/Snowcord.Installer.exe), check your Discord Phoenix folder and choose **Install Snowcord**.
+3. Start Discord as you always do. The first start after installing takes longer. Don't open Discord again meanwhile.
+4. In Discord, open **User Settings → Snowcord Settings → Plugins** and enable only the plugins you want. They all start off.
 
-1. Close Discord Phoenix. If you don't have Discord Phoenix yet, install it separately first.
-2. Run [Snowcord.Installer.exe](https://github.com/hollowpeople/snowcord/releases/download/v0.1.8/Snowcord.Installer.exe), confirm the Phoenix folder and choose **Install Snowcord**.
-3. Open **Snowcord Launcher** from the Start menu and choose **Launch Snowcord**.
-4. In Discord, open **User Settings → Snowcord Settings → Plugins** and enable the plugins you want.
+## Updating from v0.1.8 or older
 
-Setup installs the launcher and plugins automatically. It reuses an existing Sunbird launcher or downloads
-[Sunbird v0.8.8 for Windows x64](https://github.com/sunbird-tools/sunbird/releases/tag/v0.8.8)
-and checks its size and SHA-256 before saving a private copy. First-time setup requires internet access
-if Sunbird is missing. If setup detects a conflicting loader, select a clean Phoenix folder or use the
-other modification's uninstaller first. Snowcord won't remove it for you.
+**Your settings and enabled plugins don't carry over.** Snowcord 2.0 runs on a new engine and keeps its settings in another place, so every plugin starts off again. Write down what you use before you update.
 
-The bundled launcher lives at %LOCALAPPDATA%\Snowcord\Snowcord.Launcher.exe and keeps its
-own updates when you reinstall. Setup stores its private Sunbird copy under
-%LOCALAPPDATA%\Legalcord\dependencies alongside the existing runtime folder.
+1. Open **Snowcord Launcher**, choose **Preferences → Update launcher** and wait for it to reopen.
+2. Close Discord and press **Install Snowcord**. The launcher downloads and checks the installer for you.
+3. Start Discord as you always do.
 
-### Later updates - use the stable launcher only
+You can also run the new installer yourself, or press **Update Snowcord** in the old launcher. Both put the new launcher in. Close the old launcher's window afterwards: it can't start 2.0, and says that it found a third-party loader. If you keep a copy of the old launcher somewhere else, delete it.
 
-Open your existing **Snowcord Launcher** and choose **Check for updates**. When an update is available, choose **Update Snowcord**. Close Discord before updating. You do not need to download or run another installer yourself; the launcher downloads and verifies the release payload for you. Use **Launch Snowcord** when the update finishes.
+Updating is optional. To stay on v0.1.8, don't choose **Update launcher**, **Update Snowcord** or **Repair** in its launcher. The new launcher can't start v0.1.8, and the other two install 2.0.
 
-Launcher versions before 0.6.0 label the same actions **Check updates**, **Install / Update** and **Start Discord**. Use **Preferences** for installation selection, repair and advanced update controls in the new design.
+## Later updates
 
-Starting with Launcher **0.5.0**, launcher updates also appear inside the launcher.
-Click **Update launcher** to download and verify the new executable, replace the old
-one and reopen it. The launcher folder must be writable. A backup of the previous
-executable is kept beside it, and replacement/reopen failures attempt to restore it.
+Open **Snowcord Launcher** and choose **Check for updates**, or use **User Settings → Snowcord Settings → Updater** in Discord. Your settings stay. If you have a 1.0 preview, update the same way.
 
-If you still use Launcher **0.4.0**, download the latest launcher once to enable self-updates. Use **Preferences → Repair** if a client update is interrupted.
+## Repair or remove Snowcord
 
-### Repair or remove Snowcord
+Close Discord, open **Preferences** in the launcher or installer, check the folder and choose **Repair** or **Uninstall**.
 
-Close Discord Phoenix, open **Preferences**, confirm the selected folder and choose **Repair** or **Uninstall**.
-
-### Help and support
-
-Email: snowcord.inquiry@gmail.com
-
-### Launcher and installer appearance
-
-Use Preferences for snowfall, ambient glow, interface animations and automatic update checks. Manual **Check for updates** remains available when automatic checks are off. These appearance choices are saved locally and shared by the installer and launcher.
-
-## v1.0.5 prerelease
-
-Back up your settings first. The stable launcher skips prereleases, so get the installer from the prerelease page.
-
-1. Close Discord Phoenix. Snowcord needs no other program.
-2. Download **Snowcord.Installer.exe** from the
-   [v1.0.5 prerelease](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.5).
-3. Run **Snowcord.Installer.exe**, check your Discord Phoenix folder and click **Install Snowcord**.
-4. Start Discord as you always do. **Snowcord Launcher** in the Start menu is there for updates and repairs.
-5. In Discord, open **User Settings → Snowcord Settings → Plugins** and enable only the
-   plugins you want. Plugins start switched off.
-
-### What it changes
+## What it changes
 
 - It puts `version.dll`, which is Snowcord, into the folder of Discord's program.
 - It changes two bytes in Discord's program, so that Windows loads that file. What was there is kept in
   `equicord-loadcfg.bak` beside it, and Uninstall puts it back.
 - Settings and the log go to `%LOCALAPPDATA%\Snowcord`. They stay when you uninstall.
-- A Snowcord from before this version, which needed Sunbird, is taken out. Shortcuts that started it now start
+- A Snowcord from before 1.0, which needed Sunbird, is taken out. Shortcuts that started it now start
   Discord itself. That Snowcord's launcher is replaced, and the private copy of Sunbird it downloaded is deleted.
   Your own Sunbird and its plugins stay. Settings aren't carried over.
 - Snowcord Launcher goes to `%LOCALAPPDATA%\Snowcord\Snowcord.Launcher.exe`. Installing again keeps one that updated itself.
@@ -74,3 +45,7 @@ kept running. Your settings are backed up first, and `crash.log` in `%LOCALAPPDA
 
 If Discord updated itself and the Snowcord tabs are gone, press **Repair**. If another mod is in the same Discord,
 the installer says so and changes nothing. A Discord that Sunbird started runs with Sunbird's plugins only.
+
+## Help and support
+
+Email: snowcord.inquiry@gmail.com

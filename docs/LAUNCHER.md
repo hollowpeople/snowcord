@@ -1,11 +1,11 @@
 # Snowcord Launcher
 
 
-For stable v0.1.8, run **Snowcord Installer** once. Open **Snowcord Launcher** from the Start menu for later updates.
+Run **Snowcord Installer** once. Open **Snowcord Launcher** from the Start menu for later updates.
 
-Launcher 0.6.1 and the matching installer use a dark split layout, the SC logo, a serif headline, raised buttons, ambient glow and falling snow. Preferences let you turn off snowfall, glow, interface animations and automatic update checks. Preferences are saved locally; manual update checks remain available. The system headline font is loaded at runtime and is not redistributed.
+Launcher 0.7.2 and the installer use a dark split layout, the SC logo, a serif headline, raised buttons, ambient glow and falling snow. Preferences let you turn off snowfall, glow, interface animations and automatic update checks. Preferences are saved locally; manual update checks remain available. The system headline font is loaded at runtime and is not redistributed.
 It is a portable Windows launcher. Starting with 0.5.0, it can replace itself after you choose Update launcher; keep it in a writable folder.
-Discord Phoenix must already be installed. The matching installer handles Sunbird automatically.
+Discord Phoenix must already be installed. It needs no Sunbird and offers no client older than 1.0.0.
 
 The launcher checks public releases from **hollowpeople/snowcord** on startup, every 30 minutes
 while open, and when you press **Check for updates**. No GitHub login is needed.
@@ -19,9 +19,9 @@ only previews, the launcher explicitly says there is no stable release yet. It d
 silently install a preview or fall back to its bundled older client. During an outage, an
 already-installed client can still be started. Client updates and repairs require GitHub.
 
-## Prerelease launcher
+## Launchers from v0.1.8 and older
 
-The v1.0.5 installer includes Launcher 0.7.1 and puts **Snowcord Launcher** in the Start menu. It is also on the [prerelease page](https://github.com/hollowpeople/snowcord/releases/tag/v1.0.5) by itself. It needs no Sunbird and offers no client older than 1.0.0. Follow the [prerelease instructions](INSTALL.md#v105-prerelease) for updates.
+Launcher 0.6.1 and older offer Snowcord 2.0 as an update and install it. They can't start or repair it afterwards, since they take its `version.dll` for a third-party loader. The 2.0 installer replaces the one in `%LOCALAPPDATA%\Snowcord`. See [INSTALL.md](INSTALL.md#updating-from-v018-or-older).
 
 ## Publishing client updates
 

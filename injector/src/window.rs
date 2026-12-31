@@ -10,7 +10,7 @@ use eframe::egui::{
 use crate::places::{Held, PLUGINS, Places, RUNTIME_ID};
 
 pub const TITLE: &str = if cfg!(feature = "launcher") { "Snowcord Launcher" } else { "Snowcord Installer" };
-const SUPPORT: &str = "Discord starts without the Snowcord tabs: it updated itself. Press Reinstall / Repair here.\nIt takes long to open: the first start after an update can take a while. Don't open it again meanwhile.\nIt keeps crashing: press Uninstall here. Your settings stay for when you install it again.\nSunbird is installed too: start Discord without it. Started by Sunbird, Discord has only Sunbird's plugins.\n\nEmail: snowcord.inquiry@gmail.com";
+const SUPPORT: &str = "Discord starts without the Snowcord tabs: it updated itself. Press Reinstall / Repair here.\nIt takes long to open: the first start after an update can take a while. Don't open it again meanwhile.\nIt keeps crashing: press Uninstall here. Your settings stay for when you install it again.\n\nEmail: snowcord.inquiry@gmail.com";
 const CREDITS: &str = "Snowcord is an independent fork maintained by hollowpeople. ChatGPT and Claude assisted with development.\nBased on Legalcord Phoenix by conciers. The engine and most plugins are Equicord's and Vencord's, and others are Illegalcord's.\nLicenses and original notices are retained. Releases: github.com/hollowpeople/snowcord.";
 const ACCENT: Color32 = Color32::from_rgb(0x8B, 0xCC, 0xFF);
 

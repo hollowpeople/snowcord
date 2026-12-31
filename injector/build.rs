@@ -4,14 +4,15 @@ use std::{env, fmt::Write, fs, path::Path};
 
 fn main() {
     let dist = Path::new(env!("CARGO_MANIFEST_DIR")).join("../dist");
-    let (dll, source, plugins) = (dist.join("snowcord.dll"), dist.join("source.tar.gz"), Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/dist/plugins"));
-    for file in [&dll, &source, &plugins] {
+    let (dll, source, list) = (dist.join("snowcord.dll"), dist.join("source.tar.gz"), Path::new(env!("CARGO_MANIFEST_DIR")).join("../PLUGINS.md"));
+    for file in [&dll, &source, &list] {
         println!("cargo:rerun-if-changed={}", file.display());
     }
     let bytes = fs::read(&dll).expect("dist/snowcord.dll is there; docs/BUILDING.md says how to build it");
     assert!(source.is_file(), "dist/source.tar.gz is there, the source of that engine");
-    // The scripted plugins and the engine's own.
-    let scripted = fs::read_dir(&plugins).expect("engine/dist/plugins is there").filter(|file| file.as_ref().is_ok_and(|file| file.path().extension().is_some_and(|kind| kind == "js"))).count();
+    // The list counts the scripted plugins and the engine's own.
+    let list = fs::read_to_string(&list).expect("PLUGINS.md is there");
+    let count: usize = list.lines().find_map(|line| line.split_once(" plugins: ")?.0.parse().ok()).expect("PLUGINS.md says how many plugins there are");
     let out = env::var("OUT_DIR").unwrap();
     // Windows Explorer reads the executable resource before the UI starts.
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
@@ -34,7 +35,7 @@ fn main() {
     writeln!(code, "const RUNTIME_HASH: u64 = {};", hash(&bytes)).unwrap();
     // A short name for this version, as others show their commits.
     writeln!(code, "pub const RUNTIME_ID: &str = \"{:08x}\";", hash(&bytes) as u32).unwrap();
-    writeln!(code, "pub const PLUGINS: usize = {scripted};").unwrap();
+    writeln!(code, "pub const PLUGINS: usize = {count};").unwrap();
     writeln!(code, "const SOURCE: &[u8] = include_bytes!({:?});", source.display().to_string()).unwrap();
     fs::write(Path::new(&out).join("runtime.rs"), code).unwrap();
 }
