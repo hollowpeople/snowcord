@@ -1161,6 +1161,9 @@ declare namespace Equicord {
         editMessage?(channelId: string, messageId: string | null, quiet?: boolean): boolean;
         /** Set when mentions in messages take role colors by themselves. */
         roleColorMentions?(): boolean;
+        /** Texts beside the people in Discord's list of who reacted, by `channel:message:emoji:0 or 1 for super:user`.
+         * Null takes one away, and nothing takes them all. */
+        setReactionTimes?(changed?: Record<string, string | null>): boolean;
         selfVoiceState?(): { mute: boolean; deaf: boolean } | null;
         /** Toggles self mute or self deafen the way Phoenix's keybinds do. False when it can't. */
         toggleSelfMute?(): boolean;

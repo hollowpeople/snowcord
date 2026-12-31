@@ -91,6 +91,7 @@ pub mod quick_reply;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub mod quick_switcher;
 #[cfg(all(windows, target_arch = "x86_64"))]
+pub mod reactors;
 pub mod role_colors;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub mod super_reactions;

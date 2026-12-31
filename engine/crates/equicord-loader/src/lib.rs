@@ -384,6 +384,8 @@ fn on_attach() {
             checkpoint("super_reactions");
             status.push(patches::role_colors::install(host));
             checkpoint("role_colors");
+            status.push(patches::reactors::install(host));
+            checkpoint("reactors");
         }
         #[cfg(any(target_os = "macos", target_arch = "aarch64"))]
         {

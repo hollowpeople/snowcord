@@ -76,11 +76,11 @@ fn locate(image: &Image) -> Result<usize, String> {
     x86_entry(image, push, 5)
 }
 
-fn shows(setting: &str) -> bool {
+pub(super) fn shows(setting: &str) -> bool {
     settings_model::get_or("plugins.RoleColorEverywhere.enabled", false) && settings_model::get_or(&format!("plugins.RoleColorEverywhere.{setting}"), true)
 }
 
-fn name_color(guild: u64, user: u64) -> Option<u32> {
+pub(super) fn name_color(guild: u64, user: u64) -> Option<u32> {
     let role = (guild != 0).then(|| state::member_role_color(guild, user)).flatten();
     custom_user_colors::name_color(&user.to_string(), guild != 0, role)
 }
@@ -148,7 +148,7 @@ extern "C-unwind" fn header_push(row: usize, line: usize) -> usize {
     }
 }
 
-fn hsla(rgb: u32) -> [f32; 4] {
+pub(super) fn hsla(rgb: u32) -> [f32; 4] {
     let [r, g, b] = [16, 8, 0].map(|shift| (rgb >> shift & 0xff) as f32 / 255.0);
     rgb_to_hsla(r, g, b, 1.0)
 }

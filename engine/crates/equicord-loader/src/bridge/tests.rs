@@ -15412,6 +15412,8 @@ fn cached_reaction_counts_follow_gateway_events() {
 
 #[test]
 fn reaction_times_follow_confirmed_reactions_and_clear_on_removal() {
+    use crate::patches::reactors;
+    reactors::register();
     let mut rig = Rig::new();
     rig.builtin("ReactionTimestamps");
     let menu = json!({"navId":"message", "navIds":["message"], "messageId":"22", "channelId":"11", "children":[]});
@@ -15427,8 +15429,11 @@ fn reaction_times_follow_confirmed_reactions_and_clear_on_removal() {
     event["optimistic"] = json!(false);
     rig.after("MESSAGE_REACTION_ADD", &event.to_string());
     assert!(visible(&mut rig));
+    let shown = reactors::time("11:22:44:0:33").expect("Discord's own list gets the time");
+    assert!(shown.starts_with("at ") && shown.contains(':') && shown.contains(", 20"), "{shown}");
     rig.after("MESSAGE_REACTION_REMOVE", &event.to_string());
     assert!(!visible(&mut rig));
+    assert_eq!(reactors::time("11:22:44:0:33"), None);
     rig.after("MESSAGE_REACTION_ADD", &event.to_string());
     rig.after("MESSAGE_REACTION_REMOVE_EMOJI", &event.to_string());
     assert!(!visible(&mut rig));
