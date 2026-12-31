@@ -1,6 +1,6 @@
 # How to install and update Snowcord
 
-These steps are for Snowcord 2.0 on Windows x64.
+These steps are for Snowcord 2.1 on Windows x64.
 
 ## Install
 
