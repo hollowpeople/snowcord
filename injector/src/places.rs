@@ -580,7 +580,7 @@ mod tests {
         crate::updates::install_launcher(&app, b"new").unwrap();
         crate::updates::install_launcher(&app, b"older").unwrap();
         assert_eq!(read(), b"new");
-        fs::write(&app, "0.6.1 with sunbird-windows-x86_64.exe").unwrap();
+        fs::write(&app, "0.6.1 with unclean-starts").unwrap();
         crate::updates::install_launcher(&app, b"new").unwrap();
         assert_eq!(read(), b"new");
         assert!(!app.with_extension("old").exists());

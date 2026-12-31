@@ -13,14 +13,13 @@ These steps are for Snowcord 2.0 on Windows x64.
 
 **Your settings and enabled plugins don't carry over.** Snowcord 2.0 runs on a new engine and keeps its settings in another place, so every plugin starts off again. Write down what you use before you update.
 
-1. Open **Snowcord Launcher** and choose **Check for updates**.
-2. Close Discord, then choose **Update Snowcord**. The launcher downloads and checks the installer for you.
-3. Close the old launcher window. It can't start 2.0, and says that it found a third-party loader. The installer has already put the new launcher in the Start menu.
-4. Start Discord as you always do.
+1. Open **Snowcord Launcher**, choose **Preferences → Update launcher** and wait for it to reopen.
+2. Close Discord and press **Install Snowcord**. The launcher downloads and checks the installer for you.
+3. Start Discord as you always do.
 
-If you keep a copy of the old launcher somewhere else, delete it. You can also skip the old launcher and run the new installer yourself.
+You can also run the new installer yourself, or press **Update Snowcord** in the old launcher. Both put the new launcher in. Close the old launcher's window afterwards: it can't start 2.0, and says that it found a third-party loader. If you keep a copy of the old launcher somewhere else, delete it.
 
-Updating is optional. To stay on v0.1.8, don't choose **Update Snowcord** or **Repair** in its launcher: both install 2.0.
+Updating is optional. To stay on v0.1.8, don't choose **Update launcher**, **Update Snowcord** or **Repair** in its launcher. The new launcher can't start v0.1.8, and the other two install 2.0.
 
 ## Later updates
 

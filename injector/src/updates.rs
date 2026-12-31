@@ -147,7 +147,8 @@ impl Drop for Work { fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); }
 /// refuses this Snowcord.
 #[cfg(any(feature = "bundle-launcher", test))]
 pub(crate) fn install_launcher(target: &Path, bytes: &[u8]) -> Result<(), String> {
-    const NEEDS_SUNBIRD: &[u8] = b"sunbird-windows-x86_64.exe";
+    // A file that every launcher up to 0.6.1 names, and no later one. The address of Sunbird is only in their installer.
+    const NEEDS_SUNBIRD: &[u8] = b"unclean-starts";
     let old = fs::read(target).is_ok_and(|there| crate::places::holds(&there, NEEDS_SUNBIRD));
     if target.is_file() && !old { return Ok(()); }
     let work = Work::new(target.parent().ok_or("Missing launcher folder")?)?;
