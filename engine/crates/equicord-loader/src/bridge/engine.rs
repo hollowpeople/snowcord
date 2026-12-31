@@ -39,6 +39,9 @@ const MAX_STRIKES: u32 = 3;
 const OWN_TIME: Duration = Duration::from_millis(50);
 const MAX_EXCUSED: u32 = 10;
 
+#[cfg(test)]
+pub static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 #[derive(Default)]
 struct Guard {
     deadline: Cell<Option<Instant>>,
@@ -69,6 +72,8 @@ pub struct Engine {
     guard: Rc<Guard>,
     runtime: Runtime,
     prelude_bytecode: Option<PreludeBytecode>,
+    /// The call running now only reads what to draw.
+    reading: bool,
 }
 
 fn meta_hash(code: &str) -> u64 {
@@ -529,6 +534,7 @@ impl Engine {
             prelude_bytecode,
             shared,
             guard,
+            reading: false,
         })
     }
 
@@ -600,6 +606,11 @@ impl Engine {
 
     pub fn active_count(&self) -> usize {
         self.loaded.iter().filter(|l| l.live.is_some()).count()
+    }
+
+    #[cfg(test)]
+    pub fn memory(&self) -> usize {
+        self.runtime.memory_usage().memory_used_size as usize
     }
 
     pub fn trim_memory(&self) {
@@ -848,6 +859,11 @@ impl Engine {
         run: impl for<'js> FnOnce(&Ctx<'js>, &Object<'js>) -> rquickjs::Result<T>,
     ) -> Option<T> {
         let live = self.loaded[index].live.as_ref()?;
+        #[cfg(test)]
+        CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if !self.reading {
+            super::ui_cache::changed(self.loaded[index].plugin.name);
+        }
         let began = Instant::now();
         let deadline = self.arm(limit);
         let result = live.context.with(|ctx| {
@@ -984,11 +1000,6 @@ impl Engine {
 
     fn listeners(&self, kind: &str, event: &str) -> Vec<usize> {
         let subscriptions = self.shared.subscriptions.lock().unwrap_or_else(|e| e.into_inner());
-        let listed = |event: &str| {
-            subscriptions
-                .get(&(kind.to_owned(), event.to_owned()))
-                .map(|(_, names)| names)
-        };
         let wildcard = if event.starts_with("equicord:out:") {
             Some("equicord:out:*")
         } else if !event.starts_with("equicord:") {
@@ -996,20 +1007,17 @@ impl Engine {
         } else {
             None
         };
-        self.loaded
-            .iter()
-            .enumerate()
-            .filter(|(_, loaded)| {
-                loaded.running
-                    && [Some(event), wildcard]
-                        .into_iter()
-                        .flatten()
-                        .filter_map(listed)
-                        .flatten()
-                        .any(|name| name == loaded.plugin.name)
-            })
-            .map(|(index, _)| index)
-            .collect()
+        let names: Vec<_> = [Some(event), wildcard]
+            .into_iter()
+            .flatten()
+            .filter_map(|event| subscriptions.get(&(kind.to_owned(), event.to_owned())))
+            .flat_map(|(_, names)| names)
+            .collect();
+        if names.is_empty() {
+            return Vec::new();
+        }
+        let listens = |loaded: &Loaded| loaded.running && names.iter().any(|name| *name == loaded.plugin.name);
+        (0..self.loaded.len()).filter(|&index| listens(&self.loaded[index])).collect()
     }
 
     fn before(&mut self, event: &str, data: String, deadline: Instant) -> Verdict {
@@ -1412,7 +1420,8 @@ impl Engine {
                         if !self.ensure_live(index) {
                             return None;
                         }
-                        self.call(index, TASK_LIMIT, |_, bridge| {
+                        self.reading = true;
+                        let answer = self.call(index, TASK_LIMIT, |_, bridge| {
                             let value: JsValue = match &check {
                                 Some((key, value)) => bridge
                                     .get::<_, Function>("checkSetting")?
@@ -1420,8 +1429,9 @@ impl Engine {
                                 None => bridge.get::<_, Function>("settingStates")?.call(())?,
                             };
                             Ok(value.as_string().and_then(|s| s.to_string().ok()))
-                        })
-                        .flatten()
+                        });
+                        self.reading = false;
+                        answer.flatten()
                     });
                 let _ = reply.try_send(answer);
             }
@@ -1443,11 +1453,13 @@ impl Engine {
                         if !self.ensure_live(index) {
                             return None;
                         }
-                        self.call(index, TASK_LIMIT, |_, bridge| {
+                        self.reading = true;
+                        let tree = self.call(index, TASK_LIMIT, |_, bridge| {
                             let value: JsValue = bridge.get::<_, Function>("renderUi")?.call((key.as_str(),))?;
                             Ok(value.as_string().and_then(|s| s.to_string().ok()))
-                        })
-                        .flatten()
+                        });
+                        self.reading = false;
+                        tree.flatten()
                     });
                 let _ = reply.try_send(rendered);
             }

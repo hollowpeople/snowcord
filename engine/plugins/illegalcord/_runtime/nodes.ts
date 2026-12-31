@@ -276,6 +276,7 @@ export class Surface {
     constructor(element: any, changed: () => void) { this.root = new Root(element, changed); }
 
     set element(element: any) { this.root.element = element; }
+    set page(page: boolean) { this.root.page = page; }
 
     render(width = 720): any {
         const window = (equicord as any).overlay?.viewport?.();

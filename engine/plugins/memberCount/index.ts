@@ -59,15 +59,14 @@ function formatCount(value?: number): string {
 }
 
 function getCounts(guildId: string) {
-    const guild = GuildStore.getGuild(guildId);
     const live = counts.get(guildId);
-    const total: number | undefined = live?.total ?? guild?.member_count ?? undefined;
+    const total: number | undefined = live?.total ?? GuildStore.getGuildField(guildId, "member_count") ?? undefined;
     const channelId = activeChannelId ?? SelectedChannelStore.getChannelId();
     const thread = channelId ? threads.get(channelId) : undefined;
     const scoped = thread?.guildId === guildId && thread.members.size
         ? [...thread.members.values()].filter(Boolean).length
         : channelId ? channelCounts.get(guildId)?.get(channelId) : undefined;
-    const online = scoped ?? live?.online ?? (typeof guild?.approximate_presence_count === "number" ? guild.approximate_presence_count : undefined);
+    const online = scoped ?? live?.online;
     const voice = settings.store.voiceActivity
         ? ChannelStore.getChannels(guildId)
             .filter(channel => (channel.type === 2 || channel.type === 13) && PermissionStore.can(PermissionsBits.VIEW_CHANNEL, channel))
@@ -141,7 +140,7 @@ function buildGuildMemberListMeta(guildId: string): Omit<Equicord.UiSlotMeta, "o
 
 function syncGuildSlot(guildId: string): void {
     if (!hasMemberListSlot || !guildId) return;
-    if (counts.get(guildId)?.total == null && GuildStore.getGuild(guildId)?.member_count == null) {
+    if (counts.get(guildId)?.total == null && GuildStore.getGuildField(guildId, "member_count") == null) {
         removeGuildSlot(guildId);
         return;
     }

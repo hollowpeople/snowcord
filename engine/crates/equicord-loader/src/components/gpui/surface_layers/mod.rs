@@ -514,27 +514,16 @@ pub(super) unsafe fn style_children(div: *mut Div, interactivity: usize, field: 
     all(any(windows, target_os = "linux"), target_arch = "x86_64"),
     all(target_os = "macos", target_arch = "aarch64")
 ))]
-pub(super) unsafe fn child_positions(div: *mut Div, field: usize) -> std::collections::BTreeMap<usize, (usize, usize)> {
+pub(super) unsafe fn child_drawables(div: *mut Div, field: usize, into: &mut Vec<usize>) {
     // SAFETY: the caller supplies the verified children field of a live Div.
-    let Some(list) = (unsafe { children(div, field) }) else {
-        return Default::default();
+    let Some(list) = (unsafe { children(div, field) }).filter(|list| list.count <= 16384) else {
+        return;
     };
-    if list.count > 16384 {
-        return Default::default();
+    // SAFETY: each initialized AnyElement stores its Drawable pointer before the vtable.
+    into.extend((0..list.count).map(|i| unsafe { list.elements.add(i).cast::<usize>().add(1).read() }));
+    if super::surface_refs::has_generated() {
+        into.retain(|&drawable| !super::surface_refs::is_generated(drawable));
     }
-    let drawables: Vec<_> = (0..list.count)
-        .filter_map(|i| {
-            // SAFETY: each initialized AnyElement stores its Drawable pointer before the vtable.
-            let drawable = unsafe { list.elements.add(i).cast::<usize>().add(1).read() };
-            (!super::surface_refs::is_generated(drawable)).then_some(drawable)
-        })
-        .collect();
-    let count = drawables.len();
-    drawables
-        .into_iter()
-        .enumerate()
-        .map(|(i, drawable)| (drawable, (i + 1, count - i)))
-        .collect()
 }
 
 impl Layer {
@@ -667,8 +656,9 @@ fn surface_layers_move_only_the_new_account_child() {
         inline.write(sibling);
         inline.add(1).write(account);
         capacity.write(2);
-        assert_eq!(child_positions(host, 0)[&11], (1, 2));
-        assert_eq!(child_positions(host, 0)[&21], (2, 1));
+        let mut drawables = Vec::new();
+        child_drawables(host, 0, &mut drawables);
+        assert_eq!(drawables, [11, 21]);
         pending(2).defer(host);
         assert_eq!(inline.add(1).read(), account);
         pending(1).defer(host);
@@ -683,7 +673,9 @@ fn surface_layers_move_only_the_new_account_child() {
         data.cast::<*mut AnyElement>().write(heap.as_mut_ptr());
         data.add(size_of::<usize>()).cast::<usize>().write(heap.len());
         capacity.write(heap.len());
-        assert_eq!(child_positions(host, 0)[&21], (3, 1));
+        let mut drawables = Vec::new();
+        child_drawables(host, 0, &mut drawables);
+        assert_eq!(drawables, [11, 11, 21]);
         pending(2).defer(host);
     }
     assert_eq!(heap, [sibling, sibling, expected]);

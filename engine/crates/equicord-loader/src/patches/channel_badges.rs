@@ -392,7 +392,7 @@ impl Config {
             items.push(badge);
         }
         if let Some(badge) = self.badges.get("rules")
-            && state::query("guild", guild, "")["rules_channel_id"] == id
+            && state::is_rules_channel(guild, &id)
         {
             items.push(badge);
         }

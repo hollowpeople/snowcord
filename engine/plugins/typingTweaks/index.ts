@@ -68,7 +68,7 @@ function refresh() {
 
     const { showRoleColors, showAvatars, alternativeFormatting } = settings.store;
     const guild = ChannelStore.getChannel(current)?.guild_id;
-    const roles = guild && showRoleColors ? GuildStore.getGuild(guild)?.roles ?? [] : [];
+    const roles = guild && showRoleColors ? GuildStore.getGuildField(guild, "roles") ?? [] : [];
     const payload = users.map(user => {
         let color: string | undefined;
         let highest = -1;

@@ -111,7 +111,7 @@ definePlugin({
             const thread = channel.thread_metadata;
             if (thread?.locked || thread?.archived) keys.push("locked");
             if (channel.nsfw || ([10, 11, 12].includes(channel.type) && channel.parent_id && ChannelStore.getChannel(channel.parent_id)?.nsfw)) keys.push("nsfw");
-            if (settings.store.showRulesBadge && GuildStore.getGuild(channel.guild_id)?.rules_channel_id === id) keys.push("rules");
+            if (settings.store.showRulesBadge && GuildStore.getGuildField(channel.guild_id, "rules_channel_id") === id) keys.push("rules");
             keys.push(type);
 
             const children: Equicord.UiNode[] = [];

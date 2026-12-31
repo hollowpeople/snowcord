@@ -607,7 +607,8 @@ impl fmt::Display for Uncached {
 }
 
 const ANSWERS_MAGIC: &[u8; 5] = b"EQLA\x01";
-const ANSWERS_MAX: usize = 8192;
+// Past this many, the rest is searched for again at every start, which reads all of Discord from the disk.
+const ANSWERS_MAX: usize = 1 << 16;
 const ANSWER_NEEDLE_MAX: usize = 4096;
 const RESOLVED_PROOFS_MAX: usize = 64;
 const RESOLVED_WORDS_MAX: usize = 256;

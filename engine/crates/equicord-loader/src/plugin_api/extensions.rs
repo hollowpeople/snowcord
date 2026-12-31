@@ -338,6 +338,14 @@ pub fn update(owner: &str, slot: &str, target: &str, id: &str, patch: Value) -> 
     else {
         return false;
     };
+    let same = match (entry.meta.as_object(), patch.as_object()) {
+        (Some(known), Some(patch)) => patch.iter().all(|(key, value)| known.get(key) == Some(value)),
+        _ => entry.meta == patch,
+    };
+    if same {
+        // Drawing the whole window again would show the same thing.
+        return true;
+    }
     if let (Some(dst), Some(src)) = (entry.meta.as_object_mut(), patch.as_object()) {
         for (k, v) in src {
             dst.insert(k.clone(), v.clone());

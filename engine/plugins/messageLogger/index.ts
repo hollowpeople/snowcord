@@ -1162,7 +1162,7 @@ function recordLog(entry: CachedMessage, kind: LoggedEntry["kind"], after?: stri
     logs.push({
         id: entry.id, channelId: entry.channelId, guildId: entry.guildId,
         channelName: ChannelStore.getChannel(entry.channelId)?.name ?? undefined,
-        guildName: entry.guildId ? GuildStore.getGuild(entry.guildId)?.name : undefined,
+        guildName: entry.guildId ? GuildStore.getGuildField(entry.guildId, "name") : undefined,
         authorId: entry.authorId, author: entry.author, timestamp: entry.timestamp,
         silent: Boolean(entry.flags & (1 << 12)),
         avatar: entry.avatar, displayName: entry.displayName, replyTo: entry.replyTo,
@@ -1497,7 +1497,7 @@ function openExceptions() {
                 children.push({ type: "button", id: "add-" + list, label: label + " " + query, action: list + ":" + query });
             }
             for (const id of ids) {
-                const name = UserStore.getUser(id)?.username ?? ChannelStore.getChannel(id)?.name ?? GuildStore.getGuild(id)?.name;
+                const name = UserStore.getUser(id)?.username ?? ChannelStore.getChannel(id)?.name ?? GuildStore.getGuildField(id, "name");
                 const text = name ? name + " (" + id + ")" : id;
                 if (!text.toLowerCase().includes(query.toLowerCase())) continue;
                 children.push({ type: "row", children: [

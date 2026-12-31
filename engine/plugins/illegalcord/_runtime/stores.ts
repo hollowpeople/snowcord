@@ -41,6 +41,26 @@ export function camelize(value) {
     return Object.fromEntries(Object.entries(value).map(([key, inner]) => [camel(key), camelize(inner)]));
 }
 
+/** `camelize` for what Discord sends at the sign-in, which is megabytes: each part once it is read. */
+function camelizeLater(data) {
+    const made = {};
+    for (const [key, value] of Object.entries(data)) {
+        let done, inner;
+        Object.defineProperty(made, camel(key), {
+            enumerable: true, configurable: true,
+            get() {
+                if (!done) {
+                    inner = camelize(value);
+                    done = true;
+                }
+                return inner;
+            },
+            set(next) { inner = next; done = true; },
+        });
+    }
+    return made;
+}
+
 const flags = self => Number(self.public_flags ?? self.publicFlags ?? self.flags ?? 0);
 export const toUser = raw => record(raw, USER);
 const USER = {
@@ -167,7 +187,7 @@ const me = () => stores.me()?.id;
 const activities = id => id === me() ? stores.status()?.activities ?? [] : stores.presence(id)?.activities ?? [];
 const members = new Map();
 const membersOf = guildId => {
-    const seen = new Map((stores.guild(guildId)?.members ?? []).map(member => [member.user?.id ?? member.user_id, member]));
+    const seen = new Map((stores.guildField(guildId, "members") ?? []).map(member => [member.user?.id ?? member.user_id, member]));
     members.get(guildId)?.forEach((member, id) => seen.set(id, member));
     return seen;
 };
@@ -186,8 +206,8 @@ export const GuildStore = store("GuildStore", ["GUILD_CREATE", "GUILD_UPDATE", "
     getGuild: id => id ? toGuild(stores.guild(id)) : undefined,
     getGuilds: () => Object.fromEntries(stores.guilds().map(guild => [guild.id, toGuild(guild)])),
     getGuildsArray: () => stores.guilds().map(toGuild),
-    getGuildIds: () => stores.guilds().map(guild => guild.id),
-    getGuildCount: () => stores.guilds().length,
+    getGuildIds: () => stores.guildIds(),
+    getGuildCount: () => stores.guildIds().length,
 });
 export const ChannelStore = store("ChannelStore", ["CHANNEL_CREATE", "CHANNEL_UPDATE", "CHANNEL_DELETE"], {
     getChannel: id => id ? toChannel(stores.channel(id)) : undefined,
@@ -240,7 +260,7 @@ export const VoiceStateStore = store("VoiceStateStore", ["VOICE_STATE_UPDATE"], 
     getVoiceState: (_, id) => toVoice(stores.voiceState(id)),
     isInChannel: (channelId, userId = me()) => stores.voiceState(userId)?.channel_id === channelId,
     isCurrentClientInVoiceChannel: () => !!stores.voiceState(me())?.channel_id,
-    getAllVoiceStates: () => Object.fromEntries(stores.guilds().map(guild => [guild.id, VoiceStateStore.getVoiceStates(guild.id)])),
+    getAllVoiceStates: () => Object.fromEntries(stores.guildIds().map(id => [id, VoiceStateStore.getVoiceStates(id)])),
 });
 export const PresenceStore = store("PresenceStore", ["PRESENCE_UPDATE"], {
     getStatus: id => id === me() ? stores.status()?.status ?? "offline" : stores.presence(id)?.status ?? "offline",
@@ -275,7 +295,7 @@ export const GuildMemberStore = store("GuildMemberStore", ["GUILD_MEMBER_ADD", "
     getSelfMember: guildId => toMember(membersOf(guildId).get(me())),
     getMemberRoleWithPendingUpdates: (guildId, userId) => membersOf(guildId).get(userId)?.roles ?? [],
 });
-const roles = guildId => (stores.guild(guildId)?.roles ?? []).map(role => record(role, {
+const roles = guildId => (stores.guildField(guildId, "roles") ?? []).map(role => record(role, {
     colorString: (_, raw) => raw.color ? `#${raw.color.toString(16).padStart(6, "0")}` : undefined,
     permissions: (_, raw) => BigInt(raw.permissions ?? 0),
 }));
@@ -286,17 +306,16 @@ export const GuildRoleStore = store("GuildRoleStore", ["GUILD_ROLE_CREATE", "GUI
     getSortedRoles: guildId => roles(guildId).sort((a, b) => b.position - a.position),
 });
 export const GuildMemberCountStore = store("GuildMemberCountStore", ["GUILD_CREATE", "GUILD_MEMBER_ADD", "GUILD_MEMBER_REMOVE"], {
-    getMemberCount: id => stores.guild(id)?.member_count ?? stores.guild(id)?.approximate_member_count ?? null,
-    getMemberCounts: () => Object.fromEntries(stores.guilds().map(guild => [guild.id, guild.member_count])),
-    getOnlineCount: id => stores.guild(id)?.approximate_presence_count ?? null,
+    getMemberCount: id => stores.guildField(id, "member_count") ?? stores.guildField(id, "approximate_member_count") ?? null,
+    getMemberCounts: () => Object.fromEntries(stores.guildIds().map(id => [id, stores.guildField(id, "member_count")])),
+    getOnlineCount: id => stores.guildField(id, "approximate_presence_count") ?? null,
 });
 function permissions(channelOrGuild) {
     const guildId = channelOrGuild?.guild_id ?? channelOrGuild?.id;
-    const guild = stores.guild(guildId);
-    if (!guild) return ~0n;
-    if ((guild.owner_id ?? guild.properties?.owner_id) === me()) return ~0n;
+    if (stores.guildField(guildId, "id") === undefined) return ~0n;
+    if (stores.guildField(guildId, "owner_id") === me()) return ~0n;
     const own = new Set([guildId, ...membersOf(guildId).get(me())?.roles ?? []]);
-    let bits = (guild.roles ?? []).filter(role => own.has(role.id)).reduce((sum, role) => sum | BigInt(role.permissions ?? 0), 0n);
+    let bits = (stores.guildField(guildId, "roles") ?? []).filter(role => own.has(role.id)).reduce((sum, role) => sum | BigInt(role.permissions ?? 0), 0n);
     if (bits & 8n) return ~0n;
     const overwrites = channelOrGuild.permission_overwrites ?? [];
     const apply = list => { for (const entry of list) bits = bits & ~BigInt(entry.deny ?? 0) | BigInt(entry.allow ?? 0); };
@@ -378,14 +397,24 @@ export const RTCConnectionStore = store("RTCConnectionStore", ["VOICE_STATE_UPDA
 let voiceHost = null;
 export const ChannelRTCStore = store("ChannelRTCStore", ["VOICE_STATE_UPDATE"], { getParticipants: () => [], getFilteredParticipants: () => [], getStreamParticipants: () => [], getParticipant: () => null, getSelectedParticipant: () => null, getSelectedParticipantId: () => null, getMode: () => "voice" });
 export const AuthenticationStore = store("AuthenticationStore", [], { getId: () => me(), isAuthenticated: () => !!me() });
-const guildSettings = new Map();
-const noteGuildSettings = entries => entries.forEach(entry => { if (entry?.guild_id) guildSettings.set(entry.guild_id, { ...guildSettings.get(entry.guild_id), ...entry }); });
+/** Read when first asked for. Every plugin here would otherwise read all that Discord sends at the sign-in, for this alone. */
+const guildSettings = {
+    known: new Map(), read: false,
+    get(id) {
+        if (!this.read) {
+            this.read = true;
+            noteGuildSettings(stores.guildSettings());
+        }
+        return this.known.get(id);
+    },
+};
+const noteGuildSettings = entries => entries.forEach(entry => { if (entry?.guild_id) guildSettings.known.set(entry.guild_id, { ...guildSettings.known.get(entry.guild_id), ...entry }); });
 const channelSettings = (guildId, id) => guildSettings.get(guildId)?.channel_overrides?.find?.(entry => entry.channel_id === id);
 export const UserGuildSettingsStore = store("UserGuildSettingsStore", ["USER_GUILD_SETTINGS_UPDATE"], {
     isSuppressEveryoneEnabled: id => guildSettings.get(id)?.suppress_everyone === true, isSuppressRolesEnabled: id => guildSettings.get(id)?.suppress_roles === true,
     isMuted: id => guildSettings.get(id)?.muted === true, isChannelMuted: (guildId, id) => channelSettings(guildId, id)?.muted === true,
     isGuildOrCategoryOrChannelMuted: (guildId, id) => UserGuildSettingsStore.isMuted(guildId) || UserGuildSettingsStore.isChannelMuted(guildId, id) || UserGuildSettingsStore.isChannelMuted(guildId, stores.channel(id)?.parent_id),
-    getMessageNotifications: id => guildSettings.get(id)?.message_notifications ?? stores.guild(id)?.default_message_notifications ?? 0,
+    getMessageNotifications: id => guildSettings.get(id)?.message_notifications ?? stores.guildField(id, "default_message_notifications") ?? 0,
 });
 export async function updateGuildNotificationSettings(guildId, body) {
     try {
@@ -404,13 +433,13 @@ const ringing = new Set();
 const ring = data => data.ringing?.includes(me()) ? ringing.add(data.channel_id) : ringing.delete(data.channel_id);
 export const EmojiStore = store("EmojiStore", ["GUILD_EMOJIS_UPDATE"], {
     getGuilds: () => Object.fromEntries(stores.guilds().map(guild => [guild.id, { id: guild.id, emojis: (guild.emojis ?? []).map(emoji => ({ ...emoji, guildId: guild.id })) }])),
-    getGuildEmoji: id => stores.guild(id)?.emojis ?? [], getCustomEmojiById: id => stores.guilds().flatMap(guild => guild.emojis ?? []).find(emoji => emoji.id === id),
+    getGuildEmoji: id => stores.guildField(id, "emojis") ?? [], getCustomEmojiById: id => stores.guilds().flatMap(guild => guild.emojis ?? []).find(emoji => emoji.id === id),
 });
-export const RawGuildEmojiStore = store("RawGuildEmojiStore", [], { getGuildEmojis: id => stores.guild(id)?.emojis ?? [] });
-export const StickersStore = store("StickersStore", [], { getStickersByGuildId: id => stores.guild(id)?.stickers ?? [], getAllGuildStickers: () => new Map(stores.guilds().map(guild => [guild.id, guild.stickers ?? []])) });
+export const RawGuildEmojiStore = store("RawGuildEmojiStore", [], { getGuildEmojis: id => stores.guildField(id, "emojis") ?? [] });
+export const StickersStore = store("StickersStore", [], { getStickersByGuildId: id => stores.guildField(id, "stickers") ?? [], getAllGuildStickers: () => new Map(stores.guilds().map(guild => [guild.id, guild.stickers ?? []])) });
 export const LocaleStore = store("LocaleStore", [], { locale: "en-US" });
 export const WindowStore = store("WindowStore", [], { isFocused: () => stores.windowFocused() });
-export const TypingStore = store("TypingStore", ["TYPING_START"], { getTypingUsers: channelId => Object.fromEntries([...typing.get(channelId) ?? []].map(([id, at]) => [id, at])), isTyping: (channelId, id) => !!typing.get(channelId)?.has(id) });
+export const TypingStore = store("TypingStore", ["TYPING_START"], { getTypingUsers: channelId => (watchTyping(), Object.fromEntries([...typing.get(channelId) ?? []].map(([id, at]) => [id, at]))), isTyping: (channelId, id) => (watchTyping(), !!typing.get(channelId)?.has(id)) });
 const typing = new Map();
 export const SpotifyStore = store("SpotifyStore", ["PRESENCE_UPDATE"], { getTrack: () => null, getActivity: () => null, getActiveSocketAndDevice: () => null, track: null, isPlaying: false, device: null, position: 0, setPlaying() { }, prev() { equicord.native.controlSpotify?.("previous"); }, next() { equicord.native.controlSpotify?.("next"); } });
 export const ExpressionPickerStore = { closeExpressionPicker() { }, openExpressionPicker() { }, toggleExpressionPicker() { } };
@@ -441,8 +470,8 @@ const TRANSLATED = {
     MESSAGE_CREATE: ["MESSAGE_CREATE", data => ({ channelId: data.channel_id, guildId: data.guild_id, message: toMessage(data), optimistic: false, isPushNotification: false })],
     MESSAGE_UPDATE: ["MESSAGE_UPDATE", data => ({ guildId: data.guild_id, message: toMessage(data) })],
     CHANNEL_SELECT: ["equicord:channel-select", data => ({ channelId: data.channelId, guildId: data.guildId, messageId: null })],
-    CONNECTION_OPEN: ["READY", camelize],
-    POST_CONNECTION_OPEN: ["READY", () => ({})],
+    CONNECTION_OPEN: ["READY", camelizeLater],
+    POST_CONNECTION_OPEN: ["READY", () => ({}), true],
     CURRENT_USER_UPDATE: ["USER_UPDATE", data => ({ user: toUser(data) })],
     PRESENCE_UPDATES: ["PRESENCE_UPDATE", data => ({ updates: [{ ...data, guildId: data.guild_id, clientStatus: data.client_status, activities: data.activities ?? [] }] })],
     CHANNEL_CREATE: ["CHANNEL_CREATE", data => ({ channel: toChannel(data) })],
@@ -485,13 +514,15 @@ export const FluxDispatcher = {
     subscribe(event, callback) {
         let entry = subscriptions.get(event);
         if (!entry) {
-            const [source, translate] = TRANSLATED[event] ?? [event, camelize];
+            const [source, translate, bare] = TRANSLATED[event] ?? [event, camelize];
             if (event === "VOICE_CHANNEL_SELECT") ownChannel = stores.voiceState(me())?.channel_id ?? null;
             entry = {
                 callbacks: new Set(),
-                stop: equicord.gateway.on(source, data => {
+                stop: equicord.gateway.on(source, bare ? () => deliver(event, { type: event }) : data => {
                     const made = translate(data);
-                    if (made) deliver(event, { type: event, ...made });
+                    if (!made) return;
+                    if (!("type" in made)) made.type = event;
+                    deliver(event, made);
                 }),
             };
             subscriptions.set(event, entry);
@@ -520,7 +551,10 @@ export const FluxDispatcher = {
 
 /** What the stores need from the gateway. Stopping a plugin drops its listeners, so every start adds them. */
 export function listenForStores() {
-    equicord.gateway.on("READY", data => noteGuildSettings(Array.isArray(data.user_guild_settings) ? data.user_guild_settings : data.user_guild_settings?.entries ?? []));
+    equicord.gateway.on("READY", () => {
+        guildSettings.known.clear();
+        guildSettings.read = false;
+    });
     equicord.gateway.on("USER_GUILD_SETTINGS_UPDATE", data => noteGuildSettings([data]));
     equicord.gateway.on("STREAM_UPDATE", data => { if (data.viewer_ids) viewers = data.viewer_ids; });
     equicord.gateway.on("STREAM_CREATE", data => { viewers = data.viewer_ids ?? []; });
@@ -529,6 +563,13 @@ export function listenForStores() {
     equicord.gateway.on("CALL_UPDATE", ring);
     equicord.gateway.on("CALL_DELETE", data => { ringing.delete(data.channel_id); });
     equicord.gateway.on("GUILD_MEMBERS_CHUNK", data => noteMembers(data.guild_id, data.members ?? []));
+    watchingTyping = false;
+}
+let watchingTyping = true;
+/** Someone types all the time, so this listens from the first question on. */
+function watchTyping() {
+    if (watchingTyping) return;
+    watchingTyping = true;
     equicord.gateway.on("TYPING_START", data => {
         if (!typing.has(data.channel_id)) typing.set(data.channel_id, new Map());
         const list = typing.get(data.channel_id);

@@ -34,7 +34,8 @@ impl PreludeBytecode {
                 context,
                 size.as_mut_ptr(),
                 compiled.as_raw(),
-                qjs::JS_WRITE_OBJ_BYTECODE as _,
+                // Every plugin loads its own copy, and each function would hold its text, those inside it once more.
+                (qjs::JS_WRITE_OBJ_BYTECODE | qjs::JS_WRITE_OBJ_STRIP_SOURCE) as _,
             )
         };
         if buffer.is_null() {

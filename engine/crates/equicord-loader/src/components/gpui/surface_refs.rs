@@ -283,6 +283,10 @@ pub(super) fn register_generated(identity: usize, drawable: usize, style: super:
     });
 }
 
+pub(super) fn has_generated() -> bool {
+    CURRENT.with_borrow(|current| current.as_ref().is_some_and(|frame| !frame.generated_drawables.is_empty()))
+}
+
 pub(super) fn is_generated(drawable: usize) -> bool {
     CURRENT.with_borrow(|current| {
         current

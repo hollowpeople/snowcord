@@ -38,7 +38,7 @@ definePlugin({
         "equicord:role-dot-click"({ guildId, roleId, color }: { guildId?: string; roleId?: string; color?: string; }) {
             if (guildId && roleId) {
                 if (!settings.store.bothStyles && !settings.store.copyRoleColorInProfilePopout) return;
-                const role = GuildStore.getGuild(guildId)?.roles?.find((r: Role) => r.id === roleId);
+                const role = GuildStore.getGuildField(guildId, "roles")?.find((r: Role) => r.id === roleId);
                 const rgb = role?.colors?.primary_color || role?.color;
                 if (!Number.isInteger(rgb) || !(rgb > 0 && rgb <= 0xffffff)) return;
                 color = "#" + rgb.toString(16).padStart(6, "0");

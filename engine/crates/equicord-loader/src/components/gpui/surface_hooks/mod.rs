@@ -659,10 +659,10 @@ unsafe fn css_ancestor(
     // SAFETY: the parent layout or paint call keeps the Div and its Interactivity alive.
     Some(unsafe {
         with_id(inter.add(sites.id_field), |name, _| {
-            surface_css::enter(inter as usize, name, drawable, &components, || {
-                super::surface_layers::prepared_children()
-                    .map(|field| super::surface_layers::child_positions(div.cast_mut().cast(), field))
-                    .unwrap_or_default()
+            surface_css::enter(inter as usize, name, drawable, &components, |into| {
+                if let Some(field) = super::surface_layers::prepared_children() {
+                    super::surface_layers::child_drawables(div.cast_mut().cast(), field, into);
+                }
             })
         })
     })

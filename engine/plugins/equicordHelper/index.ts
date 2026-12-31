@@ -89,7 +89,7 @@ definePlugin({
             if (!isBot) {
                 if (guildId !== GUILD_ID) return null;
                 if (!startsWithEnable && !startsWithDisable && !msg.embeds?.length) return null;
-                const roles = msg.member?.roles ?? GuildStore.getGuild(guildId)?.members?.find(
+                const roles = msg.member?.roles ?? GuildStore.getGuildField(guildId, "members")?.find(
                     (member: { user?: { id: string; }; user_id?: string; }) => (member.user?.id ?? member.user_id) === authorId
                 )?.roles;
                 if (!Array.isArray(roles) || !roles.includes(HELPER_ROLE_ID)) return null;

@@ -786,6 +786,7 @@ pub(super) fn settings_tab(owner: &str, op: &str) -> bool {
             });
         }
         "refresh" => {
+            super::ui_cache::changed(owner);
             let _ = crate::plugin_api::notifications::on_app(gpui::Gpui::notify_current_view);
             let _ = gpui::redraw_view();
         }

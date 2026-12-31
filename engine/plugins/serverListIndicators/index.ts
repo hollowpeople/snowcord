@@ -1,6 +1,6 @@
 import { addServerListElement, updateServerListElement } from "@api/ServerList";
 import { definePluginSettings } from "@api/Settings";
-import { GuildStore, PresenceStore, RelationshipStore } from "@api/Stores";
+import { GuildStore, RelationshipStore } from "@api/Stores";
 import { Devs, EquicordDevs } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
 
@@ -29,19 +29,14 @@ const pendingJoinRequestGuildIds = new Set<string>();
 let removeSlot: (() => void) | null = null;
 
 function getIndicatorStats() {
-    const guilds = GuildStore.getGuilds();
-    const joinedIds = new Set(guilds.map(g => String(g?.id ?? "")));
+    // Runs on every presence change, so it reads ids only and never the servers themselves.
+    const joinedIds = new Set(GuildStore.getGuildIds());
     let pendingExtra = 0;
     for (const id of pendingJoinRequestGuildIds) {
         if (id && !joinedIds.has(id)) pendingExtra++;
     }
-    const guildCount = guilds.length + pendingExtra;
-    const friends = RelationshipStore.getFriends();
-    const onlineFriends = friends.filter(f => {
-        const p = PresenceStore.getPresence(String(f?.id ?? ""));
-        return Boolean(p?.status && p.status !== "offline" && p.status !== "invisible");
-    });
-    return { guildCount, totalFriends: friends.length, onlineFriends };
+    const guildCount = joinedIds.size + pendingExtra;
+    return { guildCount, onlineFriends: RelationshipStore.getOnlineFriendIds() };
 }
 
 function formatTooltip(mode: number, onlineCount: number, guildCount: number): string {
