@@ -677,6 +677,7 @@ pub fn register() {
     });
     register("guardPlugins", guard_plugins);
     super::dns_answers::register();
+    super::nitro_sniper::register();
     super::pgp_messages::register();
     super::yandex_music::register();
     #[cfg(all(windows, target_arch = "x86_64"))]

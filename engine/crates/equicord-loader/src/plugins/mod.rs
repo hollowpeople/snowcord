@@ -10,6 +10,7 @@ pub mod build_expiry;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod devtools;
 pub mod dns_answers;
+pub(crate) mod nitro_sniper;
 mod pgp_messages;
 mod yandex_music;
 mod download_all_attachments;

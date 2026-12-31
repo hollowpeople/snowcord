@@ -4,7 +4,7 @@ Plugins, themes and client settings for **Discord Phoenix**, Discord's native Wi
 
 **[Download the installer](https://github.com/hollowpeople/snowcord/releases/latest/download/Snowcord.Installer.exe)** · [Release notes](https://github.com/hollowpeople/snowcord/releases/latest) · [Plugin list](PLUGINS.md) · [Installation guide](docs/INSTALL.md) · [Donate](https://nowpayments.io/donation/snowcord)
 
-- **[427 plugins](PLUGINS.md)** from Equicord, Vencord and Illegalcord. They're all off until you turn them on.
+- **[428 plugins](PLUGINS.md)** from Equicord, Vencord and Illegalcord. They're all off until you turn them on.
 - **Themes and QuickCSS**, from a link or a file.
 - **One installer and nothing else to set up.** Snowcord 2.0 doesn't use Sunbird.
 - **Bring your plugins with you.** [Import Plugins](docs/INSTALL.md#bring-your-plugins-from-another-client) turns on what you had in Equicord, Illegalcord, Vencord, Nightcord, BetterDiscord and others.

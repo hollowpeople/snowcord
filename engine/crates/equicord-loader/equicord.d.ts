@@ -1005,6 +1005,11 @@ declare namespace Equicord {
         yandexClose?(connection: number): boolean;
         /** A job of 15 seconds that gives the Yandex speakers on the home network. */
         yandexStations?(): number;
+        /** NitroSniper only, like the two below. All of it is in Rust: this starts it, with nothing redeemed yet. */
+        nitroSniperStart?(): boolean;
+        nitroSniperStop?(): boolean;
+        /** A job that posts a test message to a Discord webhook. */
+        nitroSniperTestWebhook?(url: string): number;
         /** GhostClient only: takes the Snowcord section out of the settings sidebar, or puts it back. */
         hideSettingsSection?(hidden: boolean): boolean;
         /** MultiInstance only, like the four below: starts another Discord with a data folder of its own, or shows its window. */
