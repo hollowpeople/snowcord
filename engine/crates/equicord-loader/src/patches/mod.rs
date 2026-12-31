@@ -1,4 +1,6 @@
 pub mod account_panel_server_profile;
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub mod add_friend;
 pub mod advanced_permissions;
 pub mod alt_krisp_switch;
 pub mod always_animate;

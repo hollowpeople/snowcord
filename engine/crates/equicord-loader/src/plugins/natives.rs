@@ -762,8 +762,12 @@ try {
         crate::components::settings::tabs::equicord::open_settings_folder();
         Ok(Value::Null)
     });
-    register("checkForUpdates", |_| {
-        crate::components::settings::tabs::updater::check();
+    register("checkForUpdates", |args| {
+        if args[0] == true {
+            crate::components::settings::tabs::updater::check_and_tell();
+        } else {
+            crate::components::settings::tabs::updater::check();
+        }
         Ok(Value::Null)
     });
     register("openEquicordSettings", |args| {

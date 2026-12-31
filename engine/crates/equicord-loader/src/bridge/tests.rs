@@ -7796,7 +7796,20 @@ fn crash_handler_clears_only_the_restore_target_on_client_crash() {
     let channel = json!({"channelId":"42","guildId":"1"});
     datastore::set(None, key.into(), channel.clone()).unwrap();
     datastore::set(None, "other".into(), json!(42)).unwrap();
-    rig.builtin("CrashHandler");
+    let (_, code) = BUILTIN.iter().find(|(_, code)| code.starts_with("// @name CrashHandler\n")).unwrap();
+    settings_model::set("plugins.CrashHandler.enabled", true);
+    rig.load(
+        "CrashHandler",
+        &[
+            "let checks = []; ((equicord) => {\n",
+            code,
+            r#"
+        })({...equicord, native: {...equicord.native, checkForUpdates(tell) {
+            equicord.storage.set("checks", checks = [...checks, tell]);
+        }}});"#,
+        ]
+        .concat(),
+    );
     rig.after("equicord:modal-failed", r#"{"owner":"Example"}"#);
     rig.pump();
     assert_eq!(datastore::get(None, key), Some(channel.clone()));
@@ -7807,6 +7820,8 @@ fn crash_handler_clears_only_the_restore_target_on_client_crash() {
     rig.pump();
     assert_eq!(datastore::get(None, key), None);
     assert_eq!(datastore::get(None, "other"), Some(json!(42)));
+    rig.after("equicord:ui-crash", "null");
+    assert_eq!(rig.storage("CrashHandler")["checks"], json!([true]));
     rig.disable("CrashHandler");
     datastore::set(None, key.into(), channel.clone()).unwrap();
     rig.after("equicord:ui-crash", "null");
@@ -35434,7 +35449,18 @@ fn friend_codes_retries_on_refresh_and_marks_only_the_copied_link() {
     for card in &panel["children"].as_array().unwrap()[1..] {
         assert_eq!(card["children"][0]["children"][1]["label"], "Copied!");
     }
+    let page = || crate::plugin_api::extensions::all_entries().into_iter().find(|e| e.owner == plugin && e.slot == "add_friend").map(|e| e.meta["node"].clone());
+    let shown = page().unwrap();
+    assert_valid_ui_node(&shown, plugin);
+    assert_eq!(shown, panel);
+    rig.after("equicord:add-friend-page", "{}");
+    rig.pump();
+    assert_eq!(rig.storage(plugin)["calls"], 2);
+    rig.click("add_friend", plugin, "friend-codes", json!({"action":"refresh"}));
+    rig.pump();
+    assert_eq!(rig.storage(plugin)["calls"], 3);
     rig.disable(plugin);
+    assert!(page().is_none());
 }
 
 #[test]

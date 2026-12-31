@@ -2,7 +2,7 @@ import { del } from "@api/DataStore";
 import { showNotification } from "@api/Notifications";
 import { definePluginSettings } from "@api/Settings";
 import { Devs } from "@utils/constants";
-import { openExternal } from "@utils/native";
+import { checkForUpdates, openExternal } from "@utils/native";
 import definePlugin, { OptionType } from "@utils/types";
 
 const settings = definePluginSettings({
@@ -19,6 +19,7 @@ const settings = definePluginSettings({
 });
 
 const recovering = new Set<string>();
+let crashed = false;
 
 definePlugin({
     name: "CrashHandler",
@@ -31,6 +32,10 @@ definePlugin({
     gateway: {
         "equicord:ui-crash"() {
             void del("KeepCurrentChannel_previousData");
+            if (crashed) return;
+            crashed = true;
+            // An update might fix it. This says so when there is one.
+            checkForUpdates?.(true);
         },
         "equicord:modal-failed"({ owner }: { owner: string; }) {
             if (!settings.store.attemptToPreventCrashes || recovering.has(owner)) return;

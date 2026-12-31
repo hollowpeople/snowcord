@@ -2481,6 +2481,7 @@
                 chatButtons: makeSlot("chat_button"),
                 userArea: makeSlot("user_area"),
                 userPanel: makeSlot("user_panel"),
+                addFriend: makeSlot("add_friend"),
                 overlay: {
                     viewport: () => JSON.parse(host.overlay("")),
                     draw: items => host.overlay(JSON.stringify(items)) === "true",

@@ -1196,7 +1196,8 @@ declare namespace Equicord {
         listPluginSettings?(): Record<string, string[]>;
         openEquicordSettings?(title: string): boolean;
         openSettingsFolder?(): void;
-        checkForUpdates?(): void;
+        /** `tell` shows a notification when there is an update, or installs it when the user chose that. */
+        checkForUpdates?(tell?: boolean): void;
         getDebugInfo?(): {
             equicordVersion: string;
             buildTimestamp?: number | null;
@@ -1862,6 +1863,8 @@ declare const equicord: {
         readonly userArea: Equicord.UiSlotRegistry;
         /** Panels across the full width, above the account bar. Takes `node`, and `onClick` gets its actions. */
         readonly userPanel: Equicord.UiSlotRegistry;
+        /** Panels below the form of the Add Friend page, on Windows x64. Takes `node`, and `onClick` gets its actions. */
+        readonly addFriend: Equicord.UiSlotRegistry;
         readonly overlay: {
             /** The window and cursor, and Phoenix's theme colours by name as #rrggbbaa. */
             viewport(): { width: number; height: number; x: number; y: number; colors: Record<string, string>; } | null;
