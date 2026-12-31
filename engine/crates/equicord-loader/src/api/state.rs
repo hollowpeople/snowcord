@@ -831,6 +831,16 @@ pub(crate) fn current_user_id() -> Option<String> {
 }
 
 #[cfg(all(windows, target_arch = "x86_64"))]
+pub(crate) fn has_nitro() -> bool {
+    with_state(|s| {
+        let me: Value = serde_json::from_str(s.users.get(s.me_id.as_deref()?)?).ok()?;
+        me["premium_type"].as_u64()
+    })
+    .flatten()
+    .is_some_and(|kind| kind > 0)
+}
+
+#[cfg(all(windows, target_arch = "x86_64"))]
 pub(crate) fn in_voice() -> bool {
     with_state(|s| s.me_id.as_ref().is_some_and(|id| s.voice_states.contains_key(id))).unwrap_or(false)
 }

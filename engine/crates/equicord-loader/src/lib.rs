@@ -380,6 +380,8 @@ fn on_attach() {
             checkpoint("quick_switcher");
             status.push(patches::add_friend::install(host));
             checkpoint("add_friend");
+            status.push(patches::super_reactions::install(host));
+            checkpoint("super_reactions");
             status.push(patches::role_colors::install(host));
             checkpoint("role_colors");
         }

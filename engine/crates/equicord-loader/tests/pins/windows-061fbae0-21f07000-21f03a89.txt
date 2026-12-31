@@ -3,6 +3,7 @@
 # First written at unix time 1797932591.
 account_panel_server_profile.handler = 0x12b5661b
 account_panel_server_profile.toggle_tag = 24
+add_friend.form = 0x2ab94bf
 advanced_permissions.advanced_header = 0x6d66f21
 advanced_permissions.advanced_page = 0x25a0150
 advanced_permissions.append_child = 0x6c83d3c
@@ -865,6 +866,10 @@ streamer_mode.get = 0x9b6831c
 streamer_mode.set = 0x2014f7d
 streaming_codec_disabler.build_video_codec_offers = 0x101a67ce
 streaming_codec_disabler.h264_forced_bit = 56
+super_reactions.button = 0x11fec2df
+super_reactions.message_offset = 0xd8
+super_reactions.notice_offset = 0x15a5
+super_reactions.on_offset = 0x15a2
 surface.box_shadow.allocate = 0x6990365
 surface.box_shadow.refinement_offset = 0xd0
 surface.box_shadow.release = 0xa3371c5

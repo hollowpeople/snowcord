@@ -92,6 +92,8 @@ pub mod quick_reply;
 pub mod quick_switcher;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub mod role_colors;
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub mod super_reactions;
 #[cfg(windows)]
 pub mod krisp;
 pub(crate) mod leyline;

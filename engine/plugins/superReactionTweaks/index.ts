@@ -8,7 +8,7 @@ let activeBurstTimestamps: number[] = [];
 const settings = definePluginSettings({
     superReactByDefault: {
         type: OptionType.BOOLEAN,
-        description: "Default to Super Reactions in MoreQuickReactions",
+        description: "Default to Super Reactions in the reaction picker and MoreQuickReactions",
         default: true,
     },
     unlimitedSuperReactionPlaying: {
@@ -27,7 +27,7 @@ const settings = definePluginSettings({
 
 definePlugin({
     name: "SuperReactionTweaks",
-    description: "Set the Quick Reactions default and limit incoming Super Reaction colors",
+    description: "Super react by default and limit incoming Super Reaction colors",
     tags: ["Reactions", "Emotes"],
     authors: [Devs.FieryFlames, Devs.ant0n],
     isVencord: true,
