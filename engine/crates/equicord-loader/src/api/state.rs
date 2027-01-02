@@ -1003,6 +1003,9 @@ fn record_message(state: &mut ClientState, msg: &Value) {
         }
         list.push_back(CachedMessage::new(id, msg));
     }
+    if let Some(nonce) = msg["nonce"].as_str() {
+        crate::plugin_api::message_accessories::sent(ch, nonce, id);
+    }
     if crate::plugin_api::message_accessories::invalidate(ch, id) {
         crate::plugin_api::message_decorations::request_redraw();
     }
@@ -1682,6 +1685,13 @@ pub fn query_json(op: &str, arg1: &str, arg2: &str) -> String {
             .unwrap_or_else(|| "null".to_owned()),
         "guildSettings" => with_state(|s| join_json_array(s.guild_settings.values().map(|v| v.as_ref())))
             .unwrap_or_else(|| "[]".to_owned()),
+        "guildFields" => with_state(|s| {
+            let mut fields: BTreeMap<&str, &serde_json::value::RawValue> = serde_json::from_str(s.guilds.get(arg1)?).ok()?;
+            fields.retain(|name, _| arg2.split(',').any(|wanted| wanted == *name));
+            serde_json::to_string(&fields).ok()
+        })
+        .flatten()
+        .unwrap_or_else(|| "null".to_owned()),
         "guildField" => with_state(|s| {
             let fields: BTreeMap<&str, &serde_json::value::RawValue> = serde_json::from_str(s.guilds.get(arg1)?).ok()?;
             Some(fields.get(arg2)?.get().to_owned())

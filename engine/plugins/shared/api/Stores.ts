@@ -5,7 +5,7 @@ const { stores } = equicord;
 
 export const UserStore = Object.freeze({ getCurrentUser: stores.me, getUser: stores.user });
 export const SessionsStore = Object.freeze({ getSessionPlatforms: stores.sessionPlatforms });
-export const GuildStore = Object.freeze({ getGuild: stores.guild, getGuilds: stores.guilds, getGuildIds: stores.guildIds, getGuildField: stores.guildField, getGuildSettings: stores.guildSettings });
+export const GuildStore = Object.freeze({ getGuild: stores.guild, getGuilds: stores.guilds, getGuildIds: stores.guildIds, getGuildField: stores.guildField, getGuildFields: stores.guildFields, getGuildSettings: stores.guildSettings });
 export const ChannelStore = Object.freeze({ getChannel: stores.channel, getChannels: stores.channels });
 export const SelectedChannelStore = Object.freeze({ getChannelId: stores.activeChannelId });
 export const WindowStore = Object.freeze({ isFocused: stores.windowFocused });
@@ -99,7 +99,7 @@ function computePermissions(context: Record<string, any>, userId?: string, roles
     const snapshot = Array.isArray(rolesOrGuild) ? undefined : rolesOrGuild as Record<string, any> | undefined;
     const isChannel = typeof context.type === "number";
     const guildId = isChannel ? context.guild_id : context.id;
-    const guild = typeof guildId === "string" ? (snapshot?.id === guildId ? snapshot : stores.guild(guildId)) : undefined;
+    const guild = typeof guildId === "string" ? (snapshot?.id === guildId ? snapshot : stores.guildFields(guildId, "id", "owner_id", "roles", "members")) : undefined;
     const uid = userId ?? stores.me()?.id;
     if (!guild || !uid) return undefined;
     if (String(guild.owner_id ?? "") === uid) return ALL_PERMISSIONS;

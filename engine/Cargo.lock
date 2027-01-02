@@ -812,7 +812,7 @@ dependencies = [
 
 [[package]]
 name = "equicord-inject"
-version = "2.3.0"
+version = "2.3.1"
 dependencies = [
  "image",
  "serde_json",
@@ -820,7 +820,7 @@ dependencies = [
 
 [[package]]
 name = "equicord-loader"
-version = "2.3.0"
+version = "2.3.1"
 dependencies = [
  "ab_glyph",
  "aws-lc-rs",

@@ -66,7 +66,7 @@ export function addMentionAccessory(owner: "MentionAvatars" | "RoleColorEverywhe
         const colors = (!avatars || isPluginEnabled("RoleColorEverywhere")) && Settings.plugins.RoleColorEverywhere?.chatMentions !== false;
         if (!avatars && !colors) return null;
         const guildId = message.guild_id ?? channel?.guild_id ?? ChannelStore.getChannel(channelId)?.guild_id;
-        const guild = guildId && GuildStore.getGuild(guildId);
+        const guild = guildId && GuildStore.getGuildFields(guildId, "roles", "members");
         const roles: Role[] = Array.isArray(guild?.roles) ? guild.roles : [];
         const users = Array.isArray(message.mentions) ? message.mentions : [];
         const seen = new Set<string>();

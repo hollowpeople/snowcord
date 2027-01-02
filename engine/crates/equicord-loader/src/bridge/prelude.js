@@ -702,6 +702,7 @@
         guilds: () => queryStore("guilds") ?? [],
         guildIds: () => queryStore("guildIds") ?? [],
         guildField: (id, field) => queryStore("guildField", id, field),
+        guildFields: (id, ...fields) => queryStore("guildFields", id, fields.join(",")),
         guildSettings: () => queryStore("guildSettings") ?? [],
         channel: id => queryStore("channel", String(id)),
         channels: guildId => queryStore("channels", guildId ? String(guildId) : "") ?? [],
@@ -1963,18 +1964,23 @@
                     if (!props) {
                         const message = { id: messageId, channel_id: channelId, ...stores.message(channelId, messageId) };
                         const channel = stores.channel(channelId);
-                        const memberRoles = message.member?.roles ?? [];
-                        const roles = (stores.guild(channel?.guild_id ?? message.guild_id ?? "")?.roles ?? [])
-                            .filter(role => memberRoles.includes(role.id))
-                            .sort((a, b) => b.position - a.position);
-                        const colorRole = roles.find(role => role.color);
+                        let author;
                         props = {
-                            author: {
-                                nick: message.member?.nick ?? message.author?.global_name ?? message.author?.username ?? "",
-                                iconRoleId: roles.find(role => role.icon || role.unicode_emoji)?.id ?? "",
-                                guildMemberAvatar: message.member?.avatar ?? "",
-                                colorRoleName: colorRole?.name ?? "",
-                                colorString: colorRole ? `#${colorRole.color.toString(16).padStart(6, "0")}` : "",
+                            // Few plugins look at it, and it takes all roles of the server.
+                            get author() {
+                                if (author) return author;
+                                const memberRoles = message.member?.roles ?? [];
+                                const roles = (memberRoles.length && stores.guildField(channel?.guild_id ?? message.guild_id ?? "", "roles") || [])
+                                    .filter(role => memberRoles.includes(role.id))
+                                    .sort((a, b) => b.position - a.position);
+                                const colorRole = roles.find(role => role.color);
+                                return author = {
+                                    nick: message.member?.nick ?? message.author?.global_name ?? message.author?.username ?? "",
+                                    iconRoleId: roles.find(role => role.icon || role.unicode_emoji)?.id ?? "",
+                                    guildMemberAvatar: message.member?.avatar ?? "",
+                                    colorRoleName: colorRole?.name ?? "",
+                                    colorString: colorRole ? `#${colorRole.color.toString(16).padStart(6, "0")}` : "",
+                                };
                             },
                             channel,
                             compact: compact === true,

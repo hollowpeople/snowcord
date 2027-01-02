@@ -88,6 +88,8 @@ pub struct ThemePalette {
     pub accent_rgb: Option<[f32; 3]>,
     pub text_rgb: Option<[f32; 3]>,
     pub muted_rgb: Option<[f32; 3]>,
+    /// The color ClientTheme gives the grays of whichever Discord theme is chosen, as hue, saturation and lightness.
+    pub tint: Option<[f32; 3]>,
     /// Every variable holding a colour, by name without the dashes, as RGBA.
     pub tokens: Vec<(String, u32)>,
     pub font_ui: Option<String>,
@@ -1242,14 +1244,12 @@ pub(crate) fn palette_from_vars(vars: BTreeMap<String, String>) -> ThemePalette 
             / 100.0;
         Some(([h, s, l, 1.0], hsl_to_rgb(h, s, l)))
     };
-    let ct_base = client_theme_hsl();
     let bg_primary = pick(&[
         "--background-primary",
         "--bg-base-primary",
         "--background-base-lower",
         "--bg-overlay-chat",
-    ])
-    .or(ct_base);
+    ]);
     let bg_secondary = pick(&[
         "--background-secondary",
         "--background-secondary-alt",
@@ -1257,13 +1257,7 @@ pub(crate) fn palette_from_vars(vars: BTreeMap<String, String>) -> ThemePalette 
         "--background-base-low",
         "--background-tertiary",
         "--bg-base-tertiary",
-    ])
-    .or_else(|| {
-        ct_base.map(|([h, s, l, a], _)| {
-            let l2 = (l * 0.85).clamp(0.0, 1.0);
-            ([h, s, l2, a], hsl_to_rgb(h, s, l2))
-        })
-    });
+    ]);
     let bg_tertiary = pick(&[
         "--background-tertiary",
         "--bg-base-tertiary",
@@ -1288,14 +1282,7 @@ pub(crate) fn palette_from_vars(vars: BTreeMap<String, String>) -> ThemePalette 
         "--brand-experiment",
         "--accent-color",
         "--control-brand-foreground",
-    ])
-    .or_else(|| {
-        ct_base.map(|([h, s, _l, a], _)| {
-            let s2 = (s * 1.2).clamp(0.35, 0.95);
-            let l2 = 0.62;
-            ([h, s2, l2, a], hsl_to_rgb(h, s2, l2))
-        })
-    });
+    ]);
     let header = pick(&["--header-primary", "--text-strong", "--interactive-active"]);
     let text = pick(&["--text-normal", "--text-primary", "--text-default", "--header-primary"]);
     let muted = pick(&[
@@ -1305,7 +1292,10 @@ pub(crate) fn palette_from_vars(vars: BTreeMap<String, String>) -> ThemePalette 
         "--header-secondary",
         "--interactive-muted",
     ]);
+    let client_theme = client_theme_hsl();
     let window_bg = bg_tertiary.or(bg_primary).or(bg_secondary);
+    let tint = client_theme.filter(|_| window_bg.is_none()).map(|([h, s, l, _], _)| [h, s, l]);
+    let window_bg = window_bg.or(client_theme);
     let tokens = vars
         .iter()
         .filter_map(|(name, value)| {
@@ -1380,6 +1370,7 @@ pub(crate) fn palette_from_vars(vars: BTreeMap<String, String>) -> ThemePalette 
         accent_rgb: accent.map(|(_, rgb)| rgb),
         text_rgb: text.map(|(_, rgb)| rgb),
         muted_rgb: muted.map(|(_, rgb)| rgb),
+        tint,
         tokens,
     }
 }

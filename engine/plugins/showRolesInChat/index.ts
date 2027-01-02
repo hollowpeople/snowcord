@@ -81,7 +81,7 @@ function getGuildMemberRoles(
     guildId?: string,
     fallbackMember?: Record<string, any>,
 ): { guild?: Record<string, any>; roles: any[]; } {
-    const guild = guildId ? GuildStore.getGuild(guildId) : undefined;
+    const guild = guildId ? GuildStore.getGuildFields(guildId, "roles", "members") : undefined;
     if (!guild) return { roles: [] };
     const members: any[] = Array.isArray(guild.members) ? guild.members : [];
     const member = members.find(m => String(m?.user?.id ?? m?.user_id ?? "") === userId) ?? fallbackMember;
