@@ -38,12 +38,51 @@ struct RenderCache {
     order: VecDeque<RowId>,
 }
 
+impl RenderCache {
+    fn insert(&mut self, id: RowId, row: RenderedRow) {
+        if self.order.len() == MAX_ROWS
+            && let Some(oldest) = self.order.pop_front()
+        {
+            self.rows.remove(&oldest);
+        }
+        self.order.push_back(id);
+        self.rows.insert(id, row);
+    }
+}
+
 static CACHE: Mutex<Option<RenderCache>> = Mutex::new(None);
 static NEXT_REQUEST: AtomicU64 = AtomicU64::new(1);
 
+/// Asks every plugin again. What the rows show stays until the answers are there, so they don't change height twice.
 pub(crate) fn registry_changed() {
-    *CACHE.lock().unwrap_or_else(|error| error.into_inner()) = None;
+    const SLOTS: [&str; 3] = [ACCESSORY, DECORATION, POPOVER];
+    let known = super::extensions::visible_matching(SLOTS, is_factory).map(|entries| entries.iter().map(factory_id).collect::<Vec<_>>());
+    if let Some(cache) = CACHE.lock().unwrap_or_else(|error| error.into_inner()).as_mut() {
+        for (&(slot, ..), row) in &mut cache.rows {
+            row.sent = None;
+            row.pending.clear();
+            row.nodes.retain(|id, _| SLOTS.iter().zip(&known).any(|(&known_slot, known)| known_slot == slot && known.contains(id)));
+        }
+    }
     super::message_decorations::request_redraw();
+}
+
+/// A message is drawn under its nonce until Discord has it, and then under its ID. The new row starts with what the old one showed.
+pub(crate) fn sent(channel: &str, nonce: &str, message: &str) {
+    let (Ok(channel), Ok(nonce), Ok(message)) = (channel.parse(), nonce.parse(), message.parse()) else {
+        return;
+    };
+    let mut cache = CACHE.lock().unwrap_or_else(|error| error.into_inner());
+    let Some(cache) = cache.as_mut() else { return };
+    for slot in [ACCESSORY, DECORATION] {
+        let row_id = (slot, channel, message);
+        if cache.rows.contains_key(&row_id) {
+            continue;
+        }
+        let Some(old) = cache.rows.get(&(slot, channel, nonce)) else { continue };
+        let row = RenderedRow { nodes: old.nodes.clone(), props: old.props.clone(), revealed: old.revealed, ..RenderedRow::default() };
+        cache.insert(row_id, row);
+    }
 }
 
 pub(crate) fn invalidate(channel: &str, message: &str) -> bool {
@@ -312,12 +351,7 @@ fn render<T>(
     let mut guard = CACHE.lock().unwrap_or_else(|error| error.into_inner());
     let cache = guard.get_or_insert_default();
     if !cache.rows.contains_key(&row_id) {
-        if cache.order.len() == MAX_ROWS
-            && let Some(oldest) = cache.order.pop_front()
-        {
-            cache.rows.remove(&oldest);
-        }
-        cache.order.push_back(row_id);
+        cache.insert(row_id, RenderedRow::default());
     }
     let row = cache.rows.entry(row_id).or_default();
     if row.props != *props {

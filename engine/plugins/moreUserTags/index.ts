@@ -98,12 +98,13 @@ function getTag(user: any, channel: any, isChat: boolean, message?: any): string
     if (!channel) return null;
 
     const configs = getTagConfigs();
-    const guild = GuildStore.getGuild(channel.guild_id ?? "");
+    const known = memberRoles.get(channel.guild_id + ":" + user.id);
+    const guild = GuildStore.getGuildFields(channel.guild_id ?? "", "id", "owner_id", "roles", ...known === undefined ? ["members"] : []);
     const ownerId = guild?.owner_id;
-    const roles = memberRoles.get(channel.guild_id + ":" + user.id);
-    const snapshot = guild && roles !== undefined
-        ? { ...guild, members: [{ user_id: user.id, roles }] }
-        : message?.member?.roles;
+    const roles = known === undefined
+        ? guild?.members?.find((m: any) => String(m?.user?.id ?? m?.user_id ?? "") === user.id)?.roles ?? message?.member?.roles
+        : known;
+    const snapshot = guild && { ...guild, members: [{ user_id: user.id, roles }] };
     const perms = PermissionStore.computePermissions(channel, user.id, snapshot) ?? 0n;
 
     for (const tag of TAG_DEFS) {

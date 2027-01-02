@@ -192,28 +192,44 @@ const translateCommand = command => ({
 
 const nodes = result => result == null || result === false ? null : isValidElement(result) || Array.isArray(result) ? result : String(result);
 
-/** Draws a component under or beside a message, one surface per message. */
+/** Draws a component under or beside a message, one surface per message. `refresh` is for when it looks different. */
 function accessory(render, refresh) {
     const drawn = new Map();
+    const look = row => {
+        const node = row.made.render();
+        // An empty box still takes a line of its own under the message.
+        const shown = node.type === "box" && !node.children.length ? null : node;
+        row.shown = JSON.stringify(shown);
+        return shown;
+    };
     const draw = props => {
         const key = props.message?.id ?? props.messageId ?? props.userId ?? "";
-        const made = drawn.get(key) ?? surface(null, refresh);
-        if (!drawn.has(key)) {
-            drawn.set(key, made);
+        let row = drawn.get(key);
+        if (!row) {
+            row = {
+                made: surface(null, () => {
+                    const before = row.shown;
+                    look(row);
+                    if (row.shown !== before) refresh(props);
+                })
+            };
+            drawn.set(key, row);
             if (drawn.size > 200) {
                 const [first, old] = drawn.entries().next().value;
-                old.close();
-                live.delete(old);
+                old.made.close();
+                live.delete(old.made);
                 drawn.delete(first);
             }
         }
         const message = toMessage(props.message);
-        const output = nodes(render({ ...props, message, channel: toChannel(props.channel) ?? toChannel(equicord.stores.channel(props.channelId ?? message?.channel_id)), user: toUser(props.user) }));
+        // `author` takes work to find out, so it stays a getter.
+        const own = Object.defineProperties({}, Object.getOwnPropertyDescriptors(props));
+        const output = nodes(render(Object.assign(own, { message, channel: toChannel(props.channel) ?? toChannel(equicord.stores.channel(props.channelId ?? message?.channel_id)), user: toUser(props.user) })));
         if (output === null) return null;
-        made.element = output;
-        return made.render();
+        row.made.element = output;
+        return look(row);
     };
-    return { draw, act: ({ messageId, action, value }) => drawn.get(messageId)?.action(action, value) };
+    return { draw, act: ({ messageId, action, value }) => drawn.get(messageId)?.made.action(action, value) };
 }
 
 const rows$ = new Map();
@@ -223,9 +239,12 @@ export function addRow(kind, id, render) {
     const api = equicord.ui[kind];
     const [add, remove] = ROWS[kind];
     let queued = false;
-    // A row redraws when its factory is registered again.
-    const { draw, act } = accessory(render, () => {
-        if (queued || rows$.get(kind + id) !== draw) return;
+    const { draw, act } = accessory(render, ({ message }) => {
+        if (rows$.get(kind + id) !== draw) return;
+        if (kind === "messageAccessories") return api.refresh(message.id);
+        if (kind === "messageDecorations") return api.refresh(message.author?.id);
+        // Names on a profile redraw when their factory is registered again.
+        if (queued) return;
         queued = true;
         setTimeout(() => {
             queued = false;

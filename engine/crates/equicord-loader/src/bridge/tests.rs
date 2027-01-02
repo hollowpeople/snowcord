@@ -23594,7 +23594,7 @@ fn fast_delete_channels_requires_the_visible_trash_on_the_same_row() {
                 stores: {...equicord.stores,
                     me: () => ({id:"me"}),
                     channel: id => ({id,type:0,guild_id:"10"}),
-                    guild: () => ({id:"10",owner_id:"me"}),
+                    guildFields: () => ({id:"10",owner_id:"me"}),
                 },
                 ui: {...equicord.ui, overlay: {
                     viewport: () => ({width:500,height:500}),
@@ -23677,6 +23677,7 @@ fn dragify_inserts_only_on_a_drop_in_the_same_chat() {
                 channel: id => equicord.storage.get("source") || { id, guild_id: "123" },
                 me: () => ({id:"me"}),
                 guild: id => ({id, owner_id:"me", system_channel_id:"category", rules_channel_id:"rules"}),
+                guildFields: id => ({id, owner_id:"me"}),
                 channels: () => [
                     {id:"general",guild_id:"123456789012345678",type:0},
                     {id:"category",guild_id:"123456789012345678",type:4},
@@ -24096,7 +24097,7 @@ fn quick_reply_walks_through_messages_in_discords_own_message_box() {
                 replyToMessage:(...args) => equicord.storage.set("reply",args),
                 editMessage:(...args) => equicord.storage.set("edit",args)},
             stores:{...equicord.stores,activeChannelId:() => "100",channel:() => ({type:0,guild_id:"20"}),
-                guild:() => ({id:"20",owner_id:"11",members:[]}),
+                guildFields:() => ({id:"20",owner_id:"11",members:[]}),
                 me:() => ({id:"11"}), messages:() => messages, message:(_,id) => messages.find(m => m.id===id),
                 relationship:() => ({type:0})}
         });
@@ -24157,7 +24158,7 @@ fn quick_reply_navigates_eligible_messages_and_only_edits_our_own() {
             ...equicord,
             native:{...equicord.native,replyToMessage:undefined,editMessage:undefined,getDebugInfo: () => ({os:"windows"})},
             stores:{...equicord.stores,activeChannelId:() => "100",channel:() => guild ? {type:0,guild_id:guild} : {type:1},
-                guild:() => ({id:guild,owner_id:"11",members:[{user_id:"12",roles:["123456789012345678"]}]}),
+                guild:() => ({members:[{user_id:"12",roles:["123456789012345678"]}]}), guildFields:() => ({id:guild,owner_id:"11"}),
                 me:() => ({id:"11"}), messages:() => messages, message:(_,id) => messages.find(m => m.id===id),
                 relationship:id => ({type:id==="13"?2:0,user_ignored:id==="14"})},
             ui:{...equicord.ui,modals:{...equicord.ui.modals,open(options) {
@@ -34149,7 +34150,7 @@ fn server_search_filters_guilds_and_direct_messages_before_navigating() {
     rig.load(plugin,&["((equicord)=>{\n",code,r#"
         })({...equicord,
             stores:{...equicord.stores,guilds:()=>[{id:"1",name:"Test Guild"}],
-                me:()=>({id:"8"}),guild:()=>({id:"1",owner_id:"8"}),
+                me:()=>({id:"8"}),guildFields:()=>({id:"1",owner_id:"8"}),
                 channel:id=>id==="4"?{id,type:1}:null,
                 channels:()=>[{id:"2",type:0,guild_id:"1",name:"chat"},{id:"3",type:2,guild_id:"1",name:"chat"},
                     {id:"4",type:1,recipients:[{id:"5",username:"Alice"}]}]},
@@ -35735,4 +35736,96 @@ fn parity_e_and_f_plugins_run_their_core_paths() {
             .any(|call| call["method"] == "GET" && call["path"] == "/users/@me/invites")
     );
     plugins::unregister("FriendCodes");
+}
+
+/// Runs the plugins for a moment, with their timers.
+fn run_for(rig: &mut Rig, time: Duration) {
+    let (sender, tasks) = channel::<Task>();
+    let close = std::thread::spawn(move || {
+        std::thread::sleep(time);
+        drop(sender);
+    });
+    rig.engine.run(&tasks);
+    close.join().unwrap();
+    rig.pump();
+}
+
+fn shown_by(slot: &'static str, channel: u64, message: u64) -> BTreeMap<String, Value> {
+    use crate::plugin_api::{extensions, message_accessories as rows};
+    let [entries] = extensions::visible_matching([slot], |_| true);
+    let entries = match slot {
+        "message_accessory" => rows::resolve(channel, message, entries, || None).into_iter().filter_map(|child| child.entry).collect(),
+        _ => rows::resolve_nodes(slot, channel, message, entries),
+    };
+    entries.into_iter().map(|entry| (entry.owner, entry.meta["node"].clone())).collect()
+}
+
+#[test]
+fn a_sent_message_keeps_what_it_shows_when_it_gets_its_id() {
+    use crate::api::state;
+    let channel = 710_000_000_000_000_000u64;
+    let (nonce, id) = (1_587_000_000_000_000_000u64, 1_587_000_000_900_000_000u64);
+    let me = json!({ "id": "740000000000000000", "username": "me" });
+    let mut rig = Rig::new();
+    state::reset();
+    state::ingest("READY", &json!({ "user": me, "users": [], "guilds": [] }).to_string());
+    rig.builtin("DiscordHardened");
+    rig.builtin("DetectBlock");
+    rig.builtin("CustomTimestamps");
+    rig.load("TestNote", r#"equicord.definePlugin({ start() { equicord.ui.messageAccessories.addMessageAccessory("note", () => ({ type: "text", text: "a note" })); } });"#);
+    let draw = |id| (shown_by("message_accessory", channel, id), shown_by("message_decoration", channel, id));
+    draw(nonce);
+    rig.pump();
+    let (pending, header) = draw(nonce);
+    // A plugin with nothing to show takes no space.
+    assert_eq!(pending.keys().collect::<Vec<_>>(), ["TestNote"]);
+    assert_eq!(header.keys().collect::<Vec<_>>(), ["CustomTimestamps"]);
+    let message = json!({ "id": id.to_string(), "nonce": nonce.to_string(), "channel_id": channel.to_string(), "author": me, "content": "hi", "attachments": [] });
+    state::ingest("MESSAGE_CREATE", &message.to_string());
+    assert_eq!(draw(id), (pending.clone(), header));
+    rig.pump();
+    assert_eq!(draw(id).0, pending);
+    state::reset();
+}
+
+#[test]
+fn a_plugin_that_redraws_one_row_leaves_the_other_rows_alone() {
+    use crate::api::state;
+    let channel = 710_000_000_000_000_000u64;
+    let message = |n: u64| 1_587_000_000_000_000_000u64 + n * 4_194_304;
+    let arrive = |n: u64| {
+        let author = json!({ "id": (740_000_000_000_000_000u64 + n).to_string(), "username": format!("person{n}") });
+        state::ingest("MESSAGE_CREATE", &json!({ "id": message(n).to_string(), "channel_id": channel.to_string(), "author": author, "content": "hi", "attachments": [] }).to_string());
+    };
+    let mut rig = Rig::new();
+    state::reset();
+    state::ingest("READY", r#"{"user":{"id":"1"},"users":[],"guilds":[]}"#);
+    rig.builtin("DetectBlock");
+    rig.load(
+        "TestNote",
+        r#"let drawn = 0;
+        equicord.definePlugin({ start() {
+            equicord.ui.messageAccessories.addMessageAccessory("note", () => {
+                equicord.storage.set("drawn", ++drawn);
+                return { type: "text", text: "a note" };
+            });
+        } });"#,
+    );
+    let draw = |n| (shown_by("message_accessory", channel, message(n)), shown_by("message_decoration", channel, message(n))).0;
+    arrive(0);
+    draw(0);
+    rig.pump();
+    assert!(draw(0).contains_key("TestNote"));
+    for n in 1..6 {
+        arrive(n);
+        draw(n);
+        rig.pump();
+        run_for(&mut rig, Duration::from_millis(80));
+        for old in 0..=n {
+            assert!(draw(old).contains_key("TestNote"), "message {old} lost its note when {n} came");
+        }
+        rig.pump();
+    }
+    assert_eq!(rig.storage("TestNote")["drawn"], 6);
+    state::reset();
 }

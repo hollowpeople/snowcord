@@ -77,13 +77,15 @@ pub struct ManaTheme {
     pub secondary_ptr: usize,
     pub extra: [u64; 2],
     pub gradient_storage: [u8; 0x60],
-    pub gradient_tag: u8, // +0xa0: 2 = None
+    pub gradient_tag: u8, // +0xa0
     pub _pad_a1: [u8; 7],
     pub saturation: f32, // +0xa8
     pub flags: [u8; 12], // +0xac..+0xb8
     pub base_theme: u8,  // +0xb8: 0=Ash, 1=Light, 2=Onyx, 3=Darker
     pub _pad_b9: [u8; 7],
 }
+
+const NO_GRADIENT: u8 = 2;
 
 const _: () = {
     assert!(core::mem::size_of::<MixSpec>() == 0x18);
@@ -151,6 +153,7 @@ struct ThemeKey {
     base: u8,
     saturation: u32,
     flags: [u8; 12],
+    gradient: bool,
 }
 
 struct CachedTheme {
@@ -671,8 +674,28 @@ fn lerp_rgba_rgb(orig: u32, target_rgb: [f32; 3], t: f32) -> u32 {
     rgb_f32_to_rgba_u32([mix(r, target_rgb[0]), mix(g, target_rgb[1]), mix(b, target_rgb[2])], a)
 }
 
+/// The lightness of the gray that ClientTheme's color stands for: the background of Ash, and of Light.
+const TINTED: [f32; 2] = [0.21, 0.98];
+
+/// What a gray of Discord's own theme becomes with ClientTheme. The steps between the grays stay, so each theme still looks
+/// like itself. Text and colors stay as they are.
+fn tinted(name: &str, rgba: u32, [h, s, l]: [f32; 3], is_light: bool) -> Option<u32> {
+    let [r, g, b, _] = rgba.to_be_bytes();
+    let (_, _, lightness, alpha) = rgba_u32_to_hsl(rgba);
+    let background = if is_light { lightness > 0.55 } else { lightness < 0.45 };
+    if r.max(g).max(b) - r.min(g).min(b) > 16
+        || !background
+        || ["white", "black", "opacity"].iter().any(|start| name.starts_with(start))
+        || ["text", "icon"].iter().any(|part| name.contains(part))
+    {
+        return None;
+    }
+    Some(hsl_to_rgba_u32(h * 360.0, s, (l + lightness - TINTED[usize::from(is_light)]).clamp(0.0, 1.0), alpha))
+}
+
 fn rebuild_static(
     orig_base: u8,
+    gradient: bool,
     layout: ThemeLayout,
     token_names: &[String],
     base_palette_fn: impl Fn(u8) -> *const u8,
@@ -694,7 +717,9 @@ fn rebuild_static(
         || pal.text_rgb.is_some()
         || pal.muted_rgb.is_some();
     let backdrop = pal.background_image.is_some() && ROOT_TRAMP.load(Ordering::Relaxed) != 0;
-    if !has_colors && tokens.is_empty() && !backdrop {
+    // ClientTheme has no say over Nitro's color themes, which are gradients.
+    let tint = pal.tint.filter(|_| !gradient);
+    if !has_colors && tint.is_none() && tokens.is_empty() && !backdrop {
         return None;
     }
 
@@ -813,6 +838,10 @@ fn rebuild_static(
         let orig_a = (orig_c & 0xff) as u8;
         if orig_a == 0 {
             continue;
+        }
+        let name = token_names.get(i).map_or("", String::as_str);
+        if let Some(rgba) = tint.and_then(|tint| tinted(name, orig_c, tint, is_light_base)) {
+            write_u32_at(custom_palette, off, rgba);
         }
         let (bh, bsat, blig, _) = rgba_u32_to_hsl(orig_c);
         // Brand / accent Blurple tokens.
@@ -983,10 +1012,12 @@ fn rebuild_theme(orig: *const ManaTheme, orig_is_light: bool) -> *mut ManaTheme 
     let base_palette_fn: unsafe extern "C" fn(u8) -> *const u8 = unsafe { core::mem::transmute(base_fn_addr) };
     // SAFETY: `orig` is null or the live `&ManaTheme` returned by the trampoline.
     let orig_base = unsafe { orig.as_ref() }.map_or(u8::from(orig_is_light), |o| o.base_theme);
+    // SAFETY: as above.
+    let gradient = unsafe { orig.as_ref() }.is_some_and(|o| o.gradient_tag != NO_GRADIENT);
     let token_names = color_tokens();
     // SAFETY: caller ensures `base_palette_for_theme` accepts `u8` base enum `0..=3`.
     let Some((custom_static, base_theme)) =
-        rebuild_static(orig_base, layout, token_names, |base| unsafe { base_palette_fn(base) })
+        rebuild_static(orig_base, gradient, layout, token_names, |base| unsafe { base_palette_fn(base) })
     else {
         return core::ptr::null_mut();
     };
@@ -1008,7 +1039,7 @@ fn rebuild_theme(orig: *const ManaTheme, orig_is_light: bool) -> *mut ManaTheme 
         secondary_ptr: 0,
         extra: [0, 0],
         gradient_storage: [0u8; 0x60],
-        gradient_tag: 2, // None
+        gradient_tag: NO_GRADIENT,
         _pad_a1: [0u8; 7],
         saturation,
         flags,
@@ -1215,14 +1246,15 @@ fn themed(orig: *const ManaTheme) -> *const ManaTheme {
         return orig;
     }
     // SAFETY: `orig` is null or the live `&ManaTheme` Phoenix returned.
-    let (base, saturation, flags) = unsafe { orig.as_ref() }.map_or((0, 1.0f32.to_bits(), [0; 12]), |o| {
-        (o.base_theme, o.saturation.to_bits(), o.flags)
+    let (base, saturation, flags, gradient) = unsafe { orig.as_ref() }.map_or((0, 1.0f32.to_bits(), [0; 12], false), |o| {
+        (o.base_theme, o.saturation.to_bits(), o.flags, o.gradient_tag != NO_GRADIENT)
     });
     let key = ThemeKey {
         revision: styles::theme_revision(),
         base,
         saturation,
         flags,
+        gradient,
     };
     let orig_is_light = base == 1;
     styles::set_host_light_mode(orig_is_light);
@@ -1746,6 +1778,55 @@ mod tests {
     }
 
     #[test]
+    fn client_theme_tints_the_chosen_theme_and_keeps_it_apart_from_the_others() {
+        let _lock = crate::api::settings_model::tests::LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let tmp = std::env::temp_dir().join(format!("eq-theme-tint-test-{}", std::process::id()));
+        // SAFETY: the test holds LOCK, so no other test uses the variable.
+        unsafe { std::env::set_var("EQUICORD_HOME", &tmp) };
+        PALETTE_MIX.store(fake_palette_mix_addr(), Ordering::Relaxed);
+        let names = ["background-base-lower", "brand-500", "text-default", "white"].map(str::to_owned);
+        let layout = CANARY_LAYOUT;
+        // The chat's background in Ash, Light, Onyx and Dark.
+        let grounds = [0x3233_39ff, 0xfbfb_fbff, 0x0000_00ff, 0x1a1a_1eff];
+        let build = |color: [&str; 3], base: u8, gradient: bool| {
+            let [h, s, l] = color;
+            let css = format!(":root {{ --equicord-client-theme: #313338; --theme-h: {h}; --theme-s: {s}%; --theme-l: {l}%; }}");
+            styles::register_style("ThemeTintTest", "main", &css).unwrap();
+            let text = if base == 1 { 0x2f30_35ff } else { 0xdfe0_e2ff };
+            let mut fake = make_fake_static(layout, 0);
+            let palette = &mut words_bytes_mut(&mut fake, layout.static_theme_size)[layout.palette_offset..];
+            for (slot, rgba) in [grounds[usize::from(base)], 0x5865_f2ff, text, 0xffff_ffff].into_iter().enumerate() {
+                write_u32_at(palette, slot * 4, rgba);
+            }
+            let at = fake.as_ptr().cast::<u8>().wrapping_add(layout.palette_offset);
+            let (built, shown) = rebuild_static(base, gradient, layout, &names, |wanted| {
+                assert_eq!(wanted, base, "another theme than the chosen one");
+                at
+            })?;
+            assert_eq!(shown, base);
+            let palette = &words_bytes(&built, layout.static_theme_size)[layout.palette_offset..];
+            assert_eq!([4, 8, 12].map(|off| read_u32_at(palette, off)), [0x5865_f2ff, text, 0xffff_ffff]);
+            Some(read_u32_at(palette, 0))
+        };
+        let near = |a: u32, b: u32| a.to_be_bytes().iter().zip(b.to_be_bytes()).all(|(a, b)| a.abs_diff(b) <= 2);
+        let (default, red) = (["222.86", "6.67", "20.59"], ["0", "50", "20"]);
+        for base in [0, 2, 3] {
+            let drawn = build(default, base, false).unwrap();
+            assert!(near(drawn, grounds[usize::from(base)]), "{base}: {drawn:08x}");
+        }
+        let reds = [0, 2, 3].map(|base| build(red, base, false).unwrap());
+        assert!(reds[0] > reds[2] && reds[2] > reds[1], "{reds:08x?}");
+        let [r, g, b, _] = reds[0].to_be_bytes();
+        assert!(r > 2 * g && g == b);
+        assert_ne!(build(red, 1, false), build(red, 0, false));
+        assert_eq!(build(red, 0, true), None);
+        styles::clear_owner("ThemeTintTest");
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
     fn theme_tokens_land_in_their_slots() {
         let _lock = crate::api::settings_model::tests::LOCK
             .lock()
@@ -1768,7 +1849,7 @@ mod tests {
             write_u32_at(palette, slot * 4, rgba);
         }
         let at = base.as_ptr().cast::<u8>().wrapping_add(layout.palette_offset);
-        let (built, base_theme) = rebuild_static(0, layout, &names, |_| at).unwrap();
+        let (built, base_theme) = rebuild_static(0, false, layout, &names, |_| at).unwrap();
         let built = &words_bytes(&built, layout.static_theme_size)[layout.palette_offset..];
         assert_eq!(base_theme, 0);
         assert_eq!(read_u32_at(built, 4), 0x1122_33ff);

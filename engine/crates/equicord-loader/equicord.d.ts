@@ -1946,6 +1946,8 @@ declare const equicord: {
         guildIds(): string[];
         /** One field of a server, without reading the rest, which can be megabytes. */
         guildField(id: string, field: string): any;
+        /** Some fields of a server. Undefined when the server isn't known. */
+        guildFields(id: string, ...fields: string[]): Record<string, any> | undefined;
         guildSettings(): Record<string, any>[];
         channel(id: string): Record<string, any> | undefined;
         channels(guildId?: string): Record<string, any>[];
